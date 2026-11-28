@@ -3,6 +3,8 @@
 نسخة كبيرة تركيزها الماك: قوائم أدق، جوال أوضح، سلاسة أكثر، وإصلاحات ومزايا نسخة المطور 1.5.0.
 
 ### القوائم
+- **أزرار القوائم تحت صارت عربي في مكانها** («رجوع ○» بدل «BACK ○»): الإنجليزي ينمسح بلون الخلفية حوله، والعربي ينكتب مكانه، وأيقونة اللعبة نفسها تبقى زي ما هي. قبل كان العربي يطلع فوق الإنجليزي وتشوف الاثنين. ونفس الشي لأزرار صفحة فشل المهمة. وإذا كانت كلمة عربية أطول من مكانها تصغر شوي عشان تدخل، وإذا ما دخلت يتعاد رسم الصف كامل بالعربي.
+- **أزرار الجوال والخيارات اللي يمين تحت** («تمرير»، «تحديد الوجهة»، «رجوع»، «انطلق»، «لوسيا») صارت تنكتب مكان الإنجليزي بعد، بمربع حوافه ناعمة فوق المشهد، والأيقونات والنقطة الملوّنة حقت الشخصية تبقى زي ما هي.
 - تبويبات الخريطة والموجز والتقدّم وجيسون ولوسيا وبطاقة الخريطة صارت تنقرأ كل تبويب لحاله. قبل كان Apple Vision يعطيها كلها كأنها كلمة وحدة، فالصفحة ما تترجم.
 - التبويب المفتوح، اللي مكتوب بلون غامق على وردي، صار يتعرّف حتى لو ما انقرأ.
 - الصفحة الرئيسية وصفحة المساعدة ما عادت تنتظر على أساس إن الشريط الأبيض يتحرك وهو واقف.
@@ -92,6 +94,7 @@
 - **From VI Translator 1.5.0:** its five fixes and its features.
 - **Removed:** the character setting.
 - **Phone panel, glass look (the default):** no box and no light screen: each bubble in the game's own colour, dimmed and see-through over the scene, white words. The dark panel is still there (The game's phone → The panel's look). Its own bubble's words are now dark on a light bubble.
+- **Menu buttons in place:** "رجوع ○" where "BACK ○" was: the English painted out with the colour round it, the game's own icon kept; a failed mission's buttons too. The phone's and the corner's buttons likewise, on a box faded at its edges over the scene.
 - **Fixed on the way:**
   - The first menu after start could exceed the script's time limit.
   - The names list failed on an empty answer.

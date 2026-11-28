@@ -457,11 +457,13 @@
 // GTA VI's actions in the bottom-right corner, one under another, each with its button on its right
 // ("HEAD OUT 👥 △", "● LUCIA (L2)"): two, three, four of them at times. No read area covered that corner (the
 // subtitles' is centred, the prompts' ends above it), so they were never translated. Each line is its own
-// action: read, translated and covered on its own line, the button left as it is.
+// action: read, translated and covered on its own line, the button left as it is. With the phone up the same corner
+// holds its buttons ("SCROLL", "SET DESTINATION", "BACK"): the same page puts them in Arabic in place (the phone's
+// panel doesn't draw them).
 (function () {
   const ACTIONS = {
     ar: {
-      "HEAD OUT": "انطلق", "LEAVE": "غادر", "EXIT": "اخرج", "ENTER": "ادخل", "TALK": "تحدّث", "GREET": "سلّم",
+      "HEAD OUT": "انطلق", "LEAVE": "غادر", "EXIT": "خروج", "ENTER": "ادخل", "TALK": "تحدّث", "GREET": "سلّم",
       "SIT": "اجلس", "SIT DOWN": "اجلس", "STAND UP": "قف", "GET UP": "انهض", "SEARCH": "فتّش", "INSPECT": "افحص",
       "LOOK": "انظر", "PICK UP": "التقط", "TAKE": "خذ", "GIVE": "أعطِ", "USE": "استخدم", "INTERACT": "تفاعل",
       "OPEN": "افتح", "CLOSE": "أغلق", "KNOCK": "اطرق الباب", "FOLLOW": "اتبع", "WAIT": "انتظر", "ANSWER": "رُد",
@@ -476,7 +478,9 @@
       "THROW": "ارمِ", "RELOAD": "أعد التعبئة", "AIM": "صوّب", "SHOOT": "أطلق النار", "CARRY": "احمل",
       "LIFT": "ارفع", "PUSH": "ادفع", "PULL": "اسحب", "STEAL": "اسرق", "LOCKPICK": "افتح القفل", "HACK": "اخترق",
       "COLLECT": "اجمع", "DELIVER": "سلّم", "STORE": "خزّن", "LOOT": "انهب", "WAVE": "لوّح", "WHISTLE": "صفّر",
-      "JASON": "جيسون", "LUCIA": "لوسيا",
+      "JASON": "جيسون", "LUCIA": "لوسيا", "SCROLL": "تمرير", "SET DESTINATION": "تحديد الوجهة", "SELECT": "اختيار",
+      "SEND": "إرسال", "REPLY": "رد", "OPTIONS": "خيارات", "REMINDERS": "التذكيرات", "VIEW COMMENTS": "عرض التعليقات",
+      "LIKE": "إعجاب", "COMMENT": "تعليق", "SHARE": "مشاركة", "ZOOM": "تكبير", "TAKE PICTURE": "التقط صورة",
     },
   };
   const key = (en) => en.toUpperCase().replace(/0/g, "O").replace(/[^A-Z &'’-]/g, "").replace(/\s+/g, " ").trim();
@@ -549,16 +553,20 @@
         const x0 = Math.min(...ws.map((w) => w.x)), x1 = Math.max(...ws.map((w) => w.x + w.w));
         const y0 = Math.min(...ws.map((w) => w.y)), y1 = Math.max(...ws.map((w) => w.y + w.h));
         const h = y1 - y0, pad = Math.round(h * 0.3);
-        // (the Arabic may be longer: room to the left, the right edge where the English ends, by its icon)
-        const left = Math.max(z.x, x0 - Math.round(h * 2.5));
-        const box = { x: left, y: y0 - pad, w: x1 + pad - left, h: h + 2 * pad };
+        // (the box round the English only: a dot or a picture just left of it, Lucia's, is the game's and stays.
+        // Its right edge short of the button: the first shape after the word a button's height)
+        let right = x1 + pad;
+        const cols = f.profile({ x: x1, y: Math.round(y0 - h * 0.5), w: Math.round(h * 3), h: Math.round(h * 2) }, { axis: "cols", step: 1, bright: [80, 255], spread: [0, 255] });
+        for (let i = 2; i < cols.length; i++) if (cols[i] >= h * 1.1) { right = Math.min(right, x1 + i - 2); break; }
+        const left = x0 - pad;
+        const box = { x: left, y: y0 - pad, w: right - left, h: h + 2 * pad };
         const bg = f.median({ x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: h + 2 * pad }, { step_x: 2, step_y: 2, exclude: [x0 - 1, y0 - 1, x1 + 1, y1 + 1] });
         const fg = f.pixels({ x: x0, y: y0, w: x1 - x0, h }, { step: 1, bright: [80, 255], spread: [0, 40], median: true });
         const ar = actionWord(en);
         menu.push({
           en, ar: ar || "", fixed: !!ar, icons: [], lines: 1,
           rect: f.box(box.x, box.y, box.w, box.h), bg: hex(bg || { r: 0, g: 0, b: 0 }), fg: hex((fg && fg.median) || { r: 255, g: 255, b: 255 }),
-          line_h: h / f.h, size: 1.15, font: "title", weight: 700, align: "right", wrap: "no",
+          line_h: h / f.h, size: 1.15, font: "title", weight: 700, align: "right", wrap: "no", soft: true,
           item: false, right: true, missed: 0,
         });
       }
@@ -575,4 +583,70 @@
       return !!this.sig && sameSig(this.sig, sig(buttons(f)));
     },
   });
+})();
+
+// ------------------------------------------------------------------ the buttons, in place
+// The menus' buttons ("BACK ○", "SELECT ✕", a failed mission's "RETRY CHECKPOINT ✕"): their Arabic was drawn
+// just above (or beside) the English, both showing. Now each button gets the colour round it (`bg`) and the box
+// of its word and icon (`cover`): the overlay paints the English out and draws the Arabic in its place, the
+// game's icon where it was, as a game made in Arabic shows them.
+(function () {
+  function withPlace(f, b) {
+    if (!b || !b.text_rect) return b;
+    const t = b.text_rect, ic = b.icon_rect;
+    const x0 = t.x * f.w, y0 = t.y * f.h, x1 = (t.x + t.w) * f.w, y1 = (t.y + t.h) * f.h;
+    const h = y1 - y0, pad = Math.max(2, Math.round(h * 0.45));
+    // (the word and its icon together: what is painted out)
+    const cx0 = x0, cx1 = ic ? Math.max(x1, (ic.x + ic.w) * f.w) : x1;
+    const cy0 = Math.min(y0, ic ? ic.y * f.h : y0), cy1 = Math.max(y1, ic ? (ic.y + ic.h) * f.h : y1);
+    const ring = { x: Math.round(cx0 - pad), y: Math.round(cy0 - pad), w: Math.round(cx1 - cx0 + 2 * pad), h: Math.round(cy1 - cy0 + 2 * pad) };
+    const bg = f.median(ring, { step_x: 2, step_y: 1, exclude: [Math.round(cx0 - 1), Math.round(cy0 - 1), Math.round(cx1 + 1), Math.round(cy1 + 1)] });
+    if (!bg) return b;
+    b.bg = hex(bg);
+    // (the word alone, short of its icon: the game's own icon stays as it is drawn; and the word with its icon,
+    // for a row whose labels need the room the icons are in)
+    // (where the word's ink ends and the icon's begins, by columns: OCR's box can run a few pixels past the
+    // word, and the icon's place is where the game draws it as a rule, not measured)
+    let wx1 = ic ? Math.min(x1 + pad * 0.5, ic.x * f.w - 1) : x1 + pad * 0.5;
+    if (ic) {
+      const zx = Math.round(x0 + (x1 - x0) * 0.5), zw = Math.round((ic.x + ic.w) * f.w + h - zx);
+      // (the icon's full height, its ring's top and bottom: a ring is hollow at the word's height)
+      const cols = f.profile({ x: zx, y: Math.round(y0 - h * 0.45), w: zw, h: Math.round(h * 1.9) }, { axis: "cols", step: 1, bright: [80, 255], spread: [0, 45] });
+      // runs of ink left to right; the icon is the first run an icon's width (a ring about a letter and a half
+      // tall: 0.9 to 2.4 word heights) after a gap wider than a space between letters (half a word height)
+      const runs = [];
+      for (let i = 0; i < cols.length; i++) {
+        if (!cols[i]) continue;
+        const r = runs[runs.length - 1];
+        if (r && i - r.b <= 2) Object.assign(r, { b: i + 1, top: Math.max(r.top, cols[i]) });
+        else runs.push({ a: i, b: i + 1, top: cols[i] });
+      }
+      // (and taller than the letters: its outline's sides run the ring's whole height, a letter's only the word's)
+      for (let k = 1; k < runs.length; k++) {
+        const gap = runs[k].a - runs[k - 1].b, w = runs[k].b - runs[k].a;
+        if (gap >= h * 0.45 && w >= h * 0.9 && w <= h * 2.4 && runs[k].top >= h * 1.12) {
+          wx1 = Math.min(zx + runs[k - 1].b + gap * 0.45, zx + runs[k].a - 2);
+          // (the icon as measured: where the next button's label may reach)
+          b.icon_at = f.box(zx + runs[k].a, Math.round(y0 - h * 0.45), w, Math.round(h * 1.9));
+          break;
+        }
+      }
+    }
+    b.cover = f.box(Math.round(x0 - pad * 0.5), Math.round(y0 - pad * 0.5), Math.round(wx1 - x0 + pad * 0.5), Math.round(h + pad));
+    b.cover_all = f.box(Math.round(cx0 - pad * 0.5), Math.round(cy0 - pad * 0.4), Math.round(cx1 - cx0 + pad), Math.round(cy1 - cy0 + pad * 0.8));
+    return b;
+  }
+  for (const name of ["readButtons", "readStackedButtons"]) {
+    const base = globalThis[name];
+    if (typeof base !== "function") continue;
+    globalThis[name] = function (f) {
+      const out = base(f);
+      try {
+        if (Array.isArray(out)) for (const b of out) withPlace(f, b);
+      } catch (e) {
+        // (as before: drawn beside the English)
+      }
+      return out;
+    };
+  }
 })();

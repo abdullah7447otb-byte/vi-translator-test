@@ -1325,6 +1325,15 @@ window.AS = (() => {
           },
           `<span>${withIcons(m.ar, m.icons)}</span>`,
         );
+        if (m.soft) {
+          // (grown by the fade on its left, top and bottom: the English stays under the solid middle)
+          const d = root.lastChild, F = lh * 0.6;
+          const fade = `linear-gradient(to right, transparent 0, #000 ${F}px), linear-gradient(to bottom, transparent 0, #000 ${F}px, #000 calc(100% - ${F}px), transparent 100%)`;
+          Object.assign(d.style, {
+            left: `${m.rect.x * W - F}px`, top: `${m.rect.y * H - F}px`, width: `${m.rect.w * W + F}px`, minHeight: `${m.rect.h * H + 2 * F}px`,
+            paddingLeft: `${F}px`, webkitMaskImage: fade, maskImage: fade, webkitMaskComposite: "source-in", maskComposite: "intersect",
+          });
+        }
         continue;
       }
       mk(
@@ -1470,7 +1479,89 @@ window.AS = (() => {
     // (an icon too faint to cut out still has its place: the label goes there, without the picture)
     // Buttons one under the other (a failed mission's): each one's Arabic and its icon just left of the
     // English, on its line, in the word's colour.
-    const beside = L.buttons && L.buttons.length && L.buttons.every((b) => b.beside && b.text_rect);
+    // Buttons in place (the page script gave each its colour round it and the box of its word and icon): the
+    // English painted out, the Arabic where it was, the game's icon where it was, as a game made in Arabic shows
+    // them: "رجوع ○" in the place of "BACK ○". A label longer than its English pushes the ones to its left on its
+    // line further left, each on the colour round it. All the English is painted out first, then the labels
+    // drawn, so a long label isn't hidden under the next button's paint.
+    const inPlace = L.buttons && L.buttons.length && L.buttons.every((b) => b.bg && b.cover && b.text_rect);
+    if (inPlace) {
+      // by line, right to left
+      const rows = [];
+      for (const b of L.buttons.filter((b) => b.ar).sort((a, b) => (b.cover.x + b.cover.w) - (a.cover.x + a.cover.w))) {
+        const midY = (b.text_rect.y + b.text_rect.h / 2) * H, capH = b.text_rect.h * H;
+        let row = rows.find((r) => Math.abs(r.y - midY) < capH * 0.8);
+        if (!row) rows.push((row = { y: midY, list: [] }));
+        row.list.push(b);
+      }
+      // (a soft edge only where no icon is beside it: a glow of the paint over the game's icon cut it in half)
+      // (the fade lies left of the word, not over its first letters)
+      const paint = (c, bg, capH, soft) => mk({
+        left: `${c.x * W - (soft ? 0 : capH * 0.7)}px`, top: `${c.y * H}px`, width: `${c.w * W + (soft ? 0 : capH * 0.7)}px`, height: `${c.h * H}px`, background: bg,
+        borderRadius: `${capH * 0.3}px`, boxShadow: soft ? `0 0 ${capH * 0.4}px ${capH * 0.15}px ${bg}` : "none",
+        // (beside an icon: a hard edge on its side, faded on the other, so no box shows on a shaded menu)
+        webkitMaskImage: soft ? "none" : `linear-gradient(to right, transparent 0, #000 ${capH * 0.7}px)`,
+        maskImage: soft ? "none" : `linear-gradient(to right, transparent 0, #000 ${capH * 0.7}px)`,
+      }, "");
+      const label = (b, css, icons) => {
+        const t = b.text_rect, capH = t.h * H;
+        const item = mk(Object.assign({
+          top: `${(t.y + t.h / 2) * H}px`, transform: "translateY(-50%)", display: "flex", alignItems: "center",
+          fontWeight: "700", fontSize: `${capH * 1.45}px`, lineHeight: "1", color: b.fg || "#ffffff",
+          background: b.bg, borderRadius: `${capH * 0.3}px`, paddingLeft: `${capH * 0.25}px`,
+        }, famOf(opts.text_font), css), "");
+        for (const src of icons) {
+          const ic = b.icon_rect, img = document.createElement("img");
+          img.src = src;
+          Object.assign(img.style, { height: `${ic.h * H}px`, width: `${ic.w * W}px`, objectFit: "contain", flex: "none", display: "block" });
+          item.appendChild(img);
+        }
+        const s = document.createElement("span");
+        s.textContent = b.ar;
+        item.appendChild(s);
+        return item;
+      };
+      for (const row of rows) {
+        // First the game's icons kept as they are: each label where its English word was, right-aligned to it,
+        // on the colour round it; one a little too long is drawn a little smaller (down to 80 %) to fit before
+        // the next button's icon.
+        const covers = row.list.map((b) => paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect));
+        const items = [];
+        let fits = true;
+        row.list.forEach((b, i) => {
+          const t = b.text_rect, capH = t.h * H;
+          // (the label ends where the English word ended: the game's gap before its icon kept)
+          const right = (b.cover.x + b.cover.w) * W - capH * 0.2;
+          const next = row.list[i + 1];
+          const ni = next && (next.icon_at || next.icon_rect);
+          const stop = next ? ((ni ? ni.x + ni.w : next.text_rect.x + next.text_rect.w) * W + capH * 0.6) : 0;
+          // (over the paint, on nothing of its own: what it runs past the English is the menu's background)
+          const item = label(b, { right: `${W - right}px`, background: "transparent" }, []);
+          const room = right - stop;
+          if (item.offsetWidth > room) {
+            const k = room / item.offsetWidth;
+            if (k >= 0.8) item.style.fontSize = `${capH * 1.45 * k}px`;
+            else fits = false;
+          }
+          items.push(item);
+        });
+        if (fits) continue;
+        // No room by the icons: the row drawn whole, words and icons painted out, each label with the game's icon
+        // (cut out) on its right, a longer one pushing the ones to its left further left.
+        for (const d of covers.concat(items)) d.remove();
+        for (const b of row.list) paint(b.cover_all || b.cover, b.bg, b.text_rect.h * H, true);
+        let room = Infinity;
+        for (const b of row.list) {
+          const t = b.text_rect, ic = b.icon_rect, capH = t.h * H;
+          const edge = Math.min(ic ? (ic.x + ic.w) * W : (t.x + t.w) * W, room - capH * 0.9);
+          const gap = ic ? Math.max(2, (ic.x - (t.x + t.w)) * W) : 0;
+          const icons = b.icon && ic ? [b.icon].concat(b.more_icons || []).reverse() : [];
+          const item = label(b, { right: `${W - edge}px`, gap: `${gap}px`, paddingRight: ic && !b.icon ? `${ic.w * W + gap}px` : "0" }, icons);
+          room = edge - item.offsetWidth;
+        }
+      }
+    }
+    const beside = !inPlace && L.buttons && L.buttons.length && L.buttons.every((b) => b.beside && b.text_rect);
     if (beside) {
       for (const b of L.buttons) {
         if (!b.ar) continue;
@@ -1501,7 +1592,7 @@ window.AS = (() => {
         item.appendChild(label);
       }
     }
-    const placed = !beside && L.buttons && L.buttons.length && L.buttons.every((b) => b.icon_rect && b.text_rect);
+    const placed = !inPlace && !beside && L.buttons && L.buttons.length && L.buttons.every((b) => b.icon_rect && b.text_rect);
     if (placed) {
       // right to left; a label longer than its English pushes the ones to its left further left
       let room = Infinity; // where the item to the right begins (px from the left)
@@ -1545,7 +1636,7 @@ window.AS = (() => {
       }
     }
     // Buttons: the game's own icons + Arabic labels, a row just above the English one, right-aligned to it.
-    if (!placed && !beside && L.buttons && L.buttons.length && L.buttons_row) {
+    if (!inPlace && !placed && !beside && L.buttons && L.buttons.length && L.buttons_row) {
       const row = L.buttons_row;
       const capH = Math.min(...L.buttons.map((b) => b.text_rect.h)) * H; // word without descenders
       const bfs = capH * 1.45;

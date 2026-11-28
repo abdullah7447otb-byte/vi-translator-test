@@ -37,6 +37,14 @@ pub struct Button {
     /// Its translation beside the English (left of it), not above: buttons stacked one under the other
     /// (a failed mission's "RETRY CHECKPOINT ✕" …), with no room above each.
     pub beside: bool,
+    /// The colour round the button (`#rrggbb`), and the box of its word and icon: given, the English is painted
+    /// out with that colour and the Arabic drawn in its place; else the Arabic goes above (or beside) it.
+    pub bg: String,
+    pub cover: Option<Rect>,
+    /// …and the box of its word and icon together (a row whose labels need the icons' room).
+    pub cover_all: Option<Rect>,
+    /// The icon's box as measured on the frame (`icon_rect` is where the game draws it as a rule).
+    pub icon_at: Option<Rect>,
 }
 
 /// A piece of the game's UI covered by a translated replica (e.g. a menu tab): same box, same
@@ -157,6 +165,9 @@ pub struct MenuText {
     pub outline: String,
     /// "yes" | "no" (unset: list items on one line, paragraphs wrap)
     pub wrap: String,
+    /// its box faded out on the left, top and bottom (text over the scene, not a menu's flat colour: a hard box
+    /// showed there); the right edge stays hard, by the button beside it
+    pub soft: bool,
     /// shown as it is (`ar`, else `en`): not translated (numbers, names, the script's own words)
     pub fixed: bool,
     /// other people's text (player nicknames …): never translated, sent or kept; not covered either
