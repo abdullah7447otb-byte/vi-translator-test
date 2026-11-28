@@ -2048,8 +2048,11 @@ $("names-search").addEventListener("input", renderNames);
 function renderPhoneDisplay() {
   const p = $("phone-display");
   if (p && cfg) p.value = ["panel", "inplace", "both"].includes(cfg.phone_display) ? cfg.phone_display : "panel";
+  const pl = $("phone-look");
+  if (pl && cfg) pl.value = cfg.phone_look === "phone" ? "phone" : "glass";
 }
 $("phone-display")?.addEventListener("change", (e) => { cfg.phone_display = e.target.value; save(false); });
+$("phone-look")?.addEventListener("change", (e) => { cfg.phone_look = e.target.value; save(false); });
 
 function renderTiming() {
   const form = $("timing-form");

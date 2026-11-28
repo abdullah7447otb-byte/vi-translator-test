@@ -388,6 +388,9 @@ pub struct Config {
     /// How the phone's Arabic is shown: "panel" (a steady panel beside the phone: the contact's picture and
     /// name, the messages as bubbles), "inplace" (on the game's phone, following it), or "both".
     pub phone_display: String,
+    /// The panel's look: "glass" (the messages as see-through bubbles in the game's colours, dimmed, with white
+    /// words over the scene: easy on the eyes at night) or "phone" (the dark panel of before).
+    pub phone_look: String,
     /// The check mode: each reading area drawn on the preview with what it read and why text was left out.
     /// Off by default and whenever the app starts (it is for looking into a problem).
     #[serde(skip)]
@@ -983,6 +986,7 @@ impl Default for Config {
             glossary: String::new(),
             shared_memory: false,
             phone_display: "panel".into(),
+            phone_look: "glass".into(),
             check_mode: false,
             picture: serde_json::Value::Null,
             snap_service: String::new(),
@@ -1252,6 +1256,9 @@ impl Config {
     pub fn normalize(&mut self) {
         if !matches!(self.phone_display.as_str(), "panel" | "inplace" | "both") {
             self.phone_display = "panel".into();
+        }
+        if !matches!(self.phone_look.as_str(), "glass" | "phone") {
+            self.phone_look = "glass".into();
         }
         // Timing the player never chose is the app's current default (shown so on the Timing page too)
         let d = self.default_timing();

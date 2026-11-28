@@ -2077,6 +2077,24 @@ window.AS = (() => {
     const rank = new Map(ORDER.keys.map((k, i) => [k, i]));
     return byY.map((p, i) => [p, rank.has(keys[i]) ? rank.get(keys[i]) : 1e9 + i]).sort((a, b) => a[1] - b[1]).map(([p]) => p);
   }
+  // The panel's two looks. Glass (the default): no panel box, each bubble in the game's own colour dimmed and
+  // see-through over the scene (blurred behind it), the words white with a soft shadow: as clear as on the
+  // phone, and no bright bubble glaring at night. Panel: the dark box of before.
+  const hexRgb = (h) => {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || "");
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+  };
+  const lumOf = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  // (a light colour a deep one of its hue: the others' grey a dark warm grey, the player's lavender a deep violet)
+  // (`sat`: its hue drawn out, so the player's pale lavender still reads as their own colour once dimmed)
+  function glassOf(hex, fallback, sat) {
+    const c = hexRgb(hex) || fallback;
+    const k = lumOf(c) > 0.35 ? 0.45 : 0.85;
+    const g = (c[0] + c[1] + c[2]) / 3, s = sat || 1;
+    const ch = (v, add) => Math.max(0, Math.min(255, Math.round((g + (v - g) * s) * k + add)));
+    return `rgba(${ch(c[0], 8)}, ${ch(c[1], 8)}, ${ch(c[2], 12)}, 0.72)`;
+  }
+  const GLASS = { backdropFilter: "blur(10px) saturate(1.25)", webkitBackdropFilter: "blur(10px) saturate(1.25)", boxShadow: "0 2px 12px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.10)", textShadow: "0 1px 2px rgba(0,0,0,.55)", color: "#fbfbfd" };
   function renderPhonePanel(root, P) {
     const W = root.clientWidth, H = root.clientHeight;
     if (!W || !H) return;
@@ -2096,16 +2114,22 @@ window.AS = (() => {
     const gap = 0.02 * W;
     const left = PANEL.side === "left" ? Math.max(gap, scr[0] * W - pw - gap) : Math.min(W - pw - gap, (scr[0] + scr[2]) * W + gap);
     const top = Math.max(0.04 * H, Math.min(PANEL.top * H, 0.55 * H));
+    const glass = Q.look !== "phone";
     const d = document.createElement("div");
-    d.className = "phone-panel";
+    d.className = "phone-panel" + (glass ? " phone-glass" : "");
     Object.assign(d.style, {
       position: "absolute", left: `${left}px`, top: `${top}px`, width: `${pw}px`, maxHeight: `${0.9 * H - top}px`, overflow: "hidden",
-      boxSizing: "border-box", padding: `${0.6 * fs}px`, borderRadius: `${0.8 * fs}px`, background: "rgba(14, 16, 26, .86)",
+      boxSizing: "border-box", padding: `${0.6 * fs}px`, borderRadius: `${0.8 * fs}px`, background: glass ? "transparent" : "rgba(14, 16, 26, .86)",
       color: "#f2f2f5", fontFamily: `"Noto Sans Arabic Medium", ${fonts()}`, fontSize: `${fs}px`, lineHeight: "1.45",
-      direction: dir(), display: "flex", flexDirection: "column", gap: `${0.45 * fs}px`, boxShadow: "0 6px 24px rgba(0,0,0,.45)",
+      direction: dir(), display: "flex", flexDirection: "column", gap: `${0.45 * fs}px`, boxShadow: glass ? "none" : "0 6px 24px rgba(0,0,0,.45)",
     });
     const title = Q.pieces.find((p) => p.title);
-    if (title) {
+    if (title && glass) {
+      // (the contact's name over the bubbles, centred and white, as the game's header)
+      const av = 2 * fs;
+      const pic = title.avatar ? `<img src="${title.avatar}" style="width:${av}px;height:${av}px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.5)">` : "";
+      d.insertAdjacentHTML("beforeend", `<div style="display:flex;align-items:center;justify-content:center;gap:${(0.5 * fs).toFixed(1)}px;padding-bottom:${(0.2 * fs).toFixed(1)}px;font-weight:700;font-size:1.15em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75)">${pic}<span style="unicode-bidi:plaintext">${esc(title.ar || title.en || "")}</span></div>`);
+    } else if (title) {
       const av = 2.2 * fs;
       const pic = title.avatar ? `<img src="${title.avatar}" style="width:${av}px;height:${av}px;border-radius:50%;object-fit:cover;flex:none">` : `<div style="width:${av}px;height:${av}px;border-radius:50%;background:#3a3d4a;flex:none"></div>`;
       const en = title.en && title.en !== title.ar ? `<div style="font-size:.7em;opacity:.65;direction:ltr;text-align:start">${esc(title.en)}</div>` : "";
@@ -2130,6 +2154,7 @@ window.AS = (() => {
         // a row: the picture, the name (as on the phone) over its line in Arabic
         const av = 2 * fs;
         Object.assign(b.style, { display: "flex", alignItems: "center", gap: `${0.55 * fs}px`, padding: `${0.25 * fs}px 0`, borderBottom: "1px solid rgba(255,255,255,.07)" });
+        if (glass) Object.assign(b.style, GLASS, { padding: `${0.3 * fs}px ${0.55 * fs}px`, borderRadius: `${0.55 * fs}px`, borderBottom: "none", background: "rgba(22, 24, 34, .66)" });
         // (the name on the panel's own side, an English name isolated inside it)
         const name = m.name ? `<div style="font-weight:700;font-size:.92em"><bdi>${esc(m.name)}</bdi></div>` : "";
         const line = m.ar ? `<div style="opacity:.9;unicode-bidi:plaintext;white-space:pre-wrap">${text}</div>` : "";
@@ -2144,14 +2169,23 @@ window.AS = (() => {
           fontWeight: head ? "700" : "500", unicodeBidi: "plaintext", whiteSpace: "pre-wrap",
           display: "flex", alignItems: "center", gap: `${0.5 * fs}px`,
         });
+        if (glass) Object.assign(b.style, GLASS, { background: card ? glassOf(m.bg, [60, 64, 80]) : "rgba(22, 24, 34, .5)", padding: `${0.3 * fs}px ${0.6 * fs}px`, boxShadow: card ? GLASS.boxShadow : "none" });
         b.innerHTML = `${pic(m.avatar, 1.6 * fs, true)}<div style="flex:1">${text}</div>${pic(m.badge, fs, false)}`;
       } else {
         const mine = m.role === "outgoing";
         const note = m.role === "note" || m.role === "heading";
+        // (the player's bubble in the game's colour: its words dark on a light one, white on a dark one — white on the
+        // game's pale lavender was hard to read)
+        const mineBg = mine ? m.bg || "#2f7cf6" : "";
+        const mineFg = mine && hexRgb(mineBg) && lumOf(hexRgb(mineBg)) > 0.6 ? "#1d1e24" : "#fff";
         Object.assign(b.style, note ? { alignSelf: "center", fontSize: ".75em", opacity: ".7" } : {
           alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "85%", padding: `${0.35 * fs}px ${0.6 * fs}px`, borderRadius: `${0.7 * fs}px`,
-          background: mine ? (m.bg || "#2f7cf6") : "#2b2e3a", color: mine ? "#fff" : "#eef0f4", unicodeBidi: "plaintext", whiteSpace: "pre-wrap",
+          background: mine ? mineBg : "#2b2e3a", color: mine ? mineFg : "#eef0f4", unicodeBidi: "plaintext", whiteSpace: "pre-wrap",
         });
+        if (glass && note) Object.assign(b.style, { opacity: ".85", color: "#fff", textShadow: GLASS.textShadow });
+        else if (glass) Object.assign(b.style, GLASS, { background: mine ? glassOf(m.bg, [140, 120, 220], 3) : glassOf(m.bg, [200, 196, 190]) });
+        // (a map pin's card in a message: its edge drawn, as on the phone)
+        if (glass && m.boxed) b.style.boxShadow = "0 2px 12px rgba(0,0,0,.32), inset 0 0 0 1.5px rgba(160,180,255,.45)";
         b.innerHTML = text;
       }
       d.appendChild(b);

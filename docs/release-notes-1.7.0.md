@@ -15,6 +15,8 @@
 - خط جديد للعناوين والتبويبات: **Noto Sans Arabic Condensed**، أضيق ويشبه قوائم اللعبة.
 
 ### الجوال
+- **شكل زجاجي للوحة الجوال (الافتراضي):** ما فيه مربع ولا شاشة فاتحة. كل فقاعة بلون فقاعة اللعبة نفسه بس أغمق وشفافة فوق المشهد (مع تمويه خفيف وراها)، والكلام أبيض واضح، فما تزعج العين بالليل. فقاعتك بلونك (بنفسجي) وفقاعات الثاني رمادي، واسم الشخص أبيض فوق. تقدر ترجع للوحة الداكنة من «جوال اللعبة ← شكل اللوحة».
+- **انحل:** فقاعتك في اللوحة الداكنة كان كلامها أبيض على بنفسجي فاتح وصعب ينقرأ. الحين لون الكلام يتبع لون الفقاعة.
 - لوحة الجوال صارت ترسم الشاشة حسب نوعها:
   - المحادثة فقاعات.
   - القوائم (جهات الاتصال والمحادثات) صفوف بصورها وأسمائها.
@@ -89,6 +91,7 @@
 - **New:** the names dictionary, and stream mode.
 - **From VI Translator 1.5.0:** its five fixes and its features.
 - **Removed:** the character setting.
+- **Phone panel, glass look (the default):** no box and no light screen: each bubble in the game's own colour, dimmed and see-through over the scene, white words. The dark panel is still there (The game's phone → The panel's look). Its own bubble's words are now dark on a light bubble.
 - **Fixed on the way:**
   - The first menu after start could exceed the script's time limit.
   - The names list failed on an empty answer.
