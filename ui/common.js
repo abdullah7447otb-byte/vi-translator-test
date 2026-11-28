@@ -1325,7 +1325,10 @@ window.AS = (() => {
           },
           `<span>${withIcons(m.ar, m.icons)}</span>`,
         );
-        if (m.soft) {
+        if (m.patch) {
+          // (painted with the scene behind it made again: no box, no fade, the screen as it was)
+          Object.assign(root.lastChild.style, { background: `url("${m.patch}") 0 0 / 100% 100% no-repeat`, padding: "0" });
+        } else if (m.soft) {
           // (grown by the fade on its left, top and bottom: the English stays under the solid middle)
           const d = root.lastChild, F = lh * 0.6;
           const fade = `linear-gradient(to right, transparent 0, #000 ${F}px), linear-gradient(to bottom, transparent 0, #000 ${F}px, #000 calc(100% - ${F}px), transparent 100%)`;
@@ -1496,7 +1499,11 @@ window.AS = (() => {
       }
       // (a soft edge only where no icon is beside it: a glow of the paint over the game's icon cut it in half)
       // (the fade lies left of the word, not over its first letters)
-      const paint = (c, bg, capH, soft) => mk({
+      const paint = (c, bg, capH, soft, patch) => patch ? mk({
+        // (the screen behind the word made again from round it: nothing of a box shows)
+        left: `${c.x * W}px`, top: `${c.y * H}px`, width: `${c.w * W}px`, height: `${c.h * H}px`,
+        background: `url("${patch}") 0 0 / 100% 100% no-repeat`,
+      }, "") : mk({
         left: `${c.x * W - (soft ? 0 : capH * 0.7)}px`, top: `${c.y * H}px`, width: `${c.w * W + (soft ? 0 : capH * 0.7)}px`, height: `${c.h * H}px`, background: bg,
         borderRadius: `${capH * 0.3}px`, boxShadow: soft ? `0 0 ${capH * 0.4}px ${capH * 0.15}px ${bg}` : "none",
         // (beside an icon: a hard edge on its side, faded on the other, so no box shows on a shaded menu)
@@ -1509,7 +1516,8 @@ window.AS = (() => {
           top: `${(t.y + t.h / 2) * H}px`, transform: "translateY(-50%)", display: "flex", alignItems: "center",
           fontWeight: "700", fontSize: `${capH * 1.45}px`, lineHeight: "1", color: b.fg || "#ffffff",
           background: b.bg, borderRadius: `${capH * 0.3}px`, paddingLeft: `${capH * 0.25}px`,
-        }, famOf(opts.text_font), css), "");
+        // (the game writes its buttons in a condensed bold: the Arabic in the condensed cut of Noto Sans Arabic)
+        }, famOf("Noto Sans Arabic Condensed"), css), "");
         for (const src of icons) {
           const ic = b.icon_rect, img = document.createElement("img");
           img.src = src;
@@ -1525,7 +1533,7 @@ window.AS = (() => {
         // First the game's icons kept as they are: each label where its English word was, right-aligned to it,
         // on the colour round it; one a little too long is drawn a little smaller (down to 80 %) to fit before
         // the next button's icon.
-        const covers = row.list.map((b) => paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect));
+        const covers = row.list.map((b) => paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect, b.patch));
         const items = [];
         let fits = true;
         row.list.forEach((b, i) => {

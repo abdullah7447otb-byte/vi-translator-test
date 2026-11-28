@@ -453,6 +453,28 @@
   };
 })();
 
+// ------------------------------------------------------------------ painting a word out
+// Whether the ground round a box is one flat colour (a menu's band): then the word is painted out with that
+// colour. Over the scene (gravel, a wall, a car) it is not, and the word is painted out with the scene behind it
+// made again from the rows round it (f.patch): a flat box showed there as a smudge.
+function vitFlatAround(f, r, bg) {
+  if (!bg) return false;
+  // (the ground on the word's own line, just left of it, and just under it: a menu's band can end right above
+  // its words, the menu's shading over it, and still be one colour where the words are)
+  const band = Math.max(2, Math.round(r.h * 0.3));
+  // (each of the two flat on its own: a textured ground has a darker or a lighter patch here and there)
+  const rule = { step: 1, near: [bg.r, bg.g, bg.b], tol: 12 };
+  for (const s of [{ x: r.x - Math.round(r.h * 0.5), y: r.y, w: Math.round(r.h * 0.45), h: r.h }, { x: r.x, y: r.y + r.h, w: r.w, h: band }]) {
+    const all = f.pixels(s, { step: 1 }).count;
+    if (!all || f.pixels(s, rule).count / all < 0.9) return false;
+  }
+  return true;
+}
+// (`reach`: how far above and below it the rows are taken from, no further than the gap to the next line)
+function vitPaint(f, r, bg, reach) {
+  return vitFlatAround(f, r, bg) || typeof f.patch !== "function" ? "" : f.patch(r, reach) || "";
+}
+
 // ------------------------------------------------------------------ the actions, bottom right
 // GTA VI's actions in the bottom-right corner, one under another, each with its button on its right
 // ("HEAD OUT 👥 △", "● LUCIA (L2)"): two, three, four of them at times. No read area covered that corner (the
@@ -550,23 +572,36 @@
         if (typeof splitButtons === "function" && splitButtons({ words: ws }).filter((p) => known(p.text, BUTTON_NAMES)).length >= 2) continue;
         // (the game's actions are in capitals: a sign or a plate in the scene is mixed or has none)
         if (/\p{Ll}/u.test(en) || !/^[\p{Lu}\d &'’.!?-]+$/u.test(en) || en.length > 28) continue;
-        const x0 = Math.min(...ws.map((w) => w.x)), x1 = Math.max(...ws.map((w) => w.x + w.w));
-        const y0 = Math.min(...ws.map((w) => w.y)), y1 = Math.max(...ws.map((w) => w.y + w.h));
-        const h = y1 - y0, pad = Math.round(h * 0.3);
+        let x0 = Math.min(...ws.map((w) => w.x)), x1 = Math.max(...ws.map((w) => w.x + w.w));
+        let y0 = Math.min(...ws.map((w) => w.y)), y1 = Math.max(...ws.map((w) => w.y + w.h));
+        // (the letters' own ink, white or grey: OCR's box can stop short of it, and what it left showed through)
+        {
+          const hh = y1 - y0;
+          const ink = f.pixels({ x: x0 - 2, y: Math.round(y0 - hh * 0.3), w: x1 - x0 + 4, h: Math.round(hh * 1.6) }, { step: 1, bright: [130, 255], spread: [0, 45] });
+          // (the ink's rows, whichever way OCR's box is off: too short, or twice too tall)
+          if (ink.box && ink.box.h >= Math.max(6, hh * 0.35) && ink.box.h <= hh * 1.5) {
+            y0 = ink.box.y;
+            y1 = ink.box.y + ink.box.h;
+            x1 = Math.max(x1, ink.box.x + ink.box.w);
+          }
+        }
+        const h = y1 - y0, pad = Math.round(h * 0.35);
         // (the box round the English only: a dot or a picture just left of it, Lucia's, is the game's and stays.
         // Its right edge short of the button: the first shape after the word a button's height)
-        let right = x1 + pad;
+        let right = x1 + 3;
         const cols = f.profile({ x: x1, y: Math.round(y0 - h * 0.5), w: Math.round(h * 3), h: Math.round(h * 2) }, { axis: "cols", step: 1, bright: [80, 255], spread: [0, 255] });
-        for (let i = 2; i < cols.length; i++) if (cols[i] >= h * 1.1) { right = Math.min(right, x1 + i - 2); break; }
+        for (let i = 2; i < cols.length; i++) if (cols[i] >= h * 1.1) { right = Math.min(right, x1 + i - Math.max(2, Math.round(h * 0.25))); break; }
         const left = x0 - pad;
         const box = { x: left, y: y0 - pad, w: right - left, h: h + 2 * pad };
         const bg = f.median({ x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: h + 2 * pad }, { step_x: 2, step_y: 2, exclude: [x0 - 1, y0 - 1, x1 + 1, y1 + 1] });
         const fg = f.pixels({ x: x0, y: y0, w: x1 - x0, h }, { step: 1, bright: [80, 255], spread: [0, 40], median: true });
         const ar = actionWord(en);
+        // (the scene behind the words made again from round them; the condensed bold the game writes these in)
+        const patch = vitPaint(f, box, bg, pad);
         menu.push({
           en, ar: ar || "", fixed: !!ar, icons: [], lines: 1,
           rect: f.box(box.x, box.y, box.w, box.h), bg: hex(bg || { r: 0, g: 0, b: 0 }), fg: hex((fg && fg.median) || { r: 255, g: 255, b: 255 }),
-          line_h: h / f.h, size: 1.15, font: "title", weight: 700, align: "right", wrap: "no", soft: true,
+          line_h: h / f.h, size: 1.5, font: "Noto Sans Arabic Condensed", weight: 700, align: "right", wrap: "no", soft: !patch, patch, shadow: true,
           item: false, right: true, missed: 0,
         });
       }
@@ -632,7 +667,10 @@
         }
       }
     }
-    b.cover = f.box(Math.round(x0 - pad * 0.5), Math.round(y0 - pad * 0.5), Math.round(wx1 - x0 + pad * 0.5), Math.round(h + pad));
+    const word = { x: Math.round(x0 - pad * 0.5), y: Math.round(y0 - pad * 0.5), w: Math.round(wx1 - x0 + pad * 0.5), h: Math.round(h + pad) };
+    b.cover = f.box(word.x, word.y, word.w, word.h);
+    // (what is behind the word, made again from the rows round it: the screen itself, not a flat colour)
+    b.patch = vitPaint(f, word, bg, pad);
     b.cover_all = f.box(Math.round(cx0 - pad * 0.5), Math.round(cy0 - pad * 0.4), Math.round(cx1 - cx0 + pad), Math.round(cy1 - cy0 + pad * 0.8));
     return b;
   }

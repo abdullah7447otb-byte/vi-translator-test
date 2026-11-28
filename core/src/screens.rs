@@ -45,6 +45,8 @@ pub struct Button {
     pub cover_all: Option<Rect>,
     /// The icon's box as measured on the frame (`icon_rect` is where the game draws it as a rule).
     pub icon_at: Option<Rect>,
+    /// The picture behind the word made again from the frame round it (`f.patch`), to paint it out with.
+    pub patch: String,
 }
 
 /// A piece of the game's UI covered by a translated replica (e.g. a menu tab): same box, same
@@ -168,6 +170,9 @@ pub struct MenuText {
     /// its box faded out on the left, top and bottom (text over the scene, not a menu's flat colour: a hard box
     /// showed there); the right edge stays hard, by the button beside it
     pub soft: bool,
+    /// the picture behind the English made again from the frame round it (`f.patch`): what the box is painted
+    /// with, so it looks like the screen itself, not a flat colour
+    pub patch: String,
     /// shown as it is (`ar`, else `en`): not translated (numbers, names, the script's own words)
     pub fixed: bool,
     /// other people's text (player nicknames …): never translated, sent or kept; not covered either

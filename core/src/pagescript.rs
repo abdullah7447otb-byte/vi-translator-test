@@ -61,6 +61,7 @@
 //!    darkest; near/tol: within tol of a colour) and the box around them (or null);
 //!  - `f.ocr(rect, {scale})` → `{text, words: [{text, x, y, w, h}]}` (frame pixels);
 //!  - `f.box(x, y, w, h)` → the same rectangle as fractions of the frame, for layouts;
+//!  - `f.patch(rect, reach)` → the picture behind a word made again from the rows round it (PNG data URL);
 //!
 //! The game's controller icons the app carries (`game_icons.rs`): `vi.gameIcon("L2")` → a PNG data URL, and
 //! `f.gameIconAt(rect)` → which of them is there ("X", "L2" …) or "".
@@ -391,6 +392,7 @@ impl Pages {
             g.set("__mean", Function::new(ctx.clone(), |rect: String, opts: String| helper_mean(&rect, &opts))?)?;
             g.set("__blobs", Function::new(ctx.clone(), |rect: String, opts: String| helper_blobs(&rect, &opts))?)?;
             g.set("__icon", Function::new(ctx.clone(), |rect: String, thr: f64| helper_icon(&rect, thr))?)?;
+            g.set("__patch", Function::new(ctx.clone(), |rect: String, reach: f64| helper_patch(&rect, reach))?)?;
             g.set("__game_icon_at", Function::new(ctx.clone(), |rect: String| helper_game_icon_at(&rect))?)?;
             // (text helpers: bounded input, and "nothing" once the call is out of time, like the frame helpers)
             g.set("__letters", Function::new(ctx.clone(), |s: String| text_helper(&s, 4096, String::new(), || crate::screens::letters(&s)))?)?;
@@ -703,6 +705,7 @@ function __frame() {
     blobs: (r, o) => JSON.parse(__blobs(JSON.stringify(r), JSON.stringify(o || {}))),
     ocr: (r, o) => JSON.parse(__ocr(JSON.stringify(r), JSON.stringify(o || {}))),
     icon: (r, threshold) => __icon(JSON.stringify(r), threshold ?? 140) || null,
+    patch: (r, reach) => __patch(JSON.stringify(r), reach ?? 0) || null,
     // which of the game's icons the app carries is there ("X", "L2" …), or "" (then f.icon cuts it)
     gameIconAt: (r) => __game_icon_at(JSON.stringify(r)),
     runs: (r, o) => JSON.parse(__runs(JSON.stringify(r), JSON.stringify(o || {}))),
@@ -1036,6 +1039,46 @@ fn helper_icon(rect: &str, thr: f64) -> Option<String> {
         let c = Crop { w: cw, h: ch, rgba };
         let inner = ((r.x as u32).saturating_sub(x0), (r.y as u32).saturating_sub(y0), r.w as u32, r.h as u32);
         ocr::icon_png(&c, inner, thr.clamp(0.0, 255.0) as u8)
+    })
+    .flatten()
+}
+
+/// `f.patch(rect)`: the picture behind a word made again from the frame round it (PNG data URL), to paint the
+/// word out with the scene itself rather than a flat colour: each pixel the rows just above and just below the
+/// box mirrored into it, blended by how near it is to each edge (the top half mostly the rows above, the bottom
+/// the rows below), so the texture and the colours run on through it. None where the rows round it are off the
+/// frame. `reach`: how many rows above and below are taken at most (0: half the box's height).
+fn helper_patch(rect: &str, reach: f64) -> Option<String> {
+    use base64::Engine as _;
+    let r: PxRect = serde_json::from_str(rect).ok()?;
+    with_frame(|f, _| {
+        let (x0, y0, x1, y1) = clamp_rect(&r, f.w, f.h)?;
+        let (w, h) = (x1 - x0, y1 - y0);
+        if w == 0 || h == 0 || w > 1200 || h > 300 || y0 < 2 || y1 + 2 > f.h {
+            return None;
+        }
+        let mut out = image::RgbaImage::new(w, h);
+        for y in 0..h {
+            // mirrored: the row as far above the box's top as this one is below it (and the same from the bottom),
+            // reaching half the box's height at most and folding back there: a tall box mirrored whole reached the
+            // line of text above it, its letters showing through
+            let half = if reach >= 1.0 { (reach as u32).min(h / 2).max(1) } else { (h / 2).max(1) };
+            let fold = |d: u32| {
+                let p = d % (2 * half);
+                if p < half { p } else { 2 * half - 1 - p }
+            };
+            let up = (y0 as i64 - 1 - fold(y) as i64).max(0) as u32;
+            let down = (y1 as i64 + fold(h - 1 - y) as i64).min(f.h as i64 - 1) as u32;
+            let t = (y as f32 + 0.5) / h as f32;
+            for x in 0..w {
+                let (a, b) = (px(f, x0 + x, up), px(f, x0 + x, down));
+                let mix = |p: i32, q: i32| (p as f32 * (1.0 - t) + q as f32 * t).round().clamp(0.0, 255.0) as u8;
+                out.put_pixel(x, y, image::Rgba([mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2), 255]));
+            }
+        }
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(out).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
     })
     .flatten()
 }
