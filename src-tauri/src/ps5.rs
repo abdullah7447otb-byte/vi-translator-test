@@ -67,6 +67,9 @@ pub struct Saved {
     /// 1080p at the higher bitrate (ps::Video::p1080_high)
     #[serde(default)]
     pub high_bitrate: bool,
+    /// the stream's frame rate: 60 (unset), or 30 — GTA VI's own rate, half the network and the decoding
+    #[serde(default)]
+    pub fps: u32,
     /// Smooth play: fewer frames read for text while the PS5 plays (see SMOOTH_READ); none: on
     #[serde(default)]
     pub smooth: Option<bool>,
@@ -75,6 +78,7 @@ pub struct Saved {
     #[serde(default)]
     pub motion: bool,
     /// fast recovery after frames lost on the way (a key frame asked for at once)
+    #[serde(default)]
     pub fast_recovery: bool,
     /// the PS5's sound on this computer: off, and its volume (0–100; none: 100)
     #[serde(default)]
@@ -178,6 +182,7 @@ pub fn status() -> serde_json::Value {
         "resolution": if s.resolution == 720 { 720 } else { 1080 },
         "high_bitrate": s.high_bitrate && s.resolution != 720,
         "smooth": s.smooth != Some(false),
+        "fps": if s.fps == 30 { 30 } else { 60 },
         "motion": s.motion,
         "fast_recovery": s.fast_recovery,
         "motion_supported": ps::hwdec::smoothing_supported(),
@@ -349,6 +354,14 @@ pub fn set_resolution(r: u32, high_bitrate: bool) {
     let mut s = saved();
     s.resolution = if r == 720 { 720 } else { 1080 };
     s.high_bitrate = high_bitrate && s.resolution == 1080;
+    save(&s);
+    g().restart.store(true, Ordering::Relaxed);
+}
+
+/// The stream's frame rate, 60 or 30; the stream starts again.
+pub fn set_fps(fps: u32) {
+    let mut s = saved();
+    s.fps = if fps == 30 { 30 } else { 60 };
     save(&s);
     g().restart.store(true, Ordering::Relaxed);
 }
@@ -754,10 +767,11 @@ pub fn start(shared: Arc<Shared>) -> Ps5Capture {
             state: Mutex::new(None),
         });
         let s = saved();
+        let fps = if s.fps == 30 { 30 } else { 60 };
         let mut video = match (s.resolution, s.high_bitrate) {
-            (720, _) => ps::Video::p720(60),
-            (_, true) => ps::Video::p1080_high(60),
-            _ => ps::Video::p1080(60),
+            (720, _) => ps::Video::p720(fps),
+            (_, true) => ps::Video::p1080_high(fps),
+            _ => ps::Video::p1080(fps),
         };
         video.h265 = cfg!(target_os = "macos") && s.hevc && !HEVC_OFF.load(Ordering::Relaxed);
         let decode = if s.software_decode { ps::hwdec::Decode::Software } else { ps::hwdec::Decode::Auto };

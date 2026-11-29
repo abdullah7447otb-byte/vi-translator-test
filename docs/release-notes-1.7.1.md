@@ -14,6 +14,7 @@
   - **نسخة مترجمة بجانب البطاقة** (الافتراضي، طريقة المطور): ثابتة، وبطاقة اللعبة تبقى تُقرأ.
   - **في مكان البطاقة نفسها:** الإنجليزي يختفي والعربي مكانه، بنفس ألوان البطاقة وخطها العلوي وصورها.
 - **أزرار الخريطة يمين تحت صارت عربي في مكانها:** الإنجليزي ينمسح بالخريطة نفسها اللي وراه، وأيقونة اللعبة تبقى، والحروف بيضا بحافة غامقة مثل اللعبة.
+- **معدل إطارات البث (PS5):** 60 أو 30. GTA VI تشتغل على 30 أصلاً، فعلى 30 الشبكة وفك الترميز يشيلون النص، وغالباً تكون الصورة أثبت إذا الشبكة مزحومة. تنعيم الحركة يحتاج 60.
 - **التعافي السريع بعد ضياع بيانات من الشبكة** (من «PS5»، مطفّي افتراضياً): إذا ضاعت صور في الطريق يُطلب من البلايستيشن صورة كاملة على طول، فتصفى الصورة المكسّرة أسرع. لا تفعّله إذا الشبكة تضيّع كثير، لأن الصورة الكاملة كبيرة.
 
 ## Barqawi 1.7.1 (Mac)
@@ -22,4 +23,5 @@
 - rquickjs 0.15 (the developer's 1.6 fix): QuickJS-ng with Array.prototype.find's double free fixed, a crash when a page script's time limit stopped it.
 - Mission cards on the map: a translated copy beside the game's (default) or in the card's own place, the English hidden (`cards_in_place`).
 - The map's buttons in Arabic in place, the English painted out with the map rebuilt behind it, white letters with a dark edge.
+- PS5 stream frame rate, 60 or 30 (GTA VI's own rate: half the network and decoding).
 - PS5 fast recovery (off by default): a key frame asked for at once, at most every 200 ms, after frames lost on the way.

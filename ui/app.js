@@ -899,6 +899,16 @@ function ps5DecodeRow(s) {
 
 // HEVC asked of the PS5 instead of H.264 (the Mac's VideoToolbox decodes it): a cleaner picture for the same
 // bitrate, at night above all; the app goes back to H.264 by itself if it doesn't work
+// the stream's frame rate: GTA VI draws 30 a second, sent twice each at 60; at 30 the network and the decoding
+// carry half (motion smoothing, which makes a frame between the doubled ones, needs 60)
+function ps5FpsRow(s) {
+  const sel = el("select", { id: "ps5-fps" }, el("option", { value: "60" }, t("60 frames a second")), el("option", { value: "30" }, t("30 frames a second (GTA VI's own rate)")));
+  sel.value = String(s.fps === 30 ? 30 : 60);
+  sel.addEventListener("change", () => invoke("ps5_set_fps", { fps: Number(sel.value) }));
+  return el("div", { class: "field" }, el("label", { for: "ps5-fps" }, t("Stream frame rate")), sel,
+    el("p", { class: "muted small" }, t("GTA VI plays at 30 frames a second: at 30 the network and the decoding carry half, often steadier on a busy network. Motion smoothing needs 60. The stream starts again when changed.")));
+}
+
 function ps5CodecRow(s) {
   if (!/Mac/.test(navigator.platform)) return null;
   const sel = el("select", { id: "ps5-codec" },
@@ -978,6 +988,7 @@ function ps5Linked(s) {
       ps5SoundRow(s),
       el("div", { class: "field" }, el("label", { for: "ps5-quality" }, t("Stream quality")), quality,
         el("p", { class: "muted small" }, t("1080p reads small text best; 720p for a slower home network."))),
+      ps5FpsRow(s),
       ps5SmoothRow(s), ps5MotionRow(s), ps5RecoveryRow(s),
       ps5DecodeRow(s),
       ps5CodecRow(s),
