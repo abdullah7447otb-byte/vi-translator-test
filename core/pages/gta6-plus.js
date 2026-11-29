@@ -674,7 +674,8 @@ function vitPaint(f, r, bg, reach) {
     b.cover_all = f.box(Math.round(cx0 - pad * 0.5), Math.round(cy0 - pad * 0.4), Math.round(cx1 - cx0 + pad), Math.round(cy1 - cy0 + pad * 0.8));
     return b;
   }
-  for (const name of ["readButtons", "readStackedButtons"]) {
+  // (the map's column of buttons too, read by mapPieces since page script 13)
+  for (const name of ["readButtons", "readStackedButtons", "mapPieces"]) {
     const base = globalThis[name];
     if (typeof base !== "function") continue;
     globalThis[name] = function (f) {
@@ -688,3 +689,4 @@ function vitPaint(f, r, bg, reach) {
     };
   }
 })();
+

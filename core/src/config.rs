@@ -391,6 +391,10 @@ pub struct Config {
     /// The panel's look: "glass" (the messages as see-through bubbles in the game's colours, dimmed, with white
     /// words over the scene: easy on the eyes at night) or "phone" (the dark panel of before).
     pub phone_look: String,
+    /// The mission cards (the map's place box and objective card): translated in the game's card's own place, its
+    /// English hidden under the Arabic (true), or a translated copy beside it, the game's card as it is (false: the
+    /// developer's way).
+    pub cards_in_place: bool,
     /// The check mode: each reading area drawn on the preview with what it read and why text was left out.
     /// Off by default and whenever the app starts (it is for looking into a problem).
     #[serde(skip)]
@@ -631,6 +635,9 @@ pub fn content_switches(game: &str) -> Vec<ContentSwitch> {
             // the pause menu, part by part (the script's `pause_*` switches, each from the old `pause_menu`)
             page("menus", "pause_home"),
             page("menus", "pause_map"),
+            page("menus", "pause_map_index"),
+            page("menus", "pause_map_box"),
+            page("menus", "pause_map_buttons"),
             page("menus", "pause_brief"),
             page("menus", "pause_jason_lucia"),
             page("menus", "pause_progress"),
@@ -987,6 +994,7 @@ impl Default for Config {
             shared_memory: false,
             phone_display: "panel".into(),
             phone_look: "glass".into(),
+            cards_in_place: false,
             check_mode: false,
             picture: serde_json::Value::Null,
             snap_service: String::new(),

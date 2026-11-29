@@ -74,6 +74,8 @@ pub struct Saved {
     /// (GTA VI's 30 frames a second in a 60 stream). Off unless turned on: it shows the picture a frame later.
     #[serde(default)]
     pub motion: bool,
+    /// fast recovery after frames lost on the way (a key frame asked for at once)
+    pub fast_recovery: bool,
     /// the PS5's sound on this computer: off, and its volume (0–100; none: 100)
     #[serde(default)]
     pub sound_off: bool,
@@ -137,6 +139,7 @@ pub fn init(app: AppHandle, data_dir: &Path) {
     let saved: Saved = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     ps::play::READ_ONLY.store(saved.read_only, Ordering::Relaxed);
     ps::play::MOTION_SMOOTHING.store(saved.motion, Ordering::Relaxed);
+    ps::play::FAST_RECOVERY.store(saved.fast_recovery, Ordering::Relaxed);
     let _ = G.set(Global {
         app,
         file,
@@ -176,6 +179,7 @@ pub fn status() -> serde_json::Value {
         "high_bitrate": s.high_bitrate && s.resolution != 720,
         "smooth": s.smooth != Some(false),
         "motion": s.motion,
+        "fast_recovery": s.fast_recovery,
         "motion_supported": ps::hwdec::smoothing_supported(),
         "motion_state": ps::play::MOTION_STATE.load(Ordering::Relaxed),
         "motion_ms": ps::play::MOTION_US.load(Ordering::Relaxed) as f64 / 1000.0,
@@ -399,6 +403,14 @@ pub fn set_motion(on: bool) {
     ps::play::MOTION_SMOOTHING.store(on, Ordering::Relaxed);
     let mut s = saved();
     s.motion = on;
+    save(&s);
+}
+
+/// Fast recovery after frames lost on the way, on or off (saved; the playing stream takes it at once).
+pub fn set_fast_recovery(on: bool) {
+    ps::play::FAST_RECOVERY.store(on, Ordering::Relaxed);
+    let mut s = saved();
+    s.fast_recovery = on;
     save(&s);
 }
 

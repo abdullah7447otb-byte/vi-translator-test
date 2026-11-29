@@ -131,6 +131,8 @@ struct Inner {
     to_decoder: Mutex<SyncSender<(Vec<u8>, i32)>>,
     /// a frame couldn't be queued: the decoder thread starts again from a key frame
     resync: Arc<AtomicBool>,
+    /// frames were lost on the way (fast recovery on): the decoder thread asks for a key frame
+    lost_now: Arc<AtomicBool>,
     opus: Mutex<Option<(opus::Decoder, u32)>>,
     to_sdl: Mutex<Sender<ToSdl>>,
     stats: Arc<Stats>,
@@ -147,6 +149,9 @@ impl Handler for Inner {
     fn video(&self, frame: &[u8], frames_lost: i32, frame_index: i32) -> bool {
         if frames_lost > 0 {
             self.stats.net_lost.fetch_add(frames_lost as u64, Ordering::Relaxed);
+            if FAST_RECOVERY.load(Ordering::Relaxed) {
+                self.lost_now.store(true, Ordering::Relaxed);
+            }
         }
         match self.to_decoder.lock().unwrap_or_else(std::sync::PoisonError::into_inner).try_send((frame.to_vec(), frame_index)) {
             Ok(()) => {
@@ -200,11 +205,13 @@ impl Player {
         let (tx, rx) = channel();
         let (to_dec, from_net) = sync_channel(DECODE_QUEUE);
         let resync = Arc::new(AtomicBool::new(false));
+        let lost_now = Arc::new(AtomicBool::new(false));
         let stats = Arc::new(Stats::default());
         let inner = Arc::new(Inner {
             screen: screen.clone(),
             to_decoder: Mutex::new(to_dec),
             resync: resync.clone(),
+            lost_now: lost_now.clone(),
             opus: Mutex::new(None),
             to_sdl: Mutex::new(tx),
             stats: stats.clone(),
@@ -215,7 +222,7 @@ impl Player {
             let (session, stop, screen, stats) = (session.clone(), stop.clone(), screen.clone(), stats.clone());
             std::thread::Builder::new()
                 .name("ps5-video".into())
-                .spawn(move || decode_thread(from_net, decode, video.h265, resync, session, stop, screen, stats))
+                .spawn(move || decode_thread(from_net, decode, video.h265, resync, lost_now, session, stop, screen, stats))
                 .ok()
         };
         let sdl = {
@@ -254,6 +261,10 @@ impl Drop for Player {
 /// Motion smoothing, as the settings say (read on every frame by the decoder thread), and what it is doing:
 /// 1 working, -1 turned itself off (too slow or failing), 0 off; and its average time a frame (µs).
 pub static MOTION_SMOOTHING: AtomicBool = AtomicBool::new(false);
+/// Fast recovery: after frames lost on the way, a key frame asked for at once (at most every 200 ms) rather than
+/// the picture smeared until the PS5 mends it from the frames it sends next. Off by default: a key frame is a big
+/// frame, on a network already losing some.
+pub static FAST_RECOVERY: AtomicBool = AtomicBool::new(false);
 pub static MOTION_STATE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 pub static MOTION_US: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
@@ -267,6 +278,7 @@ fn decode_thread(
     decode: crate::hwdec::Decode,
     hevc: bool,
     resync: Arc<AtomicBool>,
+    lost_now: Arc<AtomicBool>,
     session: Arc<Mutex<Option<Session>>>,
     stop: Arc<AtomicBool>,
     screen: Arc<dyn Screen>,
@@ -297,6 +309,7 @@ fn decode_thread(
         }
     };
     let mut backlog = Backlog::new(Instant::now());
+    let mut last_lost_ask = Instant::now() - Duration::from_secs(1);
     let mut waiting_key: Option<Instant> = None;
     // (when the hardware decoder last gave way to OpenH264: tried again RETRY_HARDWARE later)
     let mut fell_back_at: Option<Instant> = None;
@@ -312,6 +325,15 @@ fn decode_thread(
             Err(RecvTimeoutError::Disconnected) => break,
         };
         dequeued(&stats);
+        // (fast recovery: frames lost on the way, a key frame asked for now, 200 ms apart at most; the frames
+        // still decoded meanwhile, as they come, so the picture doesn't stop)
+        if lost_now.swap(false, Ordering::Relaxed) && last_lost_ask.elapsed() >= Duration::from_millis(200) {
+            last_lost_ask = now;
+            screen.log(3, "video: frames lost on the way, asking for a key frame (fast recovery)");
+            if let Some(s) = session.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
+                s.request_key_frame();
+            }
+        }
         if resync.swap(false, Ordering::Relaxed) {
             // (frames were dropped: what waits is decoded from a picture that isn't there)
             while rx.try_recv().is_ok() {
