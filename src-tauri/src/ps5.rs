@@ -578,6 +578,64 @@ struct ToShared {
     shared: Arc<Shared>,
     times: Mutex<(Instant, Instant)>,
     state: Mutex<Option<ps::Event>>,
+    /// the frame for reading, waiting for the converter (see `Reading`)
+    reading: Arc<Reading>,
+}
+
+/// The reading's frames turned into RGBA on a thread of their own, the latest one only: the conversion of a
+/// 1080p frame takes some milliseconds, and done on the video's thread it held the next picture up, a hitch up to
+/// twelve times a second (the developer's "threaded conversion", always on here). A frame the converter hasn't
+/// taken yet is replaced by the newer one.
+struct Reading {
+    slot: Mutex<Option<ps::play::I420>>,
+    ready: std::sync::Condvar,
+    stop: AtomicBool,
+}
+
+impl Reading {
+    fn start(shared: Arc<Shared>) -> Arc<Reading> {
+        let r = Arc::new(Reading { slot: Mutex::new(None), ready: std::sync::Condvar::new(), stop: AtomicBool::new(false) });
+        let me = r.clone();
+        let started = std::thread::Builder::new().name("ps5-reading".into()).spawn(move || {
+            loop {
+                let f = {
+                    let mut slot = me.slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    loop {
+                        if me.stop.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        if let Some(f) = slot.take() {
+                            break f;
+                        }
+                        slot = me.ready.wait_timeout(slot, Duration::from_millis(250)).unwrap_or_else(std::sync::PoisonError::into_inner).0;
+                    }
+                };
+                shared.put_full(f.w & !1, f.h, i420_to_rgba(&f));
+            }
+        });
+        if let Err(e) = started {
+            vi_translator_core::vlog!("[ps5] the reading's converter didn't start ({e}): frames converted on the video's thread");
+            r.stop.store(true, Ordering::Relaxed);
+        }
+        r
+    }
+
+    /// Hands a frame over; false when the converter isn't running (the caller converts it itself).
+    fn give(&self, f: ps::play::I420) -> Result<(), ps::play::I420> {
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(f);
+        }
+        *self.slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(f);
+        self.ready.notify_one();
+        Ok(())
+    }
+}
+
+impl Drop for ToShared {
+    fn drop(&mut self) {
+        self.reading.stop.store(true, Ordering::Relaxed);
+        self.reading.ready.notify_one();
+    }
 }
 
 const COLOR: YuvColor = YuvColor { bt709: true, full_range: false };
@@ -609,17 +667,21 @@ impl ps::play::Screen for ToShared {
         }
         let w = f.w & !1;
         let mut t = self.times.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if full {
-            t.0 = Instant::now();
-            // (straight from the planes: no YUY2 picture in between when only the reading wants it)
-            self.shared.put_full(w, f.h, i420_to_rgba(&f));
-        }
         if preview {
             t.1 = Instant::now();
             // (the planes as they are, packed: the window turns them into colour, levels stretched,
             // on the GPU — a quarter fewer bytes than YUY2, and no conversion here)
             let (pw, ph) = (w, f.h & !1);
             self.shared.put_preview_yuv(YuvFrame { w: pw, h: ph, color: COLOR, layout: YuvLayout::I420, stretch: true, data: pack_i420(&f, pw, ph) });
+        }
+        if full {
+            t.0 = Instant::now();
+            drop(t);
+            // (straight from the planes, on the converter's thread: no YUY2 picture in between, and the video's
+            // thread on to the next picture at once)
+            if let Err(f) = self.reading.give(f) {
+                self.shared.put_full(w, f.h, i420_to_rgba(&f));
+            }
         }
     }
 
@@ -762,6 +824,7 @@ pub fn start(shared: Arc<Shared>) -> Ps5Capture {
         }
         set(format!("Connecting to {} …", c.nickname));
         let screen = Arc::new(ToShared {
+            reading: Reading::start(shared.clone()),
             shared: shared.clone(),
             times: Mutex::new((Instant::now() - Duration::from_secs(1), Instant::now() - Duration::from_secs(1))),
             state: Mutex::new(None),
