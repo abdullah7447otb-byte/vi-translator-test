@@ -1500,6 +1500,8 @@ window.AS = (() => {
         continue;
       }
       if (!c.title_ar && !c.text_ar) continue;
+      // (in its place it hides the game's sentence: drawn only once the sentence is translated too)
+      if (c.in_place && c.text_en && !c.text_ar) continue;
       const th = c.title_h * H, xh = (c.text_h || c.title_h) * H;
       const pad = xh * 0.7;
       const card = mk({
@@ -1642,10 +1644,11 @@ window.AS = (() => {
         const t = b.text_rect, capH = t.h * H;
         const item = mk(Object.assign({
           top: `${(t.y + t.h / 2) * H}px`, transform: "translateY(-50%)", display: "flex", alignItems: "center",
-          fontWeight: "700", fontSize: `${capH * 1.45}px`, lineHeight: "1", color: b.outline ? "#ffffff" : b.fg || "#ffffff",
+          fontWeight: "700", fontSize: `${capH * 1.45}px`, lineHeight: "1", color: b.fg || "#ffffff",
           background: b.bg, borderRadius: `${capH * 0.3}px`, paddingLeft: `${capH * 0.25}px`,
-          // (the map's buttons: white letters with a dark edge round them, as the game draws them over the map)
-          WebkitTextStroke: b.outline ? `${(capH * 0.16).toFixed(1)}px #1a1a1a` : "", paintOrder: b.outline ? "stroke fill" : "",
+          // (the map's buttons: their letters with a dark edge round them, as the game draws them over the map — a
+          // greyed-out one grey; the edge as shadows, which the TVs' old browsers draw too)
+          textShadow: b.outline ? outlined(capH * 1.45) : "",
         // (the game writes its buttons in a condensed bold: the Arabic in the condensed cut of Noto Sans Arabic)
         }, famOf("Noto Sans Arabic Condensed"), css), "");
         for (const src of icons) {

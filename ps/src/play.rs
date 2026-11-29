@@ -327,7 +327,8 @@ fn decode_thread(
         dequeued(&stats);
         // (fast recovery: frames lost on the way, a key frame asked for now, 200 ms apart at most; the frames
         // still decoded meanwhile, as they come, so the picture doesn't stop)
-        if lost_now.swap(false, Ordering::Relaxed) && last_lost_ask.elapsed() >= Duration::from_millis(200) {
+        // (the time checked first: a loss within 200 ms of the last ask waits for the next frame, not forgotten)
+        if last_lost_ask.elapsed() >= Duration::from_millis(200) && lost_now.swap(false, Ordering::Relaxed) {
             last_lost_ask = now;
             screen.log(3, "video: frames lost on the way, asking for a key frame (fast recovery)");
             if let Some(s) = session.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {

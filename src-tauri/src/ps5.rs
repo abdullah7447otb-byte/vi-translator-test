@@ -590,11 +590,13 @@ struct Reading {
     slot: Mutex<Option<ps::play::I420>>,
     ready: std::sync::Condvar,
     stop: AtomicBool,
+    /// joined when the stream ends: no frame of this stream reaches the reading after it
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Reading {
     fn start(shared: Arc<Shared>) -> Arc<Reading> {
-        let r = Arc::new(Reading { slot: Mutex::new(None), ready: std::sync::Condvar::new(), stop: AtomicBool::new(false) });
+        let r = Arc::new(Reading { slot: Mutex::new(None), ready: std::sync::Condvar::new(), stop: AtomicBool::new(false), thread: Mutex::new(None) });
         let me = r.clone();
         let started = std::thread::Builder::new().name("ps5-reading".into()).spawn(move || {
             loop {
@@ -613,9 +615,12 @@ impl Reading {
                 shared.put_full(f.w & !1, f.h, i420_to_rgba(&f));
             }
         });
-        if let Err(e) = started {
-            vi_translator_core::vlog!("[ps5] the reading's converter didn't start ({e}): frames converted on the video's thread");
-            r.stop.store(true, Ordering::Relaxed);
+        match started {
+            Ok(h) => *r.thread.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(h),
+            Err(e) => {
+                vi_translator_core::vlog!("[ps5] the reading's converter didn't start ({e}): frames converted on the video's thread");
+                r.stop.store(true, Ordering::Relaxed);
+            }
         }
         r
     }
@@ -633,8 +638,18 @@ impl Reading {
 
 impl Drop for ToShared {
     fn drop(&mut self) {
-        self.reading.stop.store(true, Ordering::Relaxed);
-        self.reading.ready.notify_one();
+        {
+            // (under the slot's lock: the converter can't miss the wake between its check and its wait)
+            let _slot = self.reading.slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.reading.stop.store(true, Ordering::Relaxed);
+            self.reading.ready.notify_one();
+        }
+        // (a frame it is converting reaches the reading before the stream is told ended, never after; this runs on
+        // the player's thread, never the converter's)
+        let h = self.reading.thread.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        if let Some(h) = h {
+            let _ = h.join();
+        }
     }
 }
 
