@@ -20,6 +20,10 @@
     const line = f.pixels({ x: zone.x, y: any.box.y, w: zone.w, h: Math.ceil(f.h * 0.008) }, { step: 1, near: color, tol: 55, median: true });
     if (!line.box || line.box.w < f.w * 0.15) return null;
     const x0 = line.box.x, x1 = line.box.x + line.box.w, top = line.box.y + line.box.h;
+    // (the card's own dark body under the line: the map's green land or a blue sea matched a line's colour,
+    // and an index row under it became a card with a name and no text)
+    const under = f.median({ x: x0 + 4, y: top + 3, w: x1 - x0 - 8, h: Math.max(6, Math.round(f.h * 0.02)) }, { step_x: 3, step_y: 2 });
+    if (!under || Math.max(under.r, under.g, under.b) > 70) return null;
     const segs = segments(f, { x: x0 + 2, y: top + 2, w: x1 - x0 - 4, h: Math.floor(f.h * 0.2) }, { scale: 2 }, 3)
       .filter((s) => s.words.some((w) => /\p{L}{2}/u.test(w.text)));
     if (!segs.length) return null;
@@ -61,6 +65,8 @@
     if (pink) return pink;
     // (a downloaded base script that renamed a helper: the base's card only, the map page unharmed)
     try {
+      // (the map's index open: its rows are no card)
+      if (typeof mapIndexOpen === "function" && typeof mapStrip === "function" && mapStrip(f) && mapIndexOpen(f)) return null;
       for (const c of COLORS) {
         const card = objectiveCardIn(f, c);
         if (card) return card;
@@ -538,6 +544,13 @@ function vitPaint(f, r, bg, reach) {
     }
     return out;
   }
+  const menuUp = (f) => {
+    try {
+      return !!((typeof pauseKind === "function" && pauseKind(f)) || (typeof wheelTab === "function" && wheelTab(f)));
+    } catch (e) {
+      return false;
+    }
+  };
   const sig = (bs) => bs.map((b) => Math.round((b.y0 + b.y1) / 2));
   const sameSig = (a, b) => a.length === b.length && a.every((y, i) => Math.abs(y - b[i]) <= 5);
 
@@ -548,6 +561,9 @@ function vitPaint(f, r, bg, reach) {
     // (a translation found later shows on the next read; a line's own read keeps the boxes where they were)
     hold: { ms: 250, rereadMs: 700 },
     present(f) {
+      // (a menu up — the pause menu, the weapon wheel — has its own page for its corner buttons: read here
+      // as actions on a frame its page missed, this page took the screen and kept it, the menu left in English)
+      if (menuUp(f)) return null;
       const bs = buttons(f);
       if (!bs.length || bs.length > 6) return null;
       // (what was read there and wasn't actions: not read again while it looks the same)
@@ -615,6 +631,7 @@ function vitPaint(f, r, bg, reach) {
     },
     // still up: the same buttons in the same places (one more, one less: read again)
     same(f) {
+      if (menuUp(f)) return false;
       return !!this.sig && sameSig(this.sig, sig(buttons(f)));
     },
   });

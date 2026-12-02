@@ -185,8 +185,15 @@ function drawLayer() {
   // (the regions stay in Setup, to place them).
   const overlays = cfg.overlays_enabled !== false;
   // The profile page replaces the normal subtitles while it is up, exactly like the real overlay.
-  AS.renderScreen(sl, overlays ? screen.layout : null, screen.reason, cfg.profile_opts);
-  if (screen.layout) {
+  try {
+    AS.renderScreen(sl, overlays ? screen.layout : null, screen.reason, cfg.profile_opts);
+  } catch (err) {
+    // (one bad card or button must not blank the page's layer and every area with it)
+    console.error("renderScreen", err);
+  }
+  // (a card beside the game — the corner's actions, the car card — replaces nothing: the subtitles,
+  // the instructions and the phone go on showing with it, as on the overlays)
+  if (screen.layout && !screen.layout.beside) {
     for (const a of cfg.areas) layer.appendChild(areaBox(a));
     return;
   }
@@ -2139,7 +2146,7 @@ function renderTiming() {
       if (timed && cfg.timing_custom !== true) {
         for (const k of TIMED) cfg[k] = inUse(k);
         cfg.timing_custom = true;
-        if (gameHas) renderTimingReset(form);
+        renderTimingReset(form, gameHas);
       }
       cfg[key] = rangeMoved(e.target, min, max, step);
       f.querySelector(".val").textContent = cfg[key];
@@ -2147,15 +2154,16 @@ function renderTiming() {
     });
     form.appendChild(f);
   }
-  if (gameHas && cfg.timing_custom === true) renderTimingReset(form);
+  // (always a way back: without the game's own timing, to the app's)
+  if (cfg.timing_custom === true) renderTimingReset(form, gameHas);
 }
 
 // "Use the game's timing": back to the game profile's own (shown while the player's is in use).
-function renderTimingReset(form) {
+function renderTimingReset(form, gameHas) {
   if (form.querySelector(".timing-reset")) return;
   const row = document.createElement("div");
   row.className = "timing-reset";
-  row.innerHTML = `<button class="btn" type="button">${t("Use the game's timing")}</button>`;
+  row.innerHTML = `<button class="btn" type="button">${gameHas === false ? t("Use the app's timing") : t("Use the game's timing")}</button>`;
   row.querySelector("button").addEventListener("click", () => {
     cfg.timing_custom = false;
     save(false);
@@ -3520,6 +3528,7 @@ listen("frame", (e) => {
   }
 });
 
+const lineGone = {};
 listen("translation", (e) => {
   if (!cfg) return; // (before the settings are loaded: right after a reload)
   const ev = e.payload;
@@ -3527,6 +3536,14 @@ listen("translation", (e) => {
   if (ev.area === "__screen_reason") {
     screen.reason = ev.segments;
   } else {
+    // (a translation taken down and the same one back a moment later stays up, not blinking: every
+    // area but the subtitles, whose lines leave with their English at once — as on the overlays, AS.STEADY)
+    clearTimeout(lineGone[ev.area]);
+    const empty = !(ev.segments && ev.segments.length);
+    if (empty && lastSegs[ev.area]?.length && AS.STEADY.on && ev.area !== "subtitles") {
+      lineGone[ev.area] = setTimeout(() => { lastSegs[ev.area] = []; drawLayer(); }, AS.STEADY.holdMs);
+      return;
+    }
     lastSegs[ev.area] = ev.segments;
     if (ev.line_h) lastLineH[ev.area] = ev.line_h;
     if (ev.text_box) lastTextBox[ev.area] = ev.text_box;
@@ -3620,15 +3637,29 @@ listen("config", (e) => {
 });
 // GTA VI's phone held up: its translations beside it, on the picture here too
 let phoneNow = null;
-listen("phone", (e) => { phoneNow = e.payload; drawLayer(); });
+// (a reading that misses the phone for a moment — the hand swaying, a dark frame — doesn't take its
+// panel down: it goes after a hold, as a page does)
+let phoneGone = null;
+listen("phone", (e) => {
+  clearTimeout(phoneGone);
+  if (e.payload || !phoneNow) { phoneNow = e.payload; drawLayer(); return; }
+  phoneGone = setTimeout(() => { phoneNow = null; drawLayer(); }, 700);
+});
 // (the phone's screen followed every frame: its Arabic moves with it, nothing redrawn — see AS.phoneAnchor)
 listen("phone-anchor", (e) => AS.phoneAnchor(e.payload));
+// (a page gone for a moment and back — not read on one frame — stays up: see AS.STEADY, as on the overlays)
+let pageGone = null;
 listen("screen", (e) => {
-  const was = !!screen.layout;
-  screen.layout = e.payload;
-  if (!screen.layout) screen.reason = [];
-  if (!!screen.layout !== was) log({ info: screen.layout ? t("Game page detected") : t("Game page closed") });
-  drawLayer();
+  clearTimeout(pageGone);
+  const set = (l) => {
+    const was = !!screen.layout;
+    screen.layout = l;
+    if (!screen.layout) screen.reason = [];
+    if (!!screen.layout !== was) log({ info: screen.layout ? t("Game page detected") : t("Game page closed") });
+    drawLayer();
+  };
+  if (e.payload || !screen.layout || !AS.STEADY.on) return set(e.payload);
+  pageGone = setTimeout(() => set(null), AS.STEADY.holdMs);
 });
 
 // ------------------------------------------------------------------------------------- game profile

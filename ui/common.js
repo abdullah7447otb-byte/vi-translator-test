@@ -8,6 +8,12 @@ window.AS = (() => {
   const setLang = (code) => { lang = code || "ar"; };
   const rtl = () => RTL.has(lang);
   const dir = () => (rtl() ? "rtl" : "ltr");
+  // A translation's own direction. "plaintext" takes it from the line's first strong letter: an Arabic line
+  // that starts with a name in Latin letters or a price — "Jason، وين رايح؟", "GTA$500 للقطعة" — was laid
+  // out left to right, the name at the far left and the question mark in the middle. With a right-to-left
+  // language the line is right-to-left whatever it starts with; other languages keep the old rule.
+  const bidi = () => (rtl() ? "isolate" : "plaintext");
+  const bidiCss = () => (rtl() ? "direction:rtl;unicode-bidi:isolate" : "unicode-bidi:plaintext");
   const fonts = () => `${SCRIPT_FONTS[lang] ? SCRIPT_FONTS[lang] + ", " : ""}"Segoe UI", Tahoma, sans-serif`;
   // A page font by its name, as CSS: "… Condensed" is the font's own narrow width (Noto Sans Arabic's width
   // axis: the narrow capitals of GTA VI's headings and tabs, an Arabic word as narrow as the English one).
@@ -214,10 +220,10 @@ window.AS = (() => {
     const bgMode = (area && area.background) || "";
     Object.assign(box.style, {
       // (a box drawn again may have had a placement at the game's text: none of it stays)
-      position: "", left: "", top: "", transform: "", width: "", minWidth: "", minHeight: "",
+      position: "", left: "", top: "", transform: "", width: "", minWidth: "", minHeight: "", maxHeight: "", overflow: "",
       display: "block",
       direction: dir(),
-      unicodeBidi: "plaintext",
+      unicodeBidi: bidi(),
       // Centred boxes centre their lines; boxes pinned to a side keep the language's natural side.
       textAlign: alignOf(placement, area).h === "center" ? "center" : rtl() ? "right" : "left",
       fontFamily: `"${(area && area.font_family) || style.font_family}", ${fonts()}`,
@@ -350,7 +356,7 @@ window.AS = (() => {
     const mark = C.badge ? `<img src="${C.badge}" style="height:${(1.3 * fs).toFixed(1)}px;flex:none;margin-inline-start:auto">` : "";
     d.innerHTML =
       (C.name || mark ? `<div style="display:flex;align-items:center;gap:${(0.45 * fs).toFixed(1)}px;margin-bottom:${(0.2 * fs).toFixed(1)}px">${pic}${C.name ? `<span style="font-weight:700;color:${C.name_fg || "#15161a"};unicode-bidi:plaintext">${esc(C.name)}</span>` : ""}${mark}</div>` : "") +
-      `<div style="unicode-bidi:plaintext;text-align:${rtl() ? "right" : "left"};white-space:pre-wrap">${withEmoji(C.ar, C.emoji)}</div>`;
+      `<div style="${bidiCss()};text-align:${rtl() ? "right" : "left"};white-space:pre-wrap">${withEmoji(C.ar, C.emoji)}</div>`;
     // the tail at the bottom left, as the game's
     const tail = document.createElement("div");
     Object.assign(tail.style, {
@@ -1293,7 +1299,7 @@ window.AS = (() => {
       }, "");
       const el = (css, text) => {
         const d = document.createElement("div");
-        Object.assign(d.style, { unicodeBidi: "plaintext" }, css);
+        Object.assign(d.style, { unicodeBidi: bidi(), direction: dir() }, css);
         if (text != null) d.textContent = text;
         return d;
       };
@@ -1532,7 +1538,7 @@ window.AS = (() => {
       card.appendChild(head);
       if (c.text_ar) {
         const text = document.createElement("div");
-        Object.assign(text.style, { fontSize: `${xh * 1.2}px`, lineHeight: "1.45", unicodeBidi: "plaintext" });
+        Object.assign(text.style, { fontSize: `${xh * 1.2}px`, lineHeight: "1.45", unicodeBidi: bidi(), direction: dir() });
         text.textContent = c.text_ar;
         card.appendChild(text);
       }
@@ -1825,9 +1831,13 @@ window.AS = (() => {
 
   // Font size (CSS px) that matches the game's English text: lineH is a fraction of the frame
   // height, frameH the frame's height in CSS px. Returns 0 when not matching (use the style size).
-  function matchedPx(area, lineH, frameH) {
+  // (over the game's own text, every area but the subtitles: the game's size, not a fifth more — an
+  // instruction by the minimap came out far bigger than its English, its box spreading over the map)
+  const COVER_MATCH = 0.92;
+  const tightOver = (area, placement) => placement === "on_text" && !!area && area.id !== "subtitles";
+  function matchedPx(area, lineH, frameH, placement) {
     if (!area || area.match_size === false || !lineH) return 0;
-    return lineH * frameH * MATCH_FACTOR * (area.font_scale || 1);
+    return lineH * frameH * (tightOver(area, placement) ? COVER_MATCH : MATCH_FACTOR) * (area.font_scale || 1);
   }
 
   // GTA's instructions box hugs its text with these margins (in English line heights, measured on
@@ -1926,9 +1936,49 @@ window.AS = (() => {
       width: "max-content",
       minWidth: `${r[2]}px`,
       minHeight: minH ? `${minH}px` : "",
-      maxWidth: `${Math.max(W * 0.92, r[2])}px`,
+      // (tight: the box is the game's text's own, no wider — a long translation wraps inside it and is
+      // made smaller to fit (fitOver), not spread over what is beside the text: the minimap, the HUD)
+      maxWidth: `${cov && cov.tight ? r[2] : Math.max(W * 0.92, r[2])}px`,
       boxSizing: "border-box",
     });
+    if (cov && cov.tight) {
+      box.dataset.fitH = String(Math.round(Math.max(r[3], lh * 1.2)));
+      box.style.overflow = "hidden";
+      // (its own margins are the box's: the text's box is already a margin wider than the text all round)
+      box.style.padding = `0 ${(0.3 * lh).toFixed(1)}px`;
+      box.style.lineHeight = "1.3";
+    } else {
+      delete box.dataset.fitH;
+    }
+  }
+
+  // A translation over the game's own text kept inside that text's box: when it comes out taller (wrapped
+  // onto more lines than the English had), its size goes down a step at a time, to 70 % at the least;
+  // what still doesn't fit is cut at the box's height (never grown over the picture round it). Measured
+  // once the box is in the page; before that (drawn into a box not yet attached) on the next frame.
+  function fitOver(box) {
+    const fit = () => {
+      const room = Number(box.dataset.fitH || 0);
+      if (!room || !box.isConnected || box.style.display === "none") return;
+      const start = parseFloat(box.style.fontSize) || 0;
+      if (!start) return;
+      box.style.maxHeight = "";
+      let size = start;
+      for (let i = 0; i < 8 && box.scrollHeight > room * 1.12 + 1 && size > start * 0.7; i++) {
+        size = Math.max(start * 0.7, size * 0.94);
+        box.style.fontSize = `${size}px`;
+      }
+      const most = Math.round(room * 1.12 + 1);
+      box.style.maxHeight = `${most}px`;
+      // (still too long at its smallest: whole lines only, the last ending in "…", not lines cut through)
+      const inner = box.firstElementChild;
+      if (inner && box.scrollHeight > most + 1) {
+        const lines = Math.max(1, Math.floor(most / (size * 1.3)));
+        Object.assign(inner.style, { display: "-webkit-box", webkitBoxOrient: "vertical", webkitLineClamp: String(lines), overflow: "hidden", maxWidth: "100%" });
+      }
+    };
+    if (box.isConnected) fit();
+    else if (typeof requestAnimationFrame === "function") requestAnimationFrame(fit);
   }
 
   // A read area's effects (Read Areas; the defaults when it has none of its own: config.rs AreaFx). `all`: the
@@ -1994,7 +2044,7 @@ window.AS = (() => {
   // A box's height as drawn for this area's translation, measured in a hidden copy (for ridePlace).
   function measureBox(probe, a, baseStyle, opts, ev, k, sizeH, maxW) {
     const L = look(a, styleOf(a, baseStyle), opts, null);
-    renderBox(probe, ev.segments, L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, ev.line_h, sizeH), { probe: true });
+    renderBox(probe, ev.segments, L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, ev.line_h, sizeH, L.placement), { probe: true });
     Object.assign(probe.style, { position: "absolute", visibility: "hidden", left: "0", top: "0", width: "max-content", maxWidth: `${maxW}px`, margin: "0" });
     const h = probe.offsetHeight;
     probe.style.display = "none";
@@ -2023,11 +2073,13 @@ window.AS = (() => {
     const tb = P.noBoxes ? null : steady(a.id + "|text", src.text_box);
     const gbox = P.noBoxes ? null : steady(a.id + "|game", src.game_box);
     const L = look(a, styleOf(a, baseStyle), opts, tb);
-    renderBox(box, has ? ev.segments : [], L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, src.line_h, sizeH),
+    renderBox(box, has ? ev.segments : [], L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, src.line_h, sizeH, L.placement),
       { fadeMs: fx.fade_ms, empty: early, accent: fx.accent });
     if (atText(L.placement)) {
       placeAtText(box, L.placement, tb, src.line_h, P.W, P.H, P.ox, P.oy, P.areaW, P.areaH, gbox,
-        { min: early || fx.cover_min, also: has && early === false && cover && coverLook(opts) && fx.cover_early && fx.stack_up ? cover : null });
+        { min: early || fx.cover_min, also: has && early === false && cover && coverLook(opts) && fx.cover_early && fx.stack_up ? cover : null,
+          tight: tightOver(a, L.placement) });
+      if (tightOver(a, L.placement)) fitOver(box);
     } else if (P.ride) {
       placeRide(box, P.ride, P, fx.fade_ms);
     } else if (P.whole) {
@@ -2173,7 +2225,7 @@ window.AS = (() => {
   // the text a piece shows: its Arabic with its emojis as pictures (a name above it in a group chat)
   function inplaceHtml(p) {
     const name = p.name ? `<div style="font-weight:700;unicode-bidi:plaintext;opacity:.85">${esc(p.name)}</div>` : "";
-    return `${name}<div style="unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere">${withEmoji(p.ar, p.emoji)}</div>`;
+    return `${name}<div style="${bidiCss()};white-space:pre-wrap;overflow-wrap:anywhere">${withEmoji(p.ar, p.emoji)}</div>`;
   }
 
   function renderPhoneInPlace(root, P) {
@@ -2300,7 +2352,14 @@ window.AS = (() => {
     const chat = title ? String(title.en || title.ar || "") : "";
     if (ORDER.chat !== chat) [ORDER.chat, ORDER.keys] = [chat, []];
     const byY = body.slice().sort((a, b) => (a.rect ? a.rect[1] : 0) - (b.rect ? b.rect[1] : 0));
-    const keys = byY.map(pieceKey);
+    // (the same words twice in a chat — "Ok" … "Ok" — are two messages: each its own place, by its number
+    // among its likes from the top; one key for both drew them together, the newest first after a scroll)
+    const count = {};
+    const keys = byY.map((p) => {
+      const k = pieceKey(p);
+      count[k] = (count[k] || 0) + 1;
+      return count[k] > 1 ? k + "#" + count[k] : k;
+    });
     keys.forEach((k, i) => {
       if (ORDER.keys.includes(k)) return;
       // after the nearest piece above it that is already placed; else before the nearest below
@@ -2394,7 +2453,7 @@ window.AS = (() => {
         if (glass) Object.assign(b.style, GLASS, { padding: `${0.3 * fs}px ${0.55 * fs}px`, borderRadius: `${0.55 * fs}px`, borderBottom: "none", background: "rgba(22, 24, 34, .66)" });
         // (the name on the panel's own side, an English name isolated inside it)
         const name = m.name ? `<div style="font-weight:700;font-size:.92em"><bdi>${esc(m.name)}</bdi></div>` : "";
-        const line = m.ar ? `<div style="opacity:.9;unicode-bidi:plaintext;white-space:pre-wrap">${text}</div>` : "";
+        const line = m.ar ? `<div style="opacity:.9;${bidiCss()};white-space:pre-wrap">${text}</div>` : "";
         b.innerHTML = `${pic(m.avatar, av, true) || `<div style="width:${av}px;height:${av}px;border-radius:50%;background:#3a3d4a;flex:none"></div>`}<div style="min-width:0;flex:1">${name}${line}</div>${pic(m.badge, fs, false)}`;
       } else if (kind === "app") {
         // an app's row, at full size: its heading bold, its buttons and cards as cards
@@ -2403,7 +2462,7 @@ window.AS = (() => {
         Object.assign(b.style, {
           padding: card ? `${0.35 * fs}px ${0.6 * fs}px` : `${0.1 * fs}px 0`, borderRadius: `${0.5 * fs}px`,
           background: card ? "#2b2e3a" : "transparent", border: m.edge ? `1px solid ${m.edge}` : "none",
-          fontWeight: head ? "700" : "500", unicodeBidi: "plaintext", whiteSpace: "pre-wrap",
+          fontWeight: head ? "700" : "500", unicodeBidi: bidi(), direction: dir(), whiteSpace: "pre-wrap",
           display: "flex", alignItems: "center", gap: `${0.5 * fs}px`,
         });
         if (glass) Object.assign(b.style, GLASS, { background: card ? glassOf(m.bg, [60, 64, 80]) : "rgba(22, 24, 34, .5)", padding: `${0.3 * fs}px ${0.6 * fs}px`, boxShadow: card ? GLASS.boxShadow : "none" });
@@ -2417,7 +2476,7 @@ window.AS = (() => {
         const mineFg = mine && hexRgb(mineBg) && lumOf(hexRgb(mineBg)) > 0.6 ? "#1d1e24" : "#fff";
         Object.assign(b.style, note ? { alignSelf: "center", fontSize: ".75em", opacity: ".7" } : {
           alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "85%", padding: `${0.35 * fs}px ${0.6 * fs}px`, borderRadius: `${0.7 * fs}px`,
-          background: mine ? mineBg : "#2b2e3a", color: mine ? mineFg : "#eef0f4", unicodeBidi: "plaintext", whiteSpace: "pre-wrap",
+          background: mine ? mineBg : "#2b2e3a", color: mine ? mineFg : "#eef0f4", unicodeBidi: bidi(), direction: dir(), whiteSpace: "pre-wrap",
         });
         if (glass && note) Object.assign(b.style, { opacity: ".85", color: "#fff", textShadow: GLASS.textShadow });
         else if (glass) Object.assign(b.style, GLASS, { background: mine ? glassOf(m.bg, [140, 120, 220], 3) : glassOf(m.bg, [200, 196, 190]) });

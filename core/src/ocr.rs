@@ -54,9 +54,24 @@ impl Crop {
         Some(Crop { w: cw, h: ch, rgba: out })
     }
 
+    /// (outside the crop reads as black: OCR's word boxes overshoot their text by a pixel or two, and a
+    /// word at the crop's bottom or right edge had its pixels read past the end — a panic that stopped
+    /// the reading)
     pub fn px(&self, x: u32, y: u32) -> (i32, i32, i32) {
-        let i = ((y * self.w + x) * 4) as usize;
-        (self.rgba[i] as i32, self.rgba[i + 1] as i32, self.rgba[i + 2] as i32)
+        if x >= self.w {
+            return (0, 0, 0);
+        }
+        let i = (y as usize * self.w as usize + x as usize) * 4;
+        match self.rgba.get(i..i + 3) {
+            Some(p) => (p[0] as i32, p[1] as i32, p[2] as i32),
+            None => (0, 0, 0),
+        }
+    }
+
+    /// The brightest channel at a pixel (0 outside the crop).
+    pub fn top(&self, x: u32, y: u32) -> u8 {
+        let (r, g, b) = self.px(x, y);
+        r.max(g).max(b) as u8
     }
 }
 
@@ -533,17 +548,18 @@ pub fn box_around(c: &Crop, block: (u32, u32, u32, u32), line_h: u32) -> Option<
     if bw == 0 || bh == 0 || c.w == 0 || c.h == 0 {
         return None;
     }
-    let lum = |x: u32, y: u32| {
-        let i = ((y * c.w + x) * 4) as usize;
-        c.rgba[i].max(c.rgba[i + 1]).max(c.rgba[i + 2]) as i32
-    };
+    let lum = |x: u32, y: u32| c.top(x, y) as i32;
     let median = |mut v: Vec<i32>| {
         v.sort_unstable();
         v[v.len() / 2]
     };
     let (y0, y1) = (by, (by + bh).min(c.h));
-    let col = |x: u32| median((y0..y1).map(|y| lum(x, y)).collect());
     let (x0, x1) = (bx, (bx + bw).min(c.w));
+    // (a block at or past the crop's edge: nothing of it to measure)
+    if y0 >= y1 || x0 >= x1 {
+        return None;
+    }
+    let col = |x: u32| median((y0..y1).map(|y| lum(x, y)).collect());
     let reach = 3 * line_h.max(4);
     // walks out from the text: the box's own level is taken right next to it (its padding; the box
     // is lighter over a bright sky), and the edge is the first of 3 values in a row 14 or more off it
@@ -1454,6 +1470,16 @@ pub fn similar(a: &str, b: &str) -> bool {
     // (too different in length to be alike: told before anything is allocated — this runs over every line
     // asked for in a session, for each line read)
     let (na, nb) = (a.chars().count(), b.chars().count());
+    // (the same letters and digits, only the punctuation read differently — "Okay." and "Okay", "What?"
+    // and "What", "Run!" and "Run.": the same line. A short line changed its identity on one mark, was
+    // settled and translated again, and blinked.)
+    if na.abs_diff(nb) <= 3 && na.min(nb) >= 2 {
+        let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+        let (ka, kb) = (key(a), key(b));
+        if ka.chars().count() >= 2 && ka == kb {
+            return true;
+        }
+    }
     if na.abs_diff(nb) * 20 >= na.max(nb) * 3 {
         return false;
     }
@@ -1650,10 +1676,7 @@ pub fn icon_png(c: &Crop, r: (u32, u32, u32, u32), thr: u8) -> Option<String> {
     if x1 <= x0 || y1 <= y0 {
         return None;
     }
-    let lum = |x: u32, y: u32| {
-        let i = ((y * c.w + x) * 4) as usize;
-        c.rgba[i].max(c.rgba[i + 1]).max(c.rgba[i + 2])
-    };
+    let lum = |x: u32, y: u32| c.top(x, y);
     // A dimmer icon than the line's text (a video's compression greys GTA VI's L2 to ~185): the cut-out
     // line goes halfway between the icon's brightest and the background around it, or nothing at all
     // would count as icon and it would come out fully transparent.
@@ -1890,10 +1913,7 @@ pub fn text_with_icons(c: &Crop, words: &[Word]) -> (String, Vec<String>, Option
 
     // Bright shapes in the gaps between words on each line. "Bright" is relative to the line's own
     // background: GTA's help box is see-through grey, often over lamps or sky.
-    let lum = |x: u32, y: u32| {
-        let i = ((y * c.w + x) * 4) as usize;
-        c.rgba[i].max(c.rgba[i + 1]).max(c.rgba[i + 2])
-    };
+    let lum = |x: u32, y: u32| c.top(x, y);
     let mut thr_used: u8 = 150;
     let text_boxes: Vec<(u32, u32, u32, u32)> = words.iter().filter(|w| !misread(w)).map(|w| w.rect).collect();
     let in_text = |x: u32, y: u32| {
@@ -2053,7 +2073,8 @@ pub fn text_with_icons(c: &Crop, words: &[Word]) -> (String, Vec<String>, Option
             let side = (1.1 * mh) as u32;
             let gx = ge0 + ((gs1 - ge0).saturating_sub(side)) / 2;
             let gy = ((*cy - side as f64 / 2.0).max(0.0) as u32).min(c.h.saturating_sub(side));
-            if gx + side > c.w || side < 6 {
+            // (an area barely taller than its text: no room for the button's square)
+            if gx + side > c.w || side < 6 || gy + side > c.h {
                 continue;
             }
             let vals: Vec<f64> = (gy..gy + side).flat_map(|y| (gx..gx + side).map(move |x| (x, y))).map(|(x, y)| lum(x, y) as f64).collect();
@@ -2326,6 +2347,30 @@ fn drop_junk(words: Vec<Word>) -> Vec<Word> {
 #[cfg(test)]
 mod centered_tests {
     use super::*;
+
+    #[test]
+    fn word_boxes_past_the_crops_edge_do_not_panic() {
+        // OCR's boxes overshoot their text by a pixel or two: a word on the crop's bottom or right edge
+        // had its pixels read past the end (the reading panicked and stopped).
+        for (w, h) in [(64u32, 24u32), (1u32, 1u32), (127, 31), (300, 40)] {
+            let mut rgba = vec![20u8; (w * h * 4) as usize];
+            for (i, p) in rgba.iter_mut().enumerate() {
+                if (i / 4) % 7 < 3 {
+                    *p = 235;
+                }
+            }
+            let c = Crop { w, h, rgba };
+            let word = |t: &str, x: u32, y: u32, ww: u32, hh: u32| Word { text: t.into(), rect: (x, y, ww, hh), line: 0 };
+            for over in 0..4u32 {
+                let words = vec![word("Press", 0, 0, w / 3 + 1, h + over), word("to", w / 2, h.saturating_sub(3), w / 2 + over, 3 + over), word("go", w.saturating_sub(2), 0, 2 + over, h + over)];
+                let _ = text_with_icons(&c, &words);
+                let _ = colored_phrases(&c, &words);
+                let _ = box_around(&c, (0, 0, w + over, h + over), h.max(4));
+                let _ = box_around(&c, (w + over, h + over, 4, 4), 8);
+                let _ = c.px(w + over, h + over);
+            }
+        }
+    }
 
     fn w(text: &str, x: u32, y: u32, width: u32) -> Word {
         Word { text: text.into(), rect: (x, y, width, 24), line: 0 }

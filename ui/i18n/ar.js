@@ -162,6 +162,7 @@ I18N.add("ar", {
   "Reset to defaults": "استعادة الإعدادات الافتراضية",
   "Timing": "التوقيت",
   "Use the game's timing": "استخدام توقيت اللعبة",
+  "Use the app's timing": "استخدام توقيت برقاوي (الأفضل)",
   "Translation memory": "ذاكرة الترجمة",
   "Remembers every translated line and reuses it instantly the next time it appears — no translator call, and no waiting for the line to settle.": "تتذكر كل سطر مترجم وتعيد استخدامه فوراً عند ظهوره مجدداً — دون استدعاء المترجم ودون انتظار استقرار السطر.",
   "Debugging": "التصحيح",

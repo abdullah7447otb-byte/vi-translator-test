@@ -91,6 +91,12 @@ pub fn protect(setting: &str, line: &str, taken: usize) -> (String, Vec<String>)
             continue;
         }
         let lower = out.to_lowercase();
+        // (a letter whose small form is longer or shorter in bytes — "ẞ", "İ", the Kelvin sign — shifts
+        // every place after it: the places found in the lowered line aren't the line's own. Such a line
+        // keeps its names as they are rather than have the wrong span replaced, or a panic.)
+        if lower.len() != out.len() {
+            break;
+        }
         let find = en.to_lowercase();
         let mut at = 0;
         while let Some(i) = lower[at..].find(&find).map(|i| i + at) {
@@ -100,7 +106,7 @@ pub fn protect(setting: &str, line: &str, taken: usize) -> (String, Vec<String>)
             let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && c != '\'');
             // (a name the glossary writes with a capital is a name only where the line writes it so: "Downtown"
             // is the district, "meet me downtown" a word)
-            let named = !en.chars().next().is_some_and(char::is_uppercase) || out[i..].chars().next().is_some_and(char::is_uppercase);
+            let named = !en.chars().next().is_some_and(char::is_uppercase) || out.get(i..).and_then(|r| r.chars().next()).is_some_and(char::is_uppercase);
             if edge(before) && edge(after) && out.is_char_boundary(i) && out.is_char_boundary(end) && named {
                 arabic.push(ar.clone());
                 let mark = format!("[{}]", taken + arabic.len());
@@ -240,6 +246,11 @@ mod tests {
         assert_eq!(whole_line("", "Gas Station").as_deref(), Some("محطة وقود"));
         assert_eq!(whole_line("", "Pay 'n' Spray").as_deref(), Some("باي آند سبراي"));
         assert_eq!(protect("", "Find a safe place", 0).1.len(), 0);
+        // (a letter whose small form differs in length before a name: no panic, the line kept whole)
+        for odd in ["Straẞe to Vice City", "İstanbul or Vice City", "\u{212A} at Vice City", "عربي ẞẞẞ Vice City ẞ"] {
+            let (line, _) = protect("", odd, 0);
+            assert!(!line.is_empty());
+        }
         assert_eq!(protect("", "Take it to the Gas Station", 0).1.len(), 0);
     }
 

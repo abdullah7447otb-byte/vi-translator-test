@@ -84,7 +84,7 @@ fn best<'a>(phrases: impl Iterator<Item = (&'a str, &'a str)>, line: &str, icons
             continue;
         }
         let sim = if t == norm { 1.0 } else { similarity(&t, &norm) };
-        if sim >= 0.9 && best.is_none_or(|(s, _)| sim > s) {
+        if sim >= 0.9 && best.is_none_or(|(s, _)| sim > s) && (sim >= 1.0 || crate::memory::same_sense(&t, &norm)) {
             best = Some((sim, ar));
         }
     }

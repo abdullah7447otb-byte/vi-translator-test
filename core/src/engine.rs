@@ -395,7 +395,9 @@ static LINE_COLORS: std::sync::LazyLock<Mutex<HashMap<String, Vec<(String, Strin
 /// same lines one by one; else the whole text alike.
 fn same_text(a: &str, la: &[String], b: &str, lb: &[String]) -> bool {
     if !la.is_empty() && !lb.is_empty() {
-        la.len() == lb.len() && la.iter().zip(lb).all(|(x, y)| ocr::similar(x, y))
+        // (a line too short to be kept as text — a wrapped tail, "do?", "it." — is empty on both sides:
+        // the same; told unlike itself, a block with one never settled, and its translation never came)
+        la.len() == lb.len() && la.iter().zip(lb).all(|(x, y)| x == y || ocr::similar(x, y))
     } else {
         ocr::similar(a, b)
     }
@@ -514,7 +516,11 @@ impl Presenter {
                     let end = self.ended.get(&(area.clone(), s.seq)).copied().or_else(|| self.pending.get(&area).filter(|p| p.0 > s.seq).map(|p| p.1));
                     end.is_some_and(|end| {
                         let lag = if self.follow { Duration::ZERO } else { s.shown_at.saturating_duration_since(s.en_start).min(MAX_LAG) };
-                        now >= end.max(s.shown_at) + lag.min(end.saturating_duration_since(s.en_start))
+                        // (a translation that came as its English was leaving, or after: up long enough to be
+                        // read, not for the one tick it had — a short line was never seen at all. Not when
+                        // the next line is waiting to go up.)
+                        let least = if self.pending.contains_key(&area) { Duration::ZERO } else { MIN_SHOW };
+                        now >= (end.max(s.shown_at) + lag.min(end.saturating_duration_since(s.en_start))).max(s.shown_at + least)
                     })
                 }
             };
@@ -614,6 +620,9 @@ fn set_cover(sink: &dyn Sink, live: &Live, area: &str, cover: Option<serde_json:
         sink.emit("cover", serde_json::json!({ "area": area, "cover": v }));
     }
 }
+
+/// The least time a translation stays up once shown (see `Presenter::tick`).
+const MIN_SHOW: Duration = Duration::from_millis(800);
 
 fn present_loop(sink: Arc<dyn Sink>, rx: &mpsc::Receiver<PMsg>, live: Arc<Live>) {
     let mut p = Presenter { follow: true, ..Presenter::default() };
@@ -798,6 +807,12 @@ mod presenter_tests {
         let moved = l(&["Tourist: Oh! God... c'mon, now, sweetie... think of your momma...", "Tourist: Hey trust me, you don't wanna do this...", "Cops: Stop right fucking now!"]);
         let noisy = l(&["Tourist: Eyes on the road, you're gonna get someone killed!", "Tourist. Ohl God... c'mon, now, sweetie... think of your momma...", "Tourist: Hey trust me, you don't wanna do this..."]);
         assert!(same_text(&three.join(" "), &three, &noisy.join(" "), &noisy)); // (a misread letter or two)
+        // (a wrapped tail too short to be kept as a line's text: the block is still itself)
+        let tail = vec!["What are we going to".to_string(), String::new()];
+        assert!(same_text("What are we going to do?", &tail, "What are we going to do?", &tail));
+        // (only the punctuation read differently: the same line)
+        assert!(ocr::similar("Okay.", "Okay") && ocr::similar("What?", "What") && ocr::similar("Run!", "Run."));
+        assert!(!ocr::similar("Okay.", "Stay.") && !ocr::similar("No", "Go"));
         assert!(!same_text(&three.join(" "), &three, &moved.join(" "), &moved)); // a line gone, one added
         assert!(!same_text(&three.join(" "), &three, &three[1..].join(" "), &three[1..])); // the top one gone
     }
@@ -817,6 +832,25 @@ mod presenter_tests {
         assert!(p.tick(t + ms(5050)).is_empty()); // (seq 3 seen at 5 s: no end for 2)
         p.ended(A, 3, t + ms(5500)); // seq 3's English gone before its translation came
         assert_eq!(p.tick(t + ms(5501)), vec![Act::Hide { area: A.into() }]);
+    }
+
+    #[test]
+    fn a_translation_that_came_late_stays_long_enough_to_be_read() {
+        let t = Instant::now();
+        let mut p = Presenter { follow: true, ..Presenter::default() };
+        // the English was up for half a second; its translation took 600 ms
+        p.ended(A, 1, t + ms(500));
+        p.ready(A, 1, t);
+        assert_eq!(p.tick(t + ms(600)), vec![Act::Show { area: A.into(), seq: 1 }]);
+        assert!(p.tick(t + ms(640)).is_empty()); // (not gone on the next tick)
+        assert!(p.tick(t + ms(1300)).is_empty());
+        assert_eq!(p.tick(t + ms(1401)), vec![Act::Hide { area: A.into() }]);
+        // (the next line waiting to go up isn't kept waiting by it)
+        p.ended(A, 2, t + ms(2500));
+        p.ready(A, 2, t + ms(2000));
+        assert_eq!(p.tick(t + ms(2600)), vec![Act::Show { area: A.into(), seq: 2 }]);
+        p.ready(A, 3, t + ms(2600));
+        assert_eq!(p.tick(t + ms(2650)), vec![Act::Show { area: A.into(), seq: 3 }]);
     }
 
     #[test]
@@ -928,6 +962,10 @@ pub struct Reader {
     jobs: mpsc::Sender<Job>,
     present: mpsc::Sender<PMsg>,
     state: Option<ReadState>,
+    /// the last line number given: a reading started afresh after one that panicked goes on from it
+    seq_floor: u64,
+    /// readings that panicked and were skipped (see `step_safely`)
+    pub panics: u64,
 }
 
 /// Start the translator and presenter threads, and the reading that feeds them.
@@ -946,12 +984,26 @@ pub fn start(ctx: Context) -> Reader {
         crate::watchdog::start();
         crate::log::spawn_supervised("words", crate::english::warm);
     }
-    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: tx, present: ptx }
+    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: tx, present: ptx, seq_floor: 0, panics: 0 }
 }
 
 impl Reader {
     pub fn context(&self) -> &Context {
         &self.ctx
+    }
+
+    /// `step`, a panic in it caught: that frame is skipped (the panic hook has logged what and where),
+    /// and the next reading starts afresh. One bad picture — a message bubble at the picture's very
+    /// edge — must not stop every translation for seconds, again and again while it stays up.
+    pub fn step_safely(&mut self, input: Input) -> Duration {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.step(input))) {
+            Ok(wait) => wait,
+            Err(_) => {
+                self.panics += 1;
+                crate::vlog!("[reading] a reading panicked and was skipped ({} so far)", self.panics);
+                Duration::from_millis(50)
+            }
+        }
     }
 
     /// One pass: every enabled area of the input read; text that stays the same long enough goes
@@ -975,11 +1027,22 @@ impl Reader {
             mut no_frame_since,
             mut menu_retry_at,
             mut ended_check,
-        } = self.state.take().expect("the reading's state");
+        } = self.state.take().unwrap_or_else(|| {
+            // The reading before this one panicked and left no state (see `step_safely`): start afresh,
+            // line numbers going on from the last given, and what was up taken down — a translation or a
+            // page whose state is lost would stay on the picture for good.
+            let mut fresh = ReadState::new(&self.ctx.paths);
+            fresh.seq_counter = self.seq_floor + 1000;
+            let _ = self.present.send(PMsg::ClearAll { upto: fresh.seq_counter });
+            let mut none = None;
+            hide_screen(&*self.ctx.sink, &self.ctx.live, &self.latest, &mut none);
+            fresh
+        });
         let (ctx, latest, jobs, present) = (&self.ctx, &self.latest, &self.jobs, &self.present);
         macro_rules! done {
             ($wait:expr) => {{
                 let wait = $wait;
+                self.seq_floor = seq_counter;
                 self.state = Some(ReadState {
                     sizes,
                     states,
@@ -1201,8 +1264,18 @@ impl Reader {
                                 .then(|| menu_states.iter().find(|(t, sig, _)| *t == tab && !screens::content_changed_in(&frame, &content_rect, sig)))
                                 .flatten()
                                 .filter(|(_, sig, _)| *sig != old.content_sig);
-                            if !pause_present(&frame) {
-                                hide_screen(&*ctx.sink, &ctx.live, &latest, &mut screen);
+                            // (not there on one frame — a blurred frame of the stream, a call of the script cut
+                            // short by its time limit — is not gone: the whole menu's Arabic blinked out and was
+                            // read again from nothing. Gone once it has been missing for a few frames' time.)
+                            let there = pause_present(&frame);
+                            if there {
+                                title_missing_since = None;
+                            }
+                            if !there {
+                                if title_missing_since.get_or_insert_with(Instant::now).elapsed() >= Duration::from_millis(MENU_GRACE_MS) {
+                                    hide_screen(&*ctx.sink, &ctx.live, &latest, &mut screen);
+                                    title_missing_since = None;
+                                }
                             } else if let Some((_, sig, menu)) = known {
                                 let mut l = old.clone();
                                 (l.menu, l.content_sig) = (menu.clone(), sig.clone());
@@ -1432,9 +1505,16 @@ impl Reader {
                         layout.title.y += (layout.title.h - th) / 2.0;
                         layout.title.h = th;
                     }
+                    // (a card beside the game — the corner's actions, the car card — replaces nothing: the
+                    // subtitles and instructions up stay up, and the ones on their way still come)
+                    let page_beside = pages.as_ref().and_then(|p| p.info(&layout.id)).is_some_and(|i| i.beside);
+                    layout.beside = page_beside;
+                    let was_beside = screen.is_some() && ctx.live.screen_beside.load(std::sync::atomic::Ordering::Relaxed);
                     if screen.is_none() {
                         screen_checked = Instant::now();
                         title_missing_since = None;
+                    }
+                    if !page_beside && (screen.is_none() || was_beside) {
                         // The page replaces normal subtitles: clear what the areas were showing, right away
                         // (each line on screen ends now: logged, and its translation dropped if it's still
                         // on its way — see PMsg::ClearAll).
@@ -2113,7 +2193,10 @@ impl Reader {
                 // An area of the game's prompts: only a line with a button icon in it (a sign has none). Not
                 // while the phone is up (its screen sits on the right too).
                 if area.needs_icon && !text.is_empty() {
-                    let phone_up = ctx.live.phone_active.load(std::sync::atomic::Ordering::Relaxed);
+                    // (the phone held up, not a message's bubble in the corner: a text arriving took the
+                    // button prompts' translations down for as long as its bubble showed)
+                    let phone_up = ctx.live.phone_active.load(std::sync::atomic::Ordering::Relaxed)
+                        && ctx.live.phone.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|v| v.get("chat").is_none());
                     let has_icon = crop.as_ref().is_some_and(|cr| !ocr::text_with_icons(cr, &words).1.is_empty());
                     if phone_up || !has_icon {
                         drop_why(&mut st.last_drop, &mut text, if phone_up { "phone_up" } else { "no_icon" }, now);
@@ -2204,7 +2287,7 @@ impl Reader {
                     // first sight. Other lines wait `stable_ms` so a half-faded frame isn't translated.
                     // (on any reading of it, not only a clean first one: over bright ground the junk readings
                     // in between kept restarting the wait, and "Drive to the prison" came a second late)
-                    let known = (is_new || !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines))
+                    let known = (is_new || st.current_ended || !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines))
                         && crop.as_ref().is_some_and(|cr| {
                             let (t, icons, _) = ocr::text_with_icons(cr, &words);
                             let line = if icons.is_empty() || stacks { &st.candidate } else { &t };
@@ -2290,7 +2373,11 @@ impl Reader {
                     if !allowed && is_new && c.cover_look() {
                         set_cover(&*ctx.sink, &ctx.live, &area.id, None);
                     }
-                    if allowed && (((known || settled) && !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines)) || recolor) {
+                    // (the line up was taken down while other text was read in its place — a glare cutting
+                    // "Drive to the prison." to "Drive to the" for half a second — and is read again: it goes
+                    // up again, from the memory at once, not left without its translation for as long as it stays)
+                    let back = st.current_ended && !st.current.is_empty() && same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines);
+                    if allowed && (((known || settled) && (back || !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines))) || recolor) {
                         // Stable new text: translate it once. Colours are measured now (and again for a
                         // moment if there were none: see `colors_until`).
                         let prev_lines = std::mem::take(&mut st.current_lines);
@@ -2629,7 +2716,20 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             }
             (match err { Some(e) => Err(e), None => Ok(all) }, hits)
         } else {
-            translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status)
+            // (a translation that failed — the network for a moment, the service busy — is asked again
+            // while its line is still the one up: it was asked once, and the line stayed without its
+            // translation for as long as it was on screen)
+            let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
+            for wait in [200u64, 700] {
+                let still = !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq);
+                if r.0.is_ok() || !still {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(wait));
+                crate::vlog!("[translate] asked again after an error: {}", r.0.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default());
+                r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
+            }
+            r
         };
         crate::perf::translating(false);
         perf_note(PerfKind::Translate, t_translate.elapsed().as_secs_f64() * 1000.0);
@@ -3137,6 +3237,9 @@ fn localize_screen(l: &mut screens::ScreenLayout, cache: &dyn Fn(&str) -> Option
     }
     missing
 }
+
+/// How long a followed menu may go unseen before it is taken down (see where it's used).
+const MENU_GRACE_MS: u64 = 120;
 
 /// Take the profile page down right away (the game's own page is gone).
 fn hide_screen(sink: &dyn Sink, shared: &Live, latest: &Mutex<HashMap<String, u64>>, screen: &mut Option<screens::ScreenLayout>) {

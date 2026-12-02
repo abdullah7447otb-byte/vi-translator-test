@@ -47,7 +47,7 @@ impl MenuCache {
         (lo..=hi)
             .filter_map(|len| self.by_len.get(&len))
             .flat_map(|v| v.iter())
-            .find(|k| crate::ocr::similar(k, en))
+            .find(|k| crate::ocr::similar(k, en) && crate::memory::same_sense(k, en))
             .and_then(|k| self.map.get(k).cloned())
     }
 

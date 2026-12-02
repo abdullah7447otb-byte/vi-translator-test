@@ -669,13 +669,13 @@ impl ps::play::Screen for ToShared {
     // (most frames go nowhere: neither the reading nor the preview is due; they aren't copied out)
     fn wants_frame(&self) -> bool {
         let t = self.times.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.full_due(t.0) || self.shared.preview_due(t.1)
+        self.full_due(t.0) || self.shared.preview_due_stream(t.1)
     }
 
     fn frame(&self, f: ps::play::I420) {
         let (full, preview) = {
             let t = self.times.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            (self.full_due(t.0), self.shared.preview_due(t.1))
+            (self.full_due(t.0), self.shared.preview_due_stream(t.1))
         };
         if !full && !preview {
             return;

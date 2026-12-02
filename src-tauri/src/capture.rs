@@ -409,6 +409,16 @@ impl Shared {
             // miss one and wait a whole extra frame (30 fps would become ~20)
             && last.elapsed() >= Duration::from_millis(self.preview_ms.load(Ordering::Relaxed).max(16) * 3 / 4)
     }
+    /// `preview_due` for a source that sends its frames as they come (the PS5's stream): at 60 a second
+    /// every frame goes to the picture. The ¾-interval test dropped a frame that came less than 12 ms
+    /// after the one before — the one after a late frame, the network's jitter and no loss at all — and
+    /// the picture stuttered with nothing lost.
+    pub fn preview_due_stream(&self, last: Instant) -> bool {
+        if self.preview_ms.load(Ordering::Relaxed) <= 17 {
+            return self.watching() && !self.preview_paused.load(Ordering::Relaxed);
+        }
+        self.preview_due(last)
+    }
     /// The preview interval exactly (for sources we pull from, like OBS, rather than ones that push frames).
     pub fn preview_interval(&self) -> Duration {
         Duration::from_millis(self.preview_ms.load(Ordering::Relaxed).max(16))
@@ -554,7 +564,8 @@ pub fn save_png(f: &FrameData, path: &std::path::Path) -> anyhow::Result<()> {
 
 /// A Mac nobody touches goes to sleep, and with a console the player never touches it: the picture,
 /// the reading and the translations on the TV or the phone all stop. So while a picture is coming
-/// in, macOS's own `caffeinate` holds idle sleep off (-i). It ends with the app (-w), however the
+/// in, macOS's own `caffeinate` holds idle sleep off (-i) and the display on (-d: played with
+/// the controller alone the Mac sees no key or mouse, and its screen went dark mid-game). It ends with the app (-w), however the
 /// app ends. (The screen still turns off, which does no harm; a closed lid still sleeps the Mac.
 /// A card with its console off still sends a picture, "No Signal": the Mac stays awake then too.)
 #[cfg(target_os = "macos")]
@@ -563,7 +574,7 @@ fn keep_awake(on: bool, held: &mut Option<std::process::Child>) {
     // (one that was ended from outside is started again)
     let running = held.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
     if on && !running {
-        *held = std::process::Command::new("caffeinate").args(["-i", "-w", &std::process::id().to_string()]).spawn().ok();
+        *held = std::process::Command::new("caffeinate").args(["-d", "-i", "-w", &std::process::id().to_string()]).spawn().ok();
     } else if !on {
         if let Some(mut c) = held.take() {
             let _ = c.kill();

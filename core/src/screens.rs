@@ -72,6 +72,10 @@ pub struct Label {
 #[serde(default)]
 pub struct ScreenLayout {
     pub id: String,
+    /// A card beside the game (the corner's actions, the car card): the read areas' translations and
+    /// the phone go on showing with it (set by the engine from the page's `beside`).
+    #[serde(default)]
+    pub beside: bool,
     pub title: Rect,
     pub title_color: String,
     /// the title's English (translated by the app), and its translation (or given by the script)

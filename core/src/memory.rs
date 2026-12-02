@@ -154,6 +154,41 @@ pub fn key_of(line: &str) -> String {
     out.join(" ")
 }
 
+/// Words that turn a line's meaning round when they come or go, or change for another.
+const SENSE_WORDS: &[&str] = &[
+    "not", "no", "never", "cant", "cannot", "dont", "doesnt", "didnt", "wont", "isnt", "arent", "wasnt", "werent", "shouldnt", "couldnt", "wouldnt", "aint",
+    "he", "she", "him", "her", "his", "hers", "left", "right", "down", "off", "out", "open", "close", "before", "after", "north", "south",
+    "east", "west", "yes", "without", "more", "less", "increase", "decrease", "win", "lose", "buy", "sell",
+    // (not "in", "on", "up", "with": two words joined by OCR — "Get ina vehicle" — must still find their line;
+    // their opposites above tell the pair apart)
+];
+
+/// Two lines alike in their letters may still say different things: "You can't trust him" and "You can
+/// trust him", "3 minutes" and "5 minutes", "$5,000" and "$9,000", "lock" and "unlock", "turn left" and
+/// "turn right". A translation found by likeness is used only when the two have the same numbers and
+/// the same of the words that turn a meaning round; else the line is translated itself. (OCR's slips
+/// in other words — a letter lost, two words joined — still find their line.)
+pub fn same_sense(a: &str, b: &str) -> bool {
+    let toks = |t: &str| -> Vec<String> {
+        t.to_lowercase().replace(['\'', '’'], "").split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
+    };
+    let (ta, tb) = (toks(a), toks(b));
+    // (numbers: "5,000" is "5" and "000" here on both sides, in order; "5pm" counts by its digits too)
+    let nums = |t: &[String]| t.iter().filter(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit())).map(|w| w.chars().take_while(char::is_ascii_digit).collect::<String>()).collect::<Vec<_>>();
+    if nums(&ta) != nums(&tb) {
+        return false;
+    }
+    let only = |x: &[String], y: &[String]| x.iter().filter(|w| !y.contains(w)).cloned().collect::<Vec<_>>();
+    let (oa, ob) = (only(&ta, &tb), only(&tb, &ta));
+    let turns = |w: &String| SENSE_WORDS.contains(&w.as_str());
+    if oa.iter().chain(&ob).any(turns) {
+        return false;
+    }
+    // ("lock" for "unlock", "did" for "didnt", "can" for "cant")
+    let pair = |x: &[String], y: &[String]| x.iter().any(|w| y.iter().any(|v| *v == format!("un{w}") || *v == format!("{w}nt") || *v == format!("{w}t") && w.ends_with('n')));
+    !(pair(&oa, &ob) || pair(&ob, &oa))
+}
+
 fn similarity(a: &str, b: &str) -> f64 {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     if a.is_empty() || b.is_empty() {
@@ -381,7 +416,7 @@ impl Memory {
         let need_sim = if key_bare.chars().count() >= 12 { 0.86 } else { 0.92 };
         for (k, _) in cands.into_iter().take(NEAR_TRIES) {
             let s = similarity(&bare(k), &key_bare);
-            if s >= need_sim && best.is_none_or(|(b, _)| s > b) {
+            if s >= need_sim && best.is_none_or(|(b, _)| s > b) && same_sense(k, key) {
                 best = Some((s, k));
             }
         }
@@ -636,6 +671,30 @@ fn append_sealed(path: &std::path::Path, kind: &str, records: impl IntoIterator<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alike_in_letters_is_not_alike_in_sense() {
+        for (a, b) in [
+            ("You can't trust him with it", "You can trust him with it"),
+            ("I do not want to go there", "I do want to go there"),
+            ("Be there in 3 minutes", "Be there in 5 minutes"),
+            ("It costs $5,000 to fix", "It costs $9,000 to fix"),
+            ("Meet me at 10:30 tonight", "Meet me at 10:50 tonight"),
+            ("Meet me at 5pm", "Meet me at 6pm"),
+            ("Press to lock the doors", "Press to unlock the doors"),
+            ("Turn left at the lights", "Turn right at the lights"),
+            ("She said she would come", "He said he would come"),
+            ("I didn't see anything", "I did see anything"),
+            ("Turn the radio on", "Turn the radio off"),
+            ("Bet $500 on red", "Bet $900 on red"),
+        ] {
+            assert!(!same_sense(a, b), "{a} / {b}");
+        }
+        // (OCR's slips still find their line)
+        for (a, b) in [("Get in a vehicle", "Get ina vehicle"), ("Drive to the prison.", "Drive to the prison"), ("Lose the cops", "Lose the cops!"), ("Go to the vehic1e", "Go to the vehicle"), ("Be there in 3 minutes", "Be there in 3 minutes.")] {
+            assert!(same_sense(a, b), "{a} / {b}");
+        }
+    }
 
     fn tmp() -> PathBuf {
         std::env::temp_dir().join(format!("vi-translator-mem-{}", std::process::id()))

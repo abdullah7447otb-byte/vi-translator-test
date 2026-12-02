@@ -1230,8 +1230,8 @@ fn ocr_loop(app: AppHandle, ctx: engine::Context, shared: Arc<Shared>) {
             last_seq = f.seq;
         }
         let wait = match &frame {
-            Some(f) => reader.step(engine::Input::Frame(f, &ocr)),
-            None => reader.step(engine::Input::Nothing),
+            Some(f) => reader.step_safely(engine::Input::Frame(f, &ocr)),
+            None => reader.step_safely(engine::Input::Nothing),
         };
         std::thread::sleep(wait);
     }

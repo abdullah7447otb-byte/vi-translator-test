@@ -42,8 +42,16 @@ pub fn message_context(b: &Bubble) -> Option<String> {
 }
 
 fn px(rgba: &[u8], fw: u32, x: u32, y: u32) -> [u8; 3] {
-    let i = ((y * fw + x) * 4) as usize;
-    [rgba[i], rgba[i + 1], rgba[i + 2]]
+    // (outside the picture reads as black: a word's box overshoots its text by a pixel or two, and a
+    // bubble at the picture's bottom edge had the reading index past the end and panic)
+    if x >= fw {
+        return [0, 0, 0];
+    }
+    let i = (y as usize * fw as usize + x as usize) * 4;
+    match rgba.get(i..i + 3) {
+        Some(p) => [p[0], p[1], p[2]],
+        None => [0, 0, 0],
+    }
 }
 
 /// light and nearly colourless: the bubble's own grey (about 140 to 230 over any scene); see-through, it
@@ -457,6 +465,18 @@ pub fn cut_like(ar: &str, shown: &str, whole: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_box_past_the_pictures_edge_reads_as_black() {
+        // (a word's box a pixel or two past the bottom and the right: no panic, black there)
+        let (fw, fh) = (8u32, 4u32);
+        let rgba = vec![200u8; (fw * fh * 4) as usize];
+        assert_eq!(px(&rgba, fw, 7, 3), [200, 200, 200]);
+        assert_eq!(px(&rgba, fw, 7, 4), [0, 0, 0]);
+        assert_eq!(px(&rgba, fw, 8, 0), [0, 0, 0]);
+        let _ = ink(&rgba, fw, (6, 2, 4, 5));
+        let _ = ink(&rgba, fw, (0, 3, 8, 3));
+    }
 
     #[test]
     fn a_cut_translation_is_cut_like_its_english() {

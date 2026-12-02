@@ -1037,7 +1037,7 @@ impl Default for Config {
 /// a four-line box's last line was cut off, so the translation stopped short and covered it;
 /// 4 = the live preview at 60 frames a second (was 30: a capture card sends 60, and the preview looked
 /// choppy next to the card's own app).
-pub const DEFAULTS_VERSION: u32 = 8;
+pub const DEFAULTS_VERSION: u32 = 9;
 
 /// The app's timing (Source → Timing): frames captured and shown per second, how often the areas are
 /// read, the wait for text to settle, and when the English counts as gone (ms). Fast enough for GTA
@@ -1148,6 +1148,23 @@ impl Config {
                     f.fade_ms = None;
                     moved = true;
                 }
+            }
+        }
+        if self.defaults_version < 9 && self.timing_custom == Some(true) {
+            // Barqawi 1.7.2, once: a timing the player never chose. Any touch of a timing slider held all
+            // three values for good, with no way back for the built-in game: settings left at the old
+            // 100 / 100 (or near the app's own values) missed every later improvement of the app's timing
+            // — a 100 ms "gone" made the translations blink. Those follow the app's timing again; a timing
+            // really of the player's own (well away from both) stays.
+            let near = |v: u64, of: u64| v.abs_diff(of) <= 20;
+            let old_default = near(self.stable_ms, 100) && near(self.clear_after_ms, 100);
+            let app_default = near(self.stable_ms, DEFAULT_TIMING.stable_ms) && near(self.clear_after_ms, DEFAULT_TIMING.clear_after_ms);
+            if old_default || app_default {
+                self.interval_ms = DEFAULT_TIMING.interval_ms;
+                self.stable_ms = DEFAULT_TIMING.stable_ms;
+                self.clear_after_ms = DEFAULT_TIMING.clear_after_ms;
+                self.timing_custom = Some(false);
+                moved = true;
             }
         }
         if self.defaults_version < 8 {
@@ -1759,6 +1776,22 @@ mod profile_tests {
         let mut d = Config::default();
         d.normalize();
         assert_eq!(d.timing().0, DEFAULT_TIMING.interval_ms);
+    }
+
+    #[test]
+    fn a_timing_left_at_an_old_default_follows_the_apps_again() {
+        // the player's: held at 100 / 100 by a touch of a slider long ago
+        let mut c: Config = serde_json::from_str(r#"{"defaults_version": 8, "stable_ms": 100, "clear_after_ms": 100, "timing_custom": true}"#).unwrap();
+        assert!(c.move_to_new_defaults());
+        assert_eq!((c.timing_custom, c.stable_ms, c.clear_after_ms), (Some(false), DEFAULT_TIMING.stable_ms, DEFAULT_TIMING.clear_after_ms));
+        // a timing really of the player's own stays
+        let mut c: Config = serde_json::from_str(r#"{"defaults_version": 8, "stable_ms": 300, "clear_after_ms": 900, "timing_custom": true}"#).unwrap();
+        c.move_to_new_defaults();
+        assert_eq!((c.timing_custom, c.stable_ms, c.clear_after_ms), (Some(true), 300, 900));
+        // and it is done once: chosen again afterwards, it is kept
+        let mut c: Config = serde_json::from_str(r#"{"defaults_version": 9, "stable_ms": 100, "clear_after_ms": 100, "timing_custom": true}"#).unwrap();
+        c.move_to_new_defaults();
+        assert_eq!(c.timing_custom, Some(true));
     }
 
     #[test]
