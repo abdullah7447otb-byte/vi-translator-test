@@ -1,12 +1,18 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 0d937fed626ff0cc88130414b86386e6fa4a19eaf8aba7cfcc1b1b8477df8dc1): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 1e3a21a67d64ea71a612c065facb3dfa87bb35acf75337a3702ee0e53dee272f): don't edit by hand
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
 function _toConsumableArray(r) { var a = _iterableToArray(r); return a === r ? _arrayLikeToArray(r) : a || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
 function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _iterableToArray(r) { var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value); return o; } }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
 function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
 function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
 function _createForOfIteratorHelper(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (!t) { if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var _n = 0, F = function F() {}; return { s: F, n: function n() { return _n >= r.length ? { done: !0 } : { done: !1, value: r[_n++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var o, a = !0, u = !1; return { s: function s() { t = t.call(r); }, n: function n() { var r = t.next(); return a = r.done, r; }, e: function e(r) { u = !0, o = r; }, f: function f() { try { a || null == t.return || t.return(); } finally { if (u) throw o; } } }; }
+function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r; if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) { var i = r.call(t, e || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === e ? String : Number)(t); }
 function _slicedToArray(r, e) { return _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
 function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
@@ -32,8 +38,31 @@ window.AS = function () {
   var dir = function dir() {
     return rtl() ? "rtl" : "ltr";
   };
+  var hasRtl = function hasRtl(t) {
+    return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(String(t == null ? "" : t));
+  };
+  var rtlLine = function rtlLine(t) {
+    return rtl() && hasRtl(t);
+  };
+  var bidi = function bidi(t) {
+    return rtlLine(t) ? "isolate" : "plaintext";
+  };
+  var lineDir = function lineDir(t) {
+    return rtlLine(t) ? "rtl" : "";
+  };
+  var bidiCss = function bidiCss(t) {
+    return rtlLine(t) ? "direction:rtl;unicode-bidi:isolate" : "unicode-bidi:plaintext";
+  };
   var fonts = function fonts() {
     return "".concat(SCRIPT_FONTS[lang] ? SCRIPT_FONTS[lang] + ", " : "", "\"Segoe UI\", Tahoma, sans-serif");
+  };
+  var famOf = function famOf(name) {
+    var n = String(name || "");
+    var narrow = /\sCondensed$/.test(n);
+    return {
+      fontFamily: "\"".concat(narrow ? n.replace(/\sCondensed$/, "") : n, "\", ").concat(fonts()),
+      fontStretch: narrow ? "75%" : ""
+    };
   };
   var esc = function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -281,7 +310,7 @@ window.AS = function () {
     if (style.shadow) shadows.push("0 ".concat(2 * k, "px ").concat(6 * k, "px rgba(0,0,0,0.85)"));
     var fs = Math.max(8, fontPx || style.font_size * fontScale * k);
     var bgMode = area && area.background || "";
-    Object.assign(box.style, {
+    Object.assign(box.style, _defineProperty({
       position: "",
       left: "",
       top: "",
@@ -289,9 +318,15 @@ window.AS = function () {
       width: "",
       minWidth: "",
       minHeight: "",
+      maxHeight: "",
+      overflow: "",
+      overflowWrap: "",
+      wordBreak: "",
       display: "block",
       direction: dir(),
-      unicodeBidi: "plaintext",
+      unicodeBidi: bidi((segments || []).map(function (g) {
+        return g[0];
+      }).join(" ")),
       textAlign: alignOf(placement, area).h === "center" ? "center" : rtl() ? "right" : "left",
       fontFamily: "\"".concat(area && area.font_family || style.font_family, "\", ").concat(fonts()),
       fontSize: "".concat(fs, "px"),
@@ -308,9 +343,8 @@ window.AS = function () {
       maxWidth: "calc(100% - 8px)",
       margin: "4px",
       boxSizing: "border-box",
-      whiteSpace: "pre-wrap",
-      overflowWrap: "anywhere"
-    });
+      whiteSpace: "pre-wrap"
+    }, "overflowWrap", "anywhere"));
     if (onText) Object.assign(box.style, {
       display: "flex",
       flexDirection: "column",
@@ -441,7 +475,7 @@ window.AS = function () {
     var av = 1.75 * fs;
     var pic = C.avatar ? "<img src=\"".concat(C.avatar, "\" style=\"width:").concat(av, "px;height:").concat(av, "px;border-radius:50%;object-fit:cover;flex:none\">") : "";
     var mark = C.badge ? "<img src=\"".concat(C.badge, "\" style=\"height:").concat((1.3 * fs).toFixed(1), "px;flex:none;margin-inline-start:auto\">") : "";
-    d.innerHTML = (C.name || mark ? "<div style=\"display:flex;align-items:center;gap:".concat((0.45 * fs).toFixed(1), "px;margin-bottom:").concat((0.2 * fs).toFixed(1), "px\">").concat(pic).concat(C.name ? "<span style=\"font-weight:700;color:".concat(C.name_fg || "#15161a", ";unicode-bidi:plaintext\">").concat(esc(C.name), "</span>") : "").concat(mark, "</div>") : "") + "<div style=\"unicode-bidi:plaintext;text-align:".concat(rtl() ? "right" : "left", ";white-space:pre-wrap\">").concat(withEmoji(C.ar, C.emoji), "</div>");
+    d.innerHTML = (C.name || mark ? "<div style=\"display:flex;align-items:center;gap:".concat((0.45 * fs).toFixed(1), "px;margin-bottom:").concat((0.2 * fs).toFixed(1), "px\">").concat(pic).concat(C.name ? "<span style=\"font-weight:700;color:".concat(C.name_fg || "#15161a", ";unicode-bidi:plaintext\">").concat(esc(C.name), "</span>") : "").concat(mark, "</div>") : "") + "<div style=\"".concat(bidiCss(C.ar), ";text-align:").concat(rtl() ? "right" : "left", ";white-space:pre-wrap\">").concat(withEmoji(C.ar, C.emoji), "</div>");
     var tail = document.createElement("div");
     Object.assign(tail.style, {
       position: "absolute",
@@ -991,6 +1025,16 @@ window.AS = function () {
   }
   function renderPhone(root, P, fit, again) {
     root.innerHTML = "";
+    if (!(typeof window !== "undefined" && window.VIT_SIDE_PHONE)) {
+      var chat = P && P.pieces && !P.list && P.pieces.some(function (p) {
+        return !p.title && p.ar && ["incoming", "outgoing", "message", "note"].includes(p.role);
+      });
+      var mode = chat || !P || !P.pieces || !P.pieces.length ? P && P.display || "panel" : "inplace";
+      if (P && P.chat) renderChatInPlace(root, P.chat);
+      if (mode !== "panel" && P && P.pieces && P.pieces.length) renderPhoneInPlace(root, P);
+      if (mode !== "inplace") renderPhonePanel(root, P);
+      return;
+    }
     if (P && P.chat) renderChat(root, P.chat);
     if (P && "read" in P) return renderPhoneRead(root, P);
     var replay = false;
@@ -2113,6 +2157,22 @@ window.AS = function () {
       root.appendChild(d);
       return d;
     };
+    var solidBg = function solidBg(css, fallback) {
+      return !css ? fallback : css.replace(/rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/g, function (_, r, g, b, a) {
+        return "rgba(".concat(r, ", ").concat(g, ", ").concat(b, ", ").concat(Math.max(0.97, +a), ")");
+      });
+    };
+    var cardInPlace = function cardInPlace(card, c) {
+      return Object.assign(card.style, {
+        left: "".concat(c.rect.x * W, "px"),
+        top: "".concat(c.rect.y * H, "px"),
+        bottom: "auto",
+        minHeight: "".concat(c.rect.h * H, "px"),
+        background: solidBg(c.bg, "rgba(18, 17, 32, 0.97)"),
+        backdropFilter: "blur(14px)",
+        webkitBackdropFilter: "blur(14px)"
+      });
+    };
     var twinCard = function twinCard(c) {
       if (!(c.title_ar && !c.title_fixed) && !c.text_ar && !c.head_ar && !(c.title_ar && !c.text_en && !c.head_en)) return;
       var gap = Math.max(2, H * 0.004);
@@ -2141,8 +2201,10 @@ window.AS = function () {
       var el = function el(css, text) {
         var d = document.createElement("div");
         Object.assign(d.style, {
-          unicodeBidi: "plaintext"
-        }, css);
+          unicodeBidi: bidi(text)
+        }, rtlLine(text) ? {
+          direction: "rtl"
+        } : {}, css);
         if (text != null) d.textContent = text;
         return d;
       };
@@ -2256,6 +2318,10 @@ window.AS = function () {
         }, r.value_ar || r.value_en));
         card.appendChild(row);
       });
+      if (c.in_place) {
+        cardInPlace(card, c);
+        return;
+      }
       var cw = c.rect.w * W,
         ch = card.offsetHeight,
         gx = c.rect.x * W,
@@ -2340,10 +2406,10 @@ window.AS = function () {
     var _iterator22 = _createForOfIteratorHelper(L.labels || []),
       _step22;
     try {
-      var _loop7 = function _loop7() {
+      var _loop9 = function _loop9() {
         var lb = _step22.value;
         var h = lb.rect.h * H;
-        var tab = mk({
+        var tab = mk(_objectSpread(_objectSpread({
           left: "".concat(lb.rect.x * W, "px"),
           top: "".concat(lb.rect.y * H, "px"),
           width: "".concat(lb.rect.w * W, "px"),
@@ -2352,14 +2418,14 @@ window.AS = function () {
           alignItems: "center",
           justifyContent: "center",
           background: lb.bg,
-          color: lb.fg,
-          fontFamily: "\"".concat(opts.text_font, "\", ").concat(fonts()),
+          color: lb.fg
+        }, famOf(opts.text_font)), {}, {
           fontWeight: "500",
           fontSize: "".concat(h * 0.55, "px"),
           lineHeight: "1",
           whiteSpace: "nowrap",
           overflow: "hidden"
-        }, "<span>".concat(esc(lb.ar), "</span>"));
+        }), "<span>".concat(esc(lb.ar), "</span>"));
         var name = tab && tab.firstChild;
         var room = lb.rect.w * W * 0.92;
         var fit = function fit() {
@@ -2372,7 +2438,7 @@ window.AS = function () {
         setTimeout(fit, 400);
       };
       for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
-        _loop7();
+        _loop9();
       }
     } catch (err) {
       _iterator22.e(err);
@@ -2391,7 +2457,7 @@ window.AS = function () {
           var font = m.font === "title" ? opts.title_font : m.font || opts.text_font;
           var wrap = m.wrap ? m.wrap === "yes" : !m.item;
           var align = m.align || (m.right ? "right" : "left");
-          mk({
+          mk(_objectSpread(_objectSpread({
             left: "".concat(m.rect.x * W, "px"),
             top: "".concat(m.rect.y * H, "px"),
             width: "".concat(m.rect.w * W, "px"),
@@ -2404,18 +2470,39 @@ window.AS = function () {
             textAlign: align,
             whiteSpace: wrap ? "normal" : "nowrap",
             background: m.bg || "transparent",
-            color: m.fg || "#ffffff",
-            fontFamily: "\"".concat(font, "\", ").concat(fonts()),
+            color: m.fg || "#ffffff"
+          }, famOf(font)), {}, {
             fontWeight: String(m.weight || 500),
             fontSize: "".concat(fs, "px"),
             lineHeight: "1.35",
             textShadow: m.shadow ? shadow(fs) : "",
             WebkitTextStroke: m.outline ? "".concat((fs * 0.06).toFixed(1), "px ").concat(m.outline) : "",
             paintOrder: m.outline ? "stroke fill" : ""
-          }, "<span>".concat(m.name ? "<span style=\"color:".concat(esc(m.name_fg || "inherit"), "\">").concat(esc(m.name), ":</span> ") : "").concat(withIcons(m.ar, m.icons), "</span>"));
+          }), "<span>".concat(m.name ? "<span style=\"color:".concat(esc(m.name_fg || "inherit"), "\">").concat(esc(m.name), ":</span> ") : "").concat(withIcons(m.ar, m.icons), "</span>"));
+          if (m.patch) {
+            Object.assign(root.lastChild.style, {
+              background: "url(\"".concat(m.patch, "\") 0 0 / 100% 100% no-repeat"),
+              padding: "0"
+            });
+          } else if (m.soft) {
+            var d = root.lastChild,
+              F = _lh * 0.6;
+            var fade = "linear-gradient(to right, transparent 0, #000 ".concat(F, "px), linear-gradient(to bottom, transparent 0, #000 ").concat(F, "px, #000 calc(100% - ").concat(F, "px), transparent 100%)");
+            Object.assign(d.style, {
+              left: "".concat(m.rect.x * W - F, "px"),
+              top: "".concat(m.rect.y * H - F, "px"),
+              width: "".concat(m.rect.w * W + F, "px"),
+              minHeight: "".concat(m.rect.h * H + 2 * F, "px"),
+              paddingLeft: "".concat(F, "px"),
+              webkitMaskImage: fade,
+              maskImage: fade,
+              webkitMaskComposite: "source-in",
+              maskComposite: "intersect"
+            });
+          }
           continue;
         }
-        mk({
+        mk(_objectSpread(_objectSpread({
           right: m.right ? "".concat(W - (m.rect.x + m.rect.w) * W, "px") : "",
           left: m.right ? "" : "".concat(m.rect.x * W, "px"),
           top: "".concat(m.rect.y * H, "px"),
@@ -2430,12 +2517,12 @@ window.AS = function () {
           textAlign: m.right ? "right" : "left",
           whiteSpace: m.item ? "nowrap" : "normal",
           background: m.bg,
-          color: m.fg,
-          fontFamily: "\"".concat(opts.text_font, "\", ").concat(fonts()),
+          color: m.fg
+        }, famOf(opts.text_font)), {}, {
           fontWeight: "500",
           fontSize: "".concat(_lh * 1.2, "px"),
           lineHeight: "1.35"
-        }, "<span>".concat(withIcons(m.ar, m.icons), "</span>"));
+        }), "<span>".concat(withIcons(m.ar, m.icons), "</span>"));
       }
     } catch (err) {
       _iterator23.e(err);
@@ -2452,10 +2539,11 @@ window.AS = function () {
           continue;
         }
         if (!c.title_ar && !c.text_ar) continue;
+        if (c.in_place && c.text_en && !c.text_ar) continue;
         var _th = c.title_h * H,
           xh = (c.text_h || c.title_h) * H;
         var pad = xh * 0.7;
-        var card = mk({
+        var card = mk(_objectSpread({
           left: "".concat(c.rect.x * W, "px"),
           top: "".concat((c.rect.y + c.rect.h) * H + xh * 0.5, "px"),
           width: "".concat(c.rect.w * W, "px"),
@@ -2465,9 +2553,8 @@ window.AS = function () {
           borderTop: "".concat(Math.max(2, (c.border_h || 0.004) * H).toFixed(1), "px solid ").concat(c.border || "#fd87b0"),
           whiteSpace: "normal",
           color: "#ffffff",
-          textAlign: rtl() ? "right" : "left",
-          fontFamily: "\"".concat(opts.text_font, "\", ").concat(fonts())
-        }, "");
+          textAlign: rtl() ? "right" : "left"
+        }, famOf(opts.text_font)), "");
         var head = document.createElement("div");
         Object.assign(head.style, {
           display: "flex",
@@ -2502,11 +2589,13 @@ window.AS = function () {
           Object.assign(text.style, {
             fontSize: "".concat(xh * 1.2, "px"),
             lineHeight: "1.45",
-            unicodeBidi: "plaintext"
+            unicodeBidi: bidi(c.text_ar),
+            direction: lineDir(c.text_ar)
           });
           text.textContent = c.text_ar;
           card.appendChild(text);
         }
+        if (c.in_place) cardInPlace(card, c);
       }
     } catch (err) {
       _iterator24.e(err);
@@ -2531,23 +2620,23 @@ window.AS = function () {
     }
     var th = L.title.h * H;
     var tfs = th * 1.3;
-    if (L.title_ar) mk({
+    if (L.title_ar) mk(_objectSpread(_objectSpread({
       left: "".concat((L.title.x + L.title.w / 2) * W, "px"),
       top: "".concat(L.title.y * H - th * 0.1, "px"),
-      transform: "translate(-50%, -100%)",
-      fontFamily: "\"".concat(opts.title_font, "\", ").concat(fonts()),
+      transform: "translate(-50%, -100%)"
+    }, famOf(opts.title_font)), {}, {
       fontWeight: "700",
       fontSize: "".concat(tfs, "px"),
       color: L.title_color,
       textShadow: shadow(tfs)
-    }, esc(L.title_ar));
+    }), esc(L.title_ar));
     var plainReason = (reasonSegs || []).map(function (s) {
       return s[0];
     }).join("").trim();
     if (L.reason && plainReason) {
       var rh = (L.reason_line_h || L.reason.h) * H;
       var rfs = rh * 1.35;
-      mk({
+      mk(_objectSpread(_objectSpread({
         left: "".concat((L.reason.x + L.reason.w / 2) * W, "px"),
         top: "".concat((L.reason.y + L.reason.h) * H + rh * 0.35, "px"),
         transform: "translateX(-50%)",
@@ -2555,23 +2644,198 @@ window.AS = function () {
         maxWidth: "".concat(Math.min(Math.max(L.reason.w * 1.1, 0.25) * W, W * 0.9), "px"),
         whiteSpace: "normal",
         textAlign: "center",
-        lineHeight: "1.4",
-        fontFamily: "\"".concat(opts.text_font, "\", ").concat(fonts()),
+        lineHeight: "1.4"
+      }, famOf(opts.text_font)), {}, {
         fontWeight: "500",
         fontSize: "".concat(rfs, "px"),
         color: "#ffffff",
         textShadow: shadow(rfs)
-      }, segHtml(reasonSegs));
+      }), segHtml(reasonSegs));
     }
-    var beside = L.buttons && L.buttons.length && L.buttons.every(function (b) {
+    var inPlace = L.buttons && L.buttons.length && L.buttons.every(function (b) {
+      return b.bg && b.cover && b.text_rect;
+    });
+    if (inPlace) {
+      var rows = [];
+      var _iterator25 = _createForOfIteratorHelper(L.buttons.filter(function (b) {
+          return b.ar;
+        }).sort(function (a, b) {
+          return b.cover.x + b.cover.w - (a.cover.x + a.cover.w);
+        })),
+        _step25;
+      try {
+        var _loop8 = function _loop8() {
+          var b = _step25.value;
+          var midY = (b.text_rect.y + b.text_rect.h / 2) * H,
+            capH = b.text_rect.h * H;
+          var row = rows.find(function (r) {
+            return Math.abs(r.y - midY) < capH * 0.8;
+          });
+          if (!row) rows.push(row = {
+            y: midY,
+            list: []
+          });
+          row.list.push(b);
+        };
+        for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
+          _loop8();
+        }
+      } catch (err) {
+        _iterator25.e(err);
+      } finally {
+        _iterator25.f();
+      }
+      var paint = function paint(c, bg, capH, soft, patch) {
+        return patch ? mk({
+          left: "".concat(c.x * W, "px"),
+          top: "".concat(c.y * H, "px"),
+          width: "".concat(c.w * W, "px"),
+          height: "".concat(c.h * H, "px"),
+          background: "url(\"".concat(patch, "\") 0 0 / 100% 100% no-repeat")
+        }, "") : mk({
+          left: "".concat(c.x * W - (soft ? 0 : capH * 0.7), "px"),
+          top: "".concat(c.y * H, "px"),
+          width: "".concat(c.w * W + (soft ? 0 : capH * 0.7), "px"),
+          height: "".concat(c.h * H, "px"),
+          background: bg,
+          borderRadius: "".concat(capH * 0.3, "px"),
+          boxShadow: soft ? "0 0 ".concat(capH * 0.4, "px ").concat(capH * 0.15, "px ").concat(bg) : "none",
+          webkitMaskImage: soft ? "none" : "linear-gradient(to right, transparent 0, #000 ".concat(capH * 0.7, "px)"),
+          maskImage: soft ? "none" : "linear-gradient(to right, transparent 0, #000 ".concat(capH * 0.7, "px)")
+        }, "");
+      };
+      var label = function label(b, css, icons) {
+        var t = b.text_rect,
+          capH = t.h * H;
+        var item = mk(Object.assign({
+          top: "".concat((t.y + t.h / 2) * H, "px"),
+          transform: "translateY(-50%)",
+          display: "flex",
+          alignItems: "center",
+          fontWeight: "700",
+          fontSize: "".concat(capH * 1.45, "px"),
+          lineHeight: "1",
+          color: b.fg || "#ffffff",
+          background: b.bg,
+          borderRadius: "".concat(capH * 0.3, "px"),
+          paddingLeft: "".concat(capH * 0.25, "px"),
+          textShadow: b.outline ? outlined(capH * 1.45) : ""
+        }, famOf("Noto Sans Arabic Condensed"), css), "");
+        var _iterator26 = _createForOfIteratorHelper(icons),
+          _step26;
+        try {
+          for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
+            var src = _step26.value;
+            var ic = b.icon_rect,
+              img = document.createElement("img");
+            img.src = src;
+            Object.assign(img.style, {
+              height: "".concat(ic.h * H, "px"),
+              width: "".concat(ic.w * W, "px"),
+              objectFit: "contain",
+              flex: "none",
+              display: "block"
+            });
+            item.appendChild(img);
+          }
+        } catch (err) {
+          _iterator26.e(err);
+        } finally {
+          _iterator26.f();
+        }
+        var s = document.createElement("span");
+        s.textContent = b.ar;
+        item.appendChild(s);
+        return item;
+      };
+      var _loop7 = function _loop7() {
+        var row = _rows[_i7];
+        var covers = row.list.map(function (b) {
+          return paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect, b.patch);
+        });
+        var items = [];
+        var fits = true;
+        row.list.forEach(function (b, i) {
+          var t = b.text_rect,
+            capH = t.h * H;
+          var right = (b.cover.x + b.cover.w) * W - capH * 0.2;
+          var next = row.list[i + 1];
+          var ni = next && (next.icon_at || next.icon_rect);
+          var stop = next ? (ni ? ni.x + ni.w : next.text_rect.x + next.text_rect.w) * W + capH * 0.6 : 0;
+          var item = label(b, {
+            right: "".concat(W - right, "px"),
+            background: "transparent"
+          }, []);
+          var room = right - stop;
+          if (item.offsetWidth > room) {
+            var k = room / item.offsetWidth;
+            if (k >= 0.8) item.style.fontSize = "".concat(capH * 1.45 * k, "px");else fits = false;
+          }
+          items.push(item);
+        });
+        if (fits) return 1;
+        var _iterator27 = _createForOfIteratorHelper(covers.concat(items)),
+          _step27;
+        try {
+          for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
+            var d = _step27.value;
+            d.remove();
+          }
+        } catch (err) {
+          _iterator27.e(err);
+        } finally {
+          _iterator27.f();
+        }
+        var _iterator28 = _createForOfIteratorHelper(row.list),
+          _step28;
+        try {
+          for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
+            var b = _step28.value;
+            paint(b.cover_all || b.cover, b.bg, b.text_rect.h * H, true);
+          }
+        } catch (err) {
+          _iterator28.e(err);
+        } finally {
+          _iterator28.f();
+        }
+        var room = Infinity;
+        var _iterator29 = _createForOfIteratorHelper(row.list),
+          _step29;
+        try {
+          for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
+            var _b2 = _step29.value;
+            var t = _b2.text_rect,
+              ic = _b2.icon_rect,
+              capH = t.h * H;
+            var edge = Math.min(ic ? (ic.x + ic.w) * W : (t.x + t.w) * W, room - capH * 0.9);
+            var gap = ic ? Math.max(2, (ic.x - (t.x + t.w)) * W) : 0;
+            var icons = _b2.icon && ic ? [_b2.icon].concat(_b2.more_icons || []).reverse() : [];
+            var item = label(_b2, {
+              right: "".concat(W - edge, "px"),
+              gap: "".concat(gap, "px"),
+              paddingRight: ic && !_b2.icon ? "".concat(ic.w * W + gap, "px") : "0"
+            }, icons);
+            room = edge - item.offsetWidth;
+          }
+        } catch (err) {
+          _iterator29.e(err);
+        } finally {
+          _iterator29.f();
+        }
+      };
+      for (var _i7 = 0, _rows = rows; _i7 < _rows.length; _i7++) {
+        if (_loop7()) continue;
+      }
+    }
+    var beside = !inPlace && L.buttons && L.buttons.length && L.buttons.every(function (b) {
       return b.beside && b.text_rect;
     });
     if (beside) {
-      var _iterator25 = _createForOfIteratorHelper(L.buttons),
-        _step25;
+      var _iterator30 = _createForOfIteratorHelper(L.buttons),
+        _step30;
       try {
-        for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
-          var b = _step25.value;
+        for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
+          var b = _step30.value;
           if (!b.ar) continue;
           var capH = b.text_rect.h * H;
           var family = "\"".concat(opts.text_font, "\", ").concat(fonts());
@@ -2590,17 +2854,17 @@ window.AS = function () {
             color: b.fg || "#ffffff",
             textShadow: b.outline ? outlined(bfs) : shadow(bfs)
           }, "");
-          var label = document.createElement("span");
-          label.textContent = b.ar;
-          item.appendChild(label);
+          var _label = document.createElement("span");
+          _label.textContent = b.ar;
+          item.appendChild(_label);
         }
       } catch (err) {
-        _iterator25.e(err);
+        _iterator30.e(err);
       } finally {
-        _iterator25.f();
+        _iterator30.f();
       }
     }
-    var placed = !beside && L.buttons && L.buttons.length && L.buttons.every(function (b) {
+    var placed = !inPlace && !beside && L.buttons && L.buttons.length && L.buttons.every(function (b) {
       return b.icon_rect && b.text_rect;
     });
     if (placed) {
@@ -2611,43 +2875,45 @@ window.AS = function () {
       var stdH = _callSpread(Math.min, Math, _toConsumableArray(order.map(function (b) {
         return b.icon_rect.h;
       })));
-      var _iterator26 = _createForOfIteratorHelper(order),
-        _step26;
+      var _iterator31 = _createForOfIteratorHelper(order),
+        _step31;
       try {
-        for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
-          var _b2 = _step26.value;
-          var _capH = _b2.text_rect.h * H;
+        for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
+          var _b3 = _step31.value;
+          var _capH = _b3.text_rect.h * H;
           var _family = "\"".concat(opts.text_font, "\", ").concat(fonts());
           var _bfs = _capH * 1.15;
-          var rowKey = Math.round(_b2.icon_rect.y * 40);
+          var rowKey = Math.round(_b3.icon_rect.y * 40);
           var room = rooms[rowKey] === undefined ? Infinity : rooms[rowKey];
-          var iconRight = Math.min((_b2.text_rect.x + _b2.text_rect.w) * W, room - _capH * 0.8);
-          var extra = (_b2.icon_rect.h - stdH) * H;
+          var iconRight = Math.min((_b3.text_rect.x + _b3.text_rect.w) * W, room - _capH * 0.8);
+          var extra = (_b3.icon_rect.h - stdH) * H;
           var _item = mk({
             right: "".concat(W - iconRight, "px"),
-            top: "".concat(_b2.icon_rect.y * H - _capH * 0.35 + extra, "px"),
+            top: "".concat(_b3.icon_rect.y * H - _capH * 0.35 + extra, "px"),
             transform: "translateY(-100%)",
             display: "flex",
             alignItems: "center",
+            gap: "".concat(Math.max(2, (_b3.icon_rect.x - (_b3.text_rect.x + _b3.text_rect.w)) * W), "px"),
+            paddingRight: _b3.icon ? "0" : "".concat(_b3.icon_rect.w * W + Math.max(2, (_b3.icon_rect.x - (_b3.text_rect.x + _b3.text_rect.w)) * W), "px"),
             fontFamily: _family,
             fontWeight: "700",
             fontSize: "".concat(_bfs, "px"),
             lineHeight: "1",
-            color: _b2.fg || "#ffffff",
+            color: _b3.fg || "#ffffff",
             textShadow: shadow(_bfs)
           }, "");
-          var _label = document.createElement("span");
-          _label.textContent = _b2.ar;
-          _item.appendChild(_label);
+          var _label2 = document.createElement("span");
+          _label2.textContent = _b3.ar;
+          _item.appendChild(_label2);
           rooms[rowKey] = iconRight - _item.offsetWidth;
         }
       } catch (err) {
-        _iterator26.e(err);
+        _iterator31.e(err);
       } finally {
-        _iterator26.f();
+        _iterator31.f();
       }
     }
-    if (!placed && !beside && L.buttons && L.buttons.length && L.buttons_row) {
+    if (!inPlace && !placed && !beside && L.buttons && L.buttons.length && L.buttons_row) {
       var row = L.buttons_row;
       var _capH2 = _callSpread(Math.min, Math, _toConsumableArray(L.buttons.map(function (b) {
         return b.text_rect.h;
@@ -2658,23 +2924,23 @@ window.AS = function () {
       }).map(function (b) {
         return (b.icon_rect.x - (b.text_rect.x + b.text_rect.w)) * W;
       }))));
-      var rowEl = mk({
+      var rowEl = mk(_objectSpread(_objectSpread({
         right: "".concat(W - (row.x + row.w) * W, "px"),
         top: "".concat(row.y * H - row.h * H * 0.35, "px"),
         transform: "translateY(-100%)",
         display: "flex",
         alignItems: "center",
-        gap: "".concat(row.h * H * 0.9, "px"),
-        fontFamily: "\"".concat(opts.text_font, "\", ").concat(fonts()),
+        gap: "".concat(row.h * H * 0.9, "px")
+      }, famOf(opts.text_font)), {}, {
         fontWeight: "500",
         fontSize: "".concat(_bfs2, "px"),
         color: "#ffffff"
-      }, "");
-      var _iterator27 = _createForOfIteratorHelper(L.buttons),
-        _step27;
+      }), "");
+      var _iterator32 = _createForOfIteratorHelper(L.buttons),
+        _step32;
       try {
-        for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
-          var _b3 = _step27.value;
+        for (_iterator32.s(); !(_step32 = _iterator32.n()).done;) {
+          var _b4 = _step32.value;
           var _item2 = document.createElement("div");
           Object.assign(_item2.style, {
             display: "flex",
@@ -2682,38 +2948,41 @@ window.AS = function () {
             gap: "".concat(iconGap, "px"),
             textShadow: shadow(_bfs2)
           });
-          var icons = _b3.icon && _b3.icon_rect ? [_b3.icon].concat(_toConsumableArray(_b3.more_icons || [])) : [];
-          var _iterator28 = _createForOfIteratorHelper(icons.reverse()),
-            _step28;
+          var icons = _b4.icon && _b4.icon_rect ? [_b4.icon].concat(_toConsumableArray(_b4.more_icons || [])) : [];
+          var _iterator33 = _createForOfIteratorHelper(icons.reverse()),
+            _step33;
           try {
-            for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
-              var src = _step28.value;
+            for (_iterator33.s(); !(_step33 = _iterator33.n()).done;) {
+              var src = _step33.value;
               var img = document.createElement("img");
               img.src = src;
               Object.assign(img.style, {
-                height: "".concat(_b3.icon_rect.h * H, "px"),
+                height: "".concat(_b4.icon_rect.h * H, "px"),
                 width: "auto",
                 display: "block"
               });
               _item2.appendChild(img);
             }
           } catch (err) {
-            _iterator28.e(err);
+            _iterator33.e(err);
           } finally {
-            _iterator28.f();
+            _iterator33.f();
           }
-          var _label2 = document.createElement("span");
-          _label2.textContent = _b3.ar;
-          _item2.appendChild(_label2);
+          var _label3 = document.createElement("span");
+          _label3.textContent = _b4.ar;
+          _item2.appendChild(_label3);
           rowEl.appendChild(_item2);
         }
       } catch (err) {
-        _iterator27.e(err);
+        _iterator32.e(err);
       } finally {
-        _iterator27.f();
+        _iterator32.f();
       }
     }
   }
+  var tightOver = function tightOver(area, placement) {
+    return placement === "on_text" && !!area && area.id !== "subtitles";
+  };
   function matchedPx(area, lineH, frameH, factor) {
     if (!area || area.match_size === false || !lineH) return 0;
     return lineH * frameH * (factor || MATCH_FACTOR) * (area.font_scale || 1);
@@ -2816,7 +3085,7 @@ window.AS = function () {
       width: "max-content",
       minWidth: "".concat(r[2], "px"),
       minHeight: minH ? "".concat(minH, "px") : "",
-      maxWidth: "".concat(Math.max(W * 0.6, r[2]), "px"),
+      maxWidth: "".concat(cov && cov.tight ? Math.min(r[2] * 1.5, Math.max(W * 0.6, r[2])) : Math.max(W * 0.6, r[2]), "px"),
       boxSizing: "border-box"
     });
     var rows = Math.round(tb[3] / (lineH || tb[3]));
@@ -2842,6 +3111,44 @@ window.AS = function () {
         }
       }
     }
+    if (cov && cov.tight) {
+      box.dataset.fitH = String(Math.round(Math.max(r[3], lh * 1.2)));
+      box.style.overflow = "hidden";
+      box.style.padding = "0 ".concat((0.3 * lh).toFixed(1), "px");
+      box.style.lineHeight = "1.3";
+      box.style.overflowWrap = "normal";
+      box.style.wordBreak = "normal";
+    } else {
+      delete box.dataset.fitH;
+    }
+  }
+  function fitOver(box) {
+    var fit = function fit() {
+      var room = Number(box.dataset.fitH || 0);
+      if (!room || !box.isConnected || box.style.display === "none") return;
+      var start = parseFloat(box.style.fontSize) || 0;
+      if (!start) return;
+      box.style.maxHeight = "";
+      var size = start;
+      for (var i = 0; i < 8 && box.scrollHeight > room * 1.12 + 1 && size > start * 0.7; i++) {
+        size = Math.max(start * 0.7, size * 0.94);
+        box.style.fontSize = "".concat(size, "px");
+      }
+      var most = Math.round(room * 1.12 + 1);
+      box.style.maxHeight = "".concat(most, "px");
+      var inner = box.firstElementChild;
+      if (inner && box.scrollHeight > most + 1) {
+        var lines = Math.max(1, Math.floor(most / (size * 1.3)));
+        Object.assign(inner.style, {
+          display: "-webkit-box",
+          webkitBoxOrient: "vertical",
+          webkitLineClamp: String(lines),
+          overflow: "hidden",
+          maxWidth: "100%"
+        });
+      }
+    };
+    if (box.isConnected) fit();else if (typeof requestAnimationFrame === "function") requestAnimationFrame(fit);
   }
   function fxOf(all, id) {
     var own = all && all[id] || {};
@@ -2874,18 +3181,18 @@ window.AS = function () {
     var top = src ? src.text_box[1] * H : (lead.y + lead.h) * H - 2.2 * lh;
     var bottom = top - RIDE_GAP * lh;
     if (a.id === lead.id) {
-      var _iterator29 = _createForOfIteratorHelper(areas),
-        _step29;
+      var _iterator34 = _createForOfIteratorHelper(areas),
+        _step34;
       try {
-        for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
-          var f = _step29.value;
+        for (_iterator34.s(); !(_step34 = _iterator34.n()).done;) {
+          var f = _step34.value;
           if (f.id === lead.id || !f.enabled || !fxOf(fxAll, f.id).ride || !has(shown[f.id])) continue;
           bottom -= measure(f, shown[f.id]) + RIDE_GAP * lh;
         }
       } catch (err) {
-        _iterator29.e(err);
+        _iterator34.e(err);
       } finally {
-        _iterator29.f();
+        _iterator34.f();
       }
     }
     return {
@@ -2910,7 +3217,7 @@ window.AS = function () {
   }
   function measureBox(probe, a, baseStyle, opts, ev, k, sizeH, maxW) {
     var L = look(a, styleOf(a, baseStyle), opts, null);
-    renderBox(probe, ev.segments, L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, ev.line_h, sizeH), {
+    renderBox(probe, ev.segments, L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, ev.line_h, sizeH, L.placement === "on_text" ? coverMatch(a) : 0), {
       probe: true
     });
     Object.assign(probe.style, {
@@ -2939,17 +3246,17 @@ window.AS = function () {
     if (!slots.length) return null;
     if (slots.length === 1) return [[slots[0], ev.segments]];
     var parts = [[]];
-    var _iterator30 = _createForOfIteratorHelper(ev.segments),
-      _step30;
+    var _iterator35 = _createForOfIteratorHelper(ev.segments),
+      _step35;
     try {
-      for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
-        var sg = _step30.value;
+      for (_iterator35.s(); !(_step35 = _iterator35.n()).done;) {
+        var sg = _step35.value;
         if (sg[0] === "\n" && !sg[1]) parts.push([]);else parts[parts.length - 1].push(sg);
       }
     } catch (err) {
-      _iterator30.e(err);
+      _iterator35.e(err);
     } finally {
-      _iterator30.f();
+      _iterator35.f();
     }
     return parts.length === slots.length ? parts.map(function (p, i) {
       return [slots[i], p];
@@ -2966,17 +3273,17 @@ window.AS = function () {
     };
     st.bottom = Math.min(st.bottom, R.bottom);
     var boxLook = {};
-    var _iterator31 = _createForOfIteratorHelper(BOX_LOOK),
-      _step31;
+    var _iterator36 = _createForOfIteratorHelper(BOX_LOOK),
+      _step36;
     try {
-      for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
-        var p = _step31.value;
+      for (_iterator36.s(); !(_step36 = _iterator36.n()).done;) {
+        var p = _step36.value;
         boxLook[p] = box.style[p];
       }
     } catch (err) {
-      _iterator31.e(err);
+      _iterator36.e(err);
     } finally {
-      _iterator31.f();
+      _iterator36.f();
     }
     Object.assign(box.style, {
       background: "transparent",
@@ -2988,20 +3295,20 @@ window.AS = function () {
     });
     var bySlot = {};
     var top = 0;
-    var _iterator32 = _createForOfIteratorHelper(parts),
-      _step32;
+    var _iterator37 = _createForOfIteratorHelper(parts),
+      _step37;
     try {
-      for (_iterator32.s(); !(_step32 = _iterator32.n()).done;) {
-        var _step32$value = _slicedToArray(_step32.value, 2),
-          _slot2 = _step32$value[0],
-          segs = _step32$value[1];
+      for (_iterator37.s(); !(_step37 = _iterator37.n()).done;) {
+        var _step37$value = _slicedToArray(_step37.value, 2),
+          _slot2 = _step37$value[0],
+          segs = _step37$value[1];
         bySlot[_slot2] = segs;
         top = Math.max(top, _slot2);
       }
     } catch (err) {
-      _iterator32.e(err);
+      _iterator37.e(err);
     } finally {
-      _iterator32.f();
+      _iterator37.f();
     }
     var gap = 0.2 * lh;
     box.innerHTML = "";
@@ -3041,8 +3348,8 @@ window.AS = function () {
       cx: R.cx,
       maxW: R.maxW
     }, P, 0);
-    for (var _i7 = 0, _els = els; _i7 < _els.length; _i7++) {
-      var _els$_i = _slicedToArray(_els[_i7], 3),
+    for (var _i8 = 0, _els = els; _i8 < _els.length; _i8++) {
+      var _els$_i = _slicedToArray(_els[_i8], 3),
         _slot = _els$_i[0],
         _el = _els$_i[1],
         live = _els$_i[2];
@@ -3080,8 +3387,10 @@ window.AS = function () {
     } else if (atText(L.placement)) {
       placeAtText(box, L.placement, tb, src.line_h, P.W, P.H, P.ox, P.oy, P.areaW, P.areaH, gbox, {
         min: early || fx.cover_min,
-        also: has && early === false && cover && coverLook(opts) && fx.cover_early && fx.stack_up ? cover : null
+        also: has && early === false && cover && coverLook(opts) && fx.cover_early && fx.stack_up ? cover : null,
+        tight: tightOver(a, L.placement)
       });
+      if (tightOver(a, L.placement)) fitOver(box);
     } else if (P.ride) {
       placeRide(box, P.ride, P, fx.fade_ms);
     } else if (P.whole) {
@@ -3103,31 +3412,31 @@ window.AS = function () {
       }).join("") + "|" + P.W + "x" + P.H + "|" + ev.line_h;
       var was = placed[a.id];
       if (was && was.key === key) {
-        var _iterator33 = _createForOfIteratorHelper(PLACE_KEYS),
-          _step33;
+        var _iterator38 = _createForOfIteratorHelper(PLACE_KEYS),
+          _step38;
         try {
-          for (_iterator33.s(); !(_step33 = _iterator33.n()).done;) {
-            var p = _step33.value;
+          for (_iterator38.s(); !(_step38 = _iterator38.n()).done;) {
+            var p = _step38.value;
             box.style[p] = was.style[p];
           }
         } catch (err) {
-          _iterator33.e(err);
+          _iterator38.e(err);
         } finally {
-          _iterator33.f();
+          _iterator38.f();
         }
       } else {
         var style = {};
-        var _iterator34 = _createForOfIteratorHelper(PLACE_KEYS),
-          _step34;
+        var _iterator39 = _createForOfIteratorHelper(PLACE_KEYS),
+          _step39;
         try {
-          for (_iterator34.s(); !(_step34 = _iterator34.n()).done;) {
-            var _p5 = _step34.value;
+          for (_iterator39.s(); !(_step39 = _iterator39.n()).done;) {
+            var _p5 = _step39.value;
             style[_p5] = box.style[_p5];
           }
         } catch (err) {
-          _iterator34.e(err);
+          _iterator39.e(err);
         } finally {
-          _iterator34.f();
+          _iterator39.f();
         }
         placed[a.id] = {
           key: key,
@@ -3169,6 +3478,525 @@ window.AS = function () {
   var styleOf = function styleOf(area, base) {
     return area && area.style || base;
   };
+  var INPLACE = {
+    anchor: null,
+    layers: new Set(),
+    raf: 0,
+    last: {}
+  };
+  var INPLACE_W = 360;
+  function quadOf(P) {
+    var A = INPLACE.anchor;
+    if (P && P.anchor != null && A && A.gen === P.anchor) return A.lost ? null : A.quad;
+    return P && P.quad ? P.quad : null;
+  }
+  function placeLayer(L) {
+    var q = quadOf(L.P);
+    if (!q || !L.el.isConnected) {
+      L.el.style.visibility = "hidden";
+      return;
+    }
+    var W = L.root.clientWidth,
+      H = L.root.clientHeight;
+    var dst = q.map(function (c) {
+      return [c[0] * W, c[1] * H];
+    });
+    L.el.style.transform = matrix3d([[0, 0], [INPLACE_W, 0], [INPLACE_W, L.fh], [0, L.fh]], dst);
+    L.el.style.visibility = "visible";
+  }
+  var SYNC = {
+    on: false,
+    painted: 0,
+    prev: 0,
+    waiting: [],
+    timer: 0
+  };
+  function phoneAnchor(A) {
+    if (SYNC.on && A && A.t && A.t > SYNC.painted) {
+      SYNC.waiting.push(A);
+      if (SYNC.waiting.length > 8) SYNC.waiting.shift();
+      clearTimeout(SYNC.timer);
+      SYNC.timer = setTimeout(function () {
+        var last = SYNC.waiting.pop();
+        SYNC.waiting = [];
+        if (last) moveTo(last);
+      }, 250);
+      return;
+    }
+    moveTo(A);
+  }
+  function picturePainted(t) {
+    if (!t) return;
+    SYNC.on = true;
+    SYNC.prev = SYNC.painted;
+    SYNC.painted = t;
+    var due = null;
+    while (SYNC.waiting.length && SYNC.waiting[0].t <= t) due = SYNC.waiting.shift();
+    if (due) moveTo(due);
+  }
+  function pictureStopped() {
+    SYNC.on = false;
+    var last = SYNC.waiting.pop();
+    SYNC.waiting = [];
+    if (last) moveTo(last);
+  }
+  function moveTo(A) {
+    INPLACE.anchor = A || null;
+    if (INPLACE.raf) return;
+    INPLACE.raf = requestAnimationFrame(function () {
+      INPLACE.raf = 0;
+      for (var _i9 = 0, _arr2 = _toConsumableArray(INPLACE.layers); _i9 < _arr2.length; _i9++) {
+        var L = _arr2[_i9];
+        if (!L.el.isConnected) INPLACE.layers.delete(L);else placeLayer(L);
+      }
+    });
+  }
+  function inplaceHtml(p) {
+    var name = p.name ? "<div style=\"font-weight:700;unicode-bidi:plaintext;opacity:.85\">".concat(esc(p.name), "</div>") : "";
+    return "".concat(name, "<div style=\"").concat(bidiCss(p.ar), ";white-space:pre-wrap;overflow-wrap:anywhere\">").concat(withEmoji(p.ar, p.emoji), "</div>");
+  }
+  function renderPhoneInPlace(root, P) {
+    var W = root.clientWidth,
+      H = root.clientHeight;
+    if (!W || !H || !P || !P.pieces) return;
+    var q = quadOf(P);
+    var corners = q || (P.screen ? [[P.screen[0], P.screen[1]], [P.screen[0] + P.screen[2], P.screen[1]], [P.screen[0] + P.screen[2], P.screen[1] + P.screen[3]], [P.screen[0], P.screen[1] + P.screen[3]]] : null);
+    if (!corners) return;
+    var px = corners.map(function (c) {
+      return [c[0] * W, c[1] * H];
+    });
+    var dist = function dist(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    };
+    var sw = (dist(px[0], px[1]) + dist(px[3], px[2])) / 2,
+      sh = (dist(px[0], px[3]) + dist(px[1], px[2])) / 2;
+    if (sw < 8 || sh < 8) return;
+    var fh = Math.round(INPLACE_W * sh / sw);
+    var flat = function flat(p) {
+      if (p.box_uv) return [p.box_uv[0] * INPLACE_W, p.box_uv[1] * fh, p.box_uv[2] * INPLACE_W, p.box_uv[3] * fh];
+      if (p.uv) {
+        var x = p.uv[0] * INPLACE_W,
+          y = p.uv[1] * fh,
+          w = p.uv[2] * INPLACE_W,
+          h = p.uv[3] * fh;
+        var pad = 0.022 * INPLACE_W;
+        return [x - pad, y - pad * 0.6, w + 2 * pad, h + 1.2 * pad];
+      }
+      if (!q && P.screen) {
+        var _P$screen = _slicedToArray(P.screen, 4),
+          sx = _P$screen[0],
+          sy = _P$screen[1],
+          sw0 = _P$screen[2],
+          sh0 = _P$screen[3];
+        return [(p.rect[0] - sx) / sw0 * INPLACE_W, (p.rect[1] - sy) / sh0 * fh, p.rect[2] / sw0 * INPLACE_W, p.rect[3] / sh0 * fh];
+      }
+      return null;
+    };
+    var shown = P.pieces.filter(function (p) {
+      return !p.title && !p.pending && p.ar && p.ar.trim() && flat(p);
+    });
+    var key = shown.map(function (p) {
+      return p.ar + "@" + flat(p).map(function (v) {
+        return Math.round(v / 6);
+      }).join(",");
+    }).join("|") + "#" + fh;
+    var keep = INPLACE.last.key === key && INPLACE.last.el && INPLACE.last.W === W && INPLACE.last.H === H;
+    var el;
+    if (keep) {
+      el = INPLACE.last.el;
+      root.appendChild(el);
+    } else {
+      el = document.createElement("div");
+      el.className = "phone-inplace";
+      Object.assign(el.style, {
+        position: "absolute",
+        left: "0",
+        top: "0",
+        width: "".concat(INPLACE_W, "px"),
+        height: "".concat(fh, "px"),
+        transformOrigin: "0 0",
+        pointerEvents: "none",
+        visibility: "hidden",
+        direction: dir(),
+        fontFamily: "\"Noto Sans Arabic Medium\", ".concat(fonts()),
+        willChange: "transform"
+      });
+      var boxes = [];
+      var _iterator40 = _createForOfIteratorHelper(shown),
+        _step40;
+      try {
+        for (_iterator40.s(); !(_step40 = _iterator40.n()).done;) {
+          var p = _step40.value;
+          var _flat = flat(p),
+            _flat2 = _slicedToArray(_flat, 4),
+            x = _flat2[0],
+            y = _flat2[1],
+            w = _flat2[2],
+            h = _flat2[3];
+          var d = document.createElement("div");
+          Object.assign(d.style, {
+            position: "absolute",
+            left: "".concat(x, "px"),
+            top: "".concat(y, "px"),
+            width: "".concat(w, "px"),
+            height: "".concat(h, "px"),
+            boxSizing: "border-box",
+            background: p.bg || "#f8f9fb",
+            color: p.fg || "#16171b",
+            borderRadius: p.label ? "".concat(0.02 * INPLACE_W, "px") : "".concat((p.end ? 0.05 : 0.035) * INPLACE_W, "px"),
+            border: p.edge ? "".concat(0.006 * INPLACE_W, "px solid ").concat(p.edge) : "none",
+            padding: "".concat(0.012 * INPLACE_W, "px ").concat(0.025 * INPLACE_W, "px"),
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            textAlign: p.label ? "center" : "start",
+            fontWeight: p.label || p.boxed ? "600" : "500",
+            lineHeight: "1.3"
+          });
+          d.innerHTML = inplaceHtml(p);
+          el.appendChild(d);
+          boxes.push(d);
+        }
+      } catch (err) {
+        _iterator40.e(err);
+      } finally {
+        _iterator40.f();
+      }
+      root.appendChild(el);
+      var base = 0.045 * INPLACE_W;
+      var fits = function fits(d) {
+        return d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1;
+      };
+      var fit = function fit() {
+        for (var _i0 = 0, _boxes = boxes; _i0 < _boxes.length; _i0++) {
+          var d = _boxes[_i0];
+          d.style.fontSize = "";
+          d.style.padding = "".concat(0.012 * INPLACE_W, "px ").concat(0.025 * INPLACE_W, "px");
+        }
+        var fs = base;
+        for (; fs >= base * 0.75; fs *= 0.95) {
+          el.style.fontSize = "".concat(fs, "px");
+          if (boxes.every(fits)) break;
+        }
+        fs = Math.max(fs, base * 0.75);
+        el.style.fontSize = "".concat(fs, "px");
+        for (var _i1 = 0, _boxes2 = boxes; _i1 < _boxes2.length; _i1++) {
+          var _d6 = _boxes2[_i1];
+          var own = fs;
+          while (!fits(_d6) && own > base * 0.4) {
+            own *= 0.93;
+            _d6.style.fontSize = "".concat(own, "px");
+          }
+          if (!fits(_d6)) _d6.style.padding = "0";
+          while (!fits(_d6) && own > base * 0.15) {
+            own *= 0.93;
+            _d6.style.fontSize = "".concat(own, "px");
+          }
+        }
+        el.dataset.fs = fs.toFixed(2);
+      };
+      fit();
+      if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(function () {
+        if (el.isConnected) fit();
+      });
+      INPLACE.last = {
+        key: key,
+        el: el,
+        W: W,
+        H: H
+      };
+    }
+    for (var _i10 = 0, _arr3 = _toConsumableArray(INPLACE.layers); _i10 < _arr3.length; _i10++) {
+      var o = _arr3[_i10];
+      if (o.el === el || !o.el.isConnected) INPLACE.layers.delete(o);
+    }
+    var L = {
+      el: el,
+      root: root,
+      P: P,
+      fh: fh
+    };
+    INPLACE.layers.add(L);
+    placeLayer(L);
+  }
+  var PANEL = {
+    side: null,
+    top: null,
+    at: 0,
+    P: null,
+    key: ""
+  };
+  var ORDER = {
+    chat: null,
+    keys: []
+  };
+  var pieceKey = function pieceKey(p) {
+    return (p.name || "") + "|" + String(p.en || p.ar || "").trim().toLowerCase().replace(/\s+/g, " ");
+  };
+  function stableOrder(Q, body, title) {
+    var chat = title ? String(title.en || title.ar || "") : "";
+    if (ORDER.chat !== chat) {
+      var _ref19 = [chat, []];
+      ORDER.chat = _ref19[0];
+      ORDER.keys = _ref19[1];
+    }
+    var byY = body.slice().sort(function (a, b) {
+      return (a.rect ? a.rect[1] : 0) - (b.rect ? b.rect[1] : 0);
+    });
+    var count = {};
+    var keys = byY.map(function (p) {
+      var k = pieceKey(p);
+      count[k] = (count[k] || 0) + 1;
+      return count[k] > 1 ? k + "#" + count[k] : k;
+    });
+    keys.forEach(function (k, i) {
+      if (ORDER.keys.includes(k)) return;
+      var at = -1;
+      for (var j = i - 1; j >= 0 && at < 0; j--) if (ORDER.keys.includes(keys[j])) at = ORDER.keys.indexOf(keys[j]) + 1;
+      if (at < 0) for (var _j = i + 1; _j < keys.length && at < 0; _j++) if (ORDER.keys.includes(keys[_j])) at = ORDER.keys.indexOf(keys[_j]);
+      if (at < 0) at = ORDER.keys.length;
+      ORDER.keys.splice(at, 0, k);
+    });
+    if (ORDER.keys.length > 80) ORDER.keys.splice(0, ORDER.keys.length - 80);
+    var rank = new Map(ORDER.keys.map(function (k, i) {
+      return [k, i];
+    }));
+    return byY.map(function (p, i) {
+      return [p, rank.has(keys[i]) ? rank.get(keys[i]) : 1e9 + i];
+    }).sort(function (a, b) {
+      return a[1] - b[1];
+    }).map(function (_ref20) {
+      var _ref21 = _slicedToArray(_ref20, 1),
+        p = _ref21[0];
+      return p;
+    });
+  }
+  var hexRgb = function hexRgb(h) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || "");
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+  };
+  var lumOf = function lumOf(c) {
+    return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  };
+  function glassOf(hex, fallback, sat) {
+    var c = hexRgb(hex) || fallback;
+    var k = lumOf(c) > 0.35 ? 0.45 : 0.85;
+    var g = (c[0] + c[1] + c[2]) / 3,
+      s = sat || 1;
+    var ch = function ch(v, add) {
+      return Math.max(0, Math.min(255, Math.round((g + (v - g) * s) * k + add)));
+    };
+    return "rgba(".concat(ch(c[0], 8), ", ").concat(ch(c[1], 8), ", ").concat(ch(c[2], 12), ", 0.72)");
+  }
+  var GLASS = {
+    backdropFilter: "blur(10px) saturate(1.25)",
+    webkitBackdropFilter: "blur(10px) saturate(1.25)",
+    boxShadow: "0 2px 12px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.10)",
+    textShadow: "0 1px 2px rgba(0,0,0,.55)",
+    color: "#fbfbfd"
+  };
+  function renderPhonePanel(root, P) {
+    var W = root.clientWidth,
+      H = root.clientHeight;
+    if (!W || !H) return;
+    var has = P && P.pieces && P.pieces.some(function (p) {
+      return !p.title && p.ar;
+    });
+    if (has) {
+      var _ref22 = [P, Date.now()];
+      PANEL.P = _ref22[0];
+      PANEL.at = _ref22[1];
+    } else if (!PANEL.P || Date.now() - PANEL.at > 3000) return;
+    var Q = has ? P : PANEL.P;
+    var scr = Q.screen || [0.6, 0.2, 0.2, 0.6];
+    var mid = scr[0] + scr[2] / 2;
+    var side = mid > 0.5 ? "left" : "right";
+    if (PANEL.side === null || PANEL.side !== side && Math.abs(mid - 0.5) > 0.15 || PANEL.top === null || Math.abs(scr[1] - PANEL.top) > 0.15) {
+      var _ref23 = [side, scr[1]];
+      PANEL.side = _ref23[0];
+      PANEL.top = _ref23[1];
+    }
+    var fs = Math.max(13, 0.022 * H);
+    var pw = Math.min(0.3 * W, 26 * fs);
+    var gap = 0.02 * W;
+    var left = PANEL.side === "left" ? Math.max(gap, scr[0] * W - pw - gap) : Math.min(W - pw - gap, (scr[0] + scr[2]) * W + gap);
+    var top = Math.max(0.04 * H, Math.min(PANEL.top * H, 0.55 * H));
+    var glass = Q.look !== "phone";
+    var d = document.createElement("div");
+    d.className = "phone-panel" + (glass ? " phone-glass" : "");
+    Object.assign(d.style, {
+      position: "absolute",
+      left: "".concat(left, "px"),
+      top: "".concat(top, "px"),
+      width: "".concat(pw, "px"),
+      maxHeight: "".concat(0.9 * H - top, "px"),
+      overflow: "hidden",
+      boxSizing: "border-box",
+      padding: "".concat(0.6 * fs, "px"),
+      borderRadius: "".concat(0.8 * fs, "px"),
+      background: glass ? "transparent" : "rgba(14, 16, 26, .86)",
+      color: "#f2f2f5",
+      fontFamily: "\"Noto Sans Arabic Medium\", ".concat(fonts()),
+      fontSize: "".concat(fs, "px"),
+      lineHeight: "1.45",
+      direction: dir(),
+      display: "flex",
+      flexDirection: "column",
+      gap: "".concat(0.45 * fs, "px"),
+      boxShadow: glass ? "none" : "0 6px 24px rgba(0,0,0,.45)"
+    });
+    var title = Q.pieces.find(function (p) {
+      return p.title;
+    });
+    if (title && glass) {
+      var av = 2 * fs;
+      var _pic3 = title.avatar ? "<img src=\"".concat(title.avatar, "\" style=\"width:").concat(av, "px;height:").concat(av, "px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.5)\">") : "";
+      d.insertAdjacentHTML("beforeend", "<div style=\"display:flex;align-items:center;justify-content:center;gap:".concat((0.5 * fs).toFixed(1), "px;padding-bottom:").concat((0.2 * fs).toFixed(1), "px;font-weight:700;font-size:1.15em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75)\">").concat(_pic3, "<span style=\"unicode-bidi:plaintext\">").concat(esc(title.ar || title.en || ""), "</span></div>"));
+    } else if (title) {
+      var _av2 = 2.2 * fs;
+      var _pic4 = title.avatar ? "<img src=\"".concat(title.avatar, "\" style=\"width:").concat(_av2, "px;height:").concat(_av2, "px;border-radius:50%;object-fit:cover;flex:none\">") : "<div style=\"width:".concat(_av2, "px;height:").concat(_av2, "px;border-radius:50%;background:#3a3d4a;flex:none\"></div>");
+      var en = title.en && title.en !== title.ar ? "<div style=\"font-size:.7em;opacity:.65;direction:ltr;text-align:start\">".concat(esc(title.en), "</div>") : "";
+      d.insertAdjacentHTML("beforeend", "<div style=\"display:flex;align-items:center;gap:".concat((0.6 * fs).toFixed(1), "px;padding-bottom:").concat((0.4 * fs).toFixed(1), "px;border-bottom:1px solid rgba(255,255,255,.12)\">").concat(_pic4, "<div><div style=\"font-weight:700;unicode-bidi:plaintext\">").concat(esc(title.ar || title.en || ""), "</div>").concat(en, "</div></div>"));
+    }
+    var body = Q.pieces.filter(function (p) {
+      return !p.title && (p.ar || p.avatar);
+    });
+    var chatty = body.some(function (p) {
+      return p.role === "incoming" || p.role === "outgoing";
+    });
+    var listy = !chatty && (Q.list || body.filter(function (p) {
+      return p.avatar || p.role === "contact" || p.role === "preview";
+    }).length >= 2);
+    var kind = chatty ? "chat" : listy ? "list" : "app";
+    var ordered = stableOrder(Q, body, title);
+    var pic = function pic(src, size, round) {
+      return src ? "<img src=\"".concat(src, "\" style=\"width:").concat(size, "px;height:").concat(size, "px;border-radius:").concat(round ? "50%" : "22%", ";object-fit:cover;flex:none\">") : "";
+    };
+    var _iterator41 = _createForOfIteratorHelper(ordered),
+      _step41;
+    try {
+      for (_iterator41.s(); !(_step41 = _iterator41.n()).done;) {
+        var m = _step41.value;
+        var text = m.pending ? "<span style=\"opacity:.55\">".concat(esc(m.ar), "</span>") : m.photo ? "📷 " + esc(m.ar) : withEmoji(m.ar, m.emoji);
+        var b = document.createElement("div");
+        if (kind === "list") {
+          var _av3 = 2 * fs;
+          Object.assign(b.style, {
+            display: "flex",
+            alignItems: "center",
+            gap: "".concat(0.55 * fs, "px"),
+            padding: "".concat(0.25 * fs, "px 0"),
+            borderBottom: "1px solid rgba(255,255,255,.07)"
+          });
+          if (glass) Object.assign(b.style, GLASS, {
+            padding: "".concat(0.3 * fs, "px ").concat(0.55 * fs, "px"),
+            borderRadius: "".concat(0.55 * fs, "px"),
+            borderBottom: "none",
+            background: "rgba(22, 24, 34, .66)"
+          });
+          var name = m.name ? "<div style=\"font-weight:700;font-size:.92em\"><bdi>".concat(esc(m.name), "</bdi></div>") : "";
+          var line = m.ar ? "<div style=\"opacity:.9;".concat(bidiCss(m.ar), ";white-space:pre-wrap\">").concat(text, "</div>") : "";
+          b.innerHTML = "".concat(pic(m.avatar, _av3, true) || "<div style=\"width:".concat(_av3, "px;height:").concat(_av3, "px;border-radius:50%;background:#3a3d4a;flex:none\"></div>"), "<div style=\"min-width:0;flex:1\">").concat(name).concat(line, "</div>").concat(pic(m.badge, fs, false));
+        } else if (kind === "app") {
+          var head = m.role === "heading" || m.role === "header" || m.label;
+          var card = m.boxed || m.edge || !m.label && m.bg && m.bg !== Q.screen_bg;
+          Object.assign(b.style, {
+            padding: card ? "".concat(0.35 * fs, "px ").concat(0.6 * fs, "px") : "".concat(0.1 * fs, "px 0"),
+            borderRadius: "".concat(0.5 * fs, "px"),
+            background: card ? "#2b2e3a" : "transparent",
+            border: m.edge ? "1px solid ".concat(m.edge) : "none",
+            fontWeight: head ? "700" : "500",
+            unicodeBidi: bidi(m.ar || m.en),
+            direction: lineDir(m.ar || m.en),
+            whiteSpace: "pre-wrap",
+            display: "flex",
+            alignItems: "center",
+            gap: "".concat(0.5 * fs, "px")
+          });
+          if (glass) Object.assign(b.style, GLASS, {
+            background: card ? glassOf(m.bg, [60, 64, 80]) : "rgba(22, 24, 34, .5)",
+            padding: "".concat(0.3 * fs, "px ").concat(0.6 * fs, "px"),
+            boxShadow: card ? GLASS.boxShadow : "none"
+          });
+          b.innerHTML = "".concat(pic(m.avatar, 1.6 * fs, true), "<div style=\"flex:1\">").concat(text, "</div>").concat(pic(m.badge, fs, false));
+        } else {
+          var mine = m.role === "outgoing";
+          var note = m.role === "note" || m.role === "heading";
+          var mineBg = mine ? m.bg || "#2f7cf6" : "";
+          var mineFg = mine && hexRgb(mineBg) && lumOf(hexRgb(mineBg)) > 0.6 ? "#1d1e24" : "#fff";
+          Object.assign(b.style, note ? {
+            alignSelf: "center",
+            fontSize: ".75em",
+            opacity: ".7"
+          } : {
+            alignSelf: mine ? "flex-end" : "flex-start",
+            maxWidth: "85%",
+            padding: "".concat(0.35 * fs, "px ").concat(0.6 * fs, "px"),
+            borderRadius: "".concat(0.7 * fs, "px"),
+            background: mine ? mineBg : "#2b2e3a",
+            color: mine ? mineFg : "#eef0f4",
+            unicodeBidi: bidi(m.ar || m.en),
+            direction: lineDir(m.ar || m.en),
+            whiteSpace: "pre-wrap"
+          });
+          if (glass && note) Object.assign(b.style, {
+            opacity: ".85",
+            color: "#fff",
+            textShadow: GLASS.textShadow
+          });else if (glass) Object.assign(b.style, GLASS, {
+            background: mine ? glassOf(m.bg, [140, 120, 220], 3) : glassOf(m.bg, [200, 196, 190])
+          });
+          if (glass && m.boxed) b.style.boxShadow = "0 2px 12px rgba(0,0,0,.32), inset 0 0 0 1.5px rgba(160,180,255,.45)";
+          b.innerHTML = text;
+        }
+        d.appendChild(b);
+      }
+    } catch (err) {
+      _iterator41.e(err);
+    } finally {
+      _iterator41.f();
+    }
+    root.appendChild(d);
+    d.scrollTop = d.scrollHeight;
+    if (d.scrollHeight > d.clientHeight) {
+      while (d.children.length > 2 && d.scrollHeight > d.clientHeight) d.removeChild(d.children[title ? 1 : 0]);
+    }
+  }
+  function renderChatInPlace(root, C) {
+    var W = root.clientWidth,
+      H = root.clientHeight;
+    if (!C || !C.ar || !W || !H) return;
+    var x = C.rect[0] * W,
+      y = C.rect[1] * H,
+      w = C.rect[2] * W,
+      h = C.rect[3] * H;
+    var d = document.createElement("div");
+    var fs = Math.max(11, 0.0185 * H);
+    Object.assign(d.style, {
+      position: "absolute",
+      left: "".concat(x, "px"),
+      top: "".concat(y, "px"),
+      width: "".concat(w, "px"),
+      minHeight: "".concat(h, "px"),
+      boxSizing: "border-box",
+      background: C.bg || "#c8c9cc",
+      color: C.fg || "#1e1f24",
+      borderRadius: "".concat(0.45 * fs, "px"),
+      borderBottomLeftRadius: "0",
+      padding: "".concat(0.4 * fs, "px ").concat(0.6 * fs, "px"),
+      direction: dir(),
+      fontFamily: "\"Noto Sans Arabic Medium\", ".concat(fonts()),
+      fontSize: "".concat(fs, "px"),
+      lineHeight: "1.45",
+      overflow: "hidden"
+    });
+    var av = 1.75 * fs;
+    var pic = C.avatar ? "<img src=\"".concat(C.avatar, "\" style=\"width:").concat(av, "px;height:").concat(av, "px;border-radius:50%;object-fit:cover;flex:none\">") : "";
+    d.innerHTML = (C.name ? "<div style=\"display:flex;align-items:center;gap:".concat((0.45 * fs).toFixed(1), "px\">").concat(pic, "<span style=\"font-weight:700;color:").concat(C.name_fg || "#15161a", ";unicode-bidi:plaintext\">").concat(esc(C.name), "</span></div>") : "") + "<div style=\"unicode-bidi:plaintext;white-space:pre-wrap\">".concat(withEmoji(C.ar, C.emoji), "</div>");
+    root.appendChild(d);
+    if (d.offsetHeight > h) d.style.top = "".concat(y + h - d.offsetHeight, "px");
+  }
   return {
     _phone: {
       PHONE_BOX: PHONE_BOX,
@@ -3186,23 +4014,31 @@ window.AS = function () {
     anchor: anchor,
     renderBox: renderBox,
     renderScreen: renderScreen,
-    renderButtons: renderButtons,
     matchedPx: matchedPx,
-    COVER_MATCH: COVER_MATCH,
-    coverMatch: coverMatch,
     placeUnderText: placeUnderText,
     atText: atText,
     placeAtText: placeAtText,
     look: look,
     COVER: COVER,
-    FOLLOW: FOLLOW,
     fxOf: fxOf,
     coverLook: coverLook,
-    followLook: followLook,
     drawLine: drawLine,
     ridePlace: ridePlace,
     measureBox: measureBox,
     renderPhone: renderPhone,
+    renderPhoneInPlace: renderPhoneInPlace,
+    renderPhonePanel: renderPhonePanel,
+    renderChatInPlace: renderChatInPlace,
+    phoneAnchor: phoneAnchor,
+    picturePainted: picturePainted,
+    pictureStopped: pictureStopped,
+    _inplace: INPLACE,
+    _sync: SYNC,
+    renderButtons: renderButtons,
+    COVER_MATCH: COVER_MATCH,
+    coverMatch: coverMatch,
+    FOLLOW: FOLLOW,
+    followLook: followLook,
     renderHelp: renderHelp
   };
 }();

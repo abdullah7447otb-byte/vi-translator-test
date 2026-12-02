@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 0d937fed626ff0cc88130414b86386e6fa4a19eaf8aba7cfcc1b1b8477df8dc1): don't edit by hand -->
+<!-- Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 1e3a21a67d64ea71a612c065facb3dfa87bb35acf75337a3702ee0e53dee272f): don't edit by hand -->
 <html lang="ar">
   <head>
     <meta charset="utf-8" />
@@ -114,6 +114,7 @@ function draw() {
       height: H + "px"
     });
     areasEl.appendChild(ph);
+    AS.phoneAnchor(state.phone_anchor || null);
     AS.renderPhone(ph, state.phone);
   }
   if (!state.screen && state.help) {

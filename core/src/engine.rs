@@ -399,12 +399,8 @@ struct AreaState {
     learned_anchor: Option<(u32, u32, (u32, u32))>,
     /// The area's place and size the anchor was learned in
     learned_area: Option<[f64; 4]>,
-    /// The area's picture at its last OCR read (a small luma grid), when, and what was read then
-    last_read: Option<(Vec<u8>, Instant, Vec<ocr::Word>, bool)>,
 }
 
-/// An area's picture read again only when it changed, or this long after it was last read.
-const SAME_READ_FOR: Duration = Duration::from_millis(1000);
 
 /// A small picture of a crop: its luma on a 48×12 grid (each cell its block's average).
 pub fn crop_sig(c: &Crop) -> Vec<u8> {
