@@ -8488,6 +8488,7 @@ dependencies = [
  "cc",
  "cpu-time",
  "if-addrs",
+ "openh264",
  "opus",
  "sdl2",
  "vi-translator-decode",

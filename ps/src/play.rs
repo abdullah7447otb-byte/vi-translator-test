@@ -7,10 +7,20 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TrySendErr
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::decode::{Decoded, OpenH264, VideoDecoder};
 use crate::{Error, Event, Handler, Pad, Session, Video, buttons};
 
-pub use crate::decode::I420;
+/// One decoded picture, 4:2:0: a full-size luma plane and quarter-size chroma planes, each with
+/// its own row length. Studio range (16–235), BT.709, as the PS5 sends it.
+pub struct I420 {
+    pub w: u32,
+    pub h: u32,
+    pub y: Vec<u8>,
+    pub u: Vec<u8>,
+    pub v: Vec<u8>,
+    /// bytes per row of y, and of u and v
+    pub y_stride: usize,
+    pub uv_stride: usize,
+}
 
 /// Where a stream's picture and news go (on chiaki's threads).
 pub trait Screen: Send + Sync {
@@ -92,22 +102,6 @@ pub struct Stats {
     /// HEVC didn't work on this computer or stream: the stream is to be started again in H.264
     pub hevc_failed: AtomicBool,
 }
-
-/// How the picture is decoded and recovered (Streaming). The default is the player as it always was.
-#[derive(Default)]
-pub struct Options {
-    /// the decoder (None: OpenH264 on the CPU)
-    pub decoder: Option<Box<dyn VideoDecoder>>,
-    /// is a picture wanted now (None: always)? Asked before a decoded picture is copied out.
-    pub wanted: Option<Box<dyn Fn() -> bool + Send + Sync>>,
-    /// after lost frames or a picture the decoder couldn't read, a key frame is asked for at once
-    pub fast_recovery: bool,
-}
-
-/// The session as the stream's threads may ask it for a key frame (it outlives their callbacks:
-/// chiaki's threads end before the session is freed).
-struct Idr(*mut std::ffi::c_void);
-unsafe impl Send for Idr {}
 
 /// A stream from the PS5 with its sound and controllers, while it lives.
 pub struct Player {
@@ -201,24 +195,6 @@ impl Handler for Inner {
     }
 }
 
-impl Inner {
-    /// With fast recovery: a key frame asked for at once (at most every 200 ms, so a burst of
-    /// losses asks once), instead of waiting for chiaki's own recovery.
-    fn key_frame_now(&self) {
-        if !self.fast_recovery {
-            return;
-        }
-        let mut idr = self.idr.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if idr.1.is_some_and(|t| t.elapsed() < Duration::from_millis(200)) {
-            return;
-        }
-        if let Some(Idr(p)) = idr.0 {
-            idr.1 = Some(Instant::now());
-            unsafe { crate::ffi::vit_session_request_idr(p) };
-        }
-    }
-}
-
 impl Player {
     /// Connects to the registered PS5 at `host` and plays: picture to `screen`, sound to the
     /// speakers (as `sound` says, while it plays), controllers to the PS5.
@@ -240,9 +216,7 @@ impl Player {
             to_sdl: Mutex::new(tx),
             stats: stats.clone(),
         });
-        let s = Session::start(host, regist_key, rp_key, video, inner.clone())?;
-        inner.idr.lock().unwrap_or_else(std::sync::PoisonError::into_inner).0 = Some(Idr(s.ptr));
-        let session = Arc::new(Mutex::new(Some(s)));
+        let session = Arc::new(Mutex::new(Some(Session::start(host, regist_key, rp_key, video, inner)?)));
         let stop = Arc::new(AtomicBool::new(false));
         let decoder = {
             let (session, stop, screen, stats) = (session.clone(), stop.clone(), screen.clone(), stats.clone());

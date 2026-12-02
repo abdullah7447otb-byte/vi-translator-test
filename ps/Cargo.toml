@@ -7,10 +7,12 @@ license = "AGPL-3.0-only"
 links = "chiaki"
 
 [dependencies]
+# the picture's decoders as the developer's crate has them (decode/): the Xbox path and stream.rs use it
+vi-translator-decode = { path = "../decode" }
 # the networks' broadcast addresses, to find the PS5
 if-addrs = "0.13"
-# the picture's decoders (OpenH264, or the graphics chip's): decode/, a crate of its own
-vi-translator-decode = { path = "../decode" }
+# the picture: H.264, decoded on the CPU (Cisco's OpenH264, built from source), so its layout is known
+openh264 = "0.9"
 # the sound (Opus, decoded by libopus, built from source)
 opus = "0.4"
 # controllers (DualSense and the rest, as chiaki-ng does) and the sound out, SDL built from source

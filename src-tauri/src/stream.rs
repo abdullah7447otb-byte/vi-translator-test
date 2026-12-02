@@ -170,7 +170,7 @@ impl Conv {
         }
         if preview {
             t.1 = Instant::now();
-            self.shared.put_preview_yuv(YuvFrame { w, h: f.h, color: self.color, data: yuy2 });
+            self.shared.put_preview_yuv(YuvFrame { w, h: f.h, color: self.color, layout: crate::capture::YuvLayout::Yuy2, stretch: false, data: yuy2 });
             self.meter.shown();
         }
     }
