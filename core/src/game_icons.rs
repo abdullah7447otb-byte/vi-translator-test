@@ -193,7 +193,8 @@ fn frame(c: &Picture, r: (u32, u32, u32, u32)) -> Option<(u32, u32, u32, u32)> {
     let med = |k: usize| {
         let mut v: Vec<i32> = edge.iter().map(|p| p[k]).collect();
         v.sort_unstable();
-        v[v.len() / 2]
+        // (a box wholly outside the picture has no edge to take the ground from)
+        v.get(v.len() / 2).copied().unwrap_or(0)
     };
     let bg = [med(0), med(1), med(2)];
     let (mut bx0, mut by0, mut bx1, mut by1) = (u32::MAX, u32::MAX, 0, 0);

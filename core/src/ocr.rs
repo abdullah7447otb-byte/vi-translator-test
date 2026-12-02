@@ -551,7 +551,7 @@ pub fn box_around(c: &Crop, block: (u32, u32, u32, u32), line_h: u32) -> Option<
     let lum = |x: u32, y: u32| c.top(x, y) as i32;
     let median = |mut v: Vec<i32>| {
         v.sort_unstable();
-        v[v.len() / 2]
+        v.get(v.len() / 2).copied().unwrap_or(0)
     };
     let (y0, y1) = (by, (by + bh).min(c.h));
     let (x0, x1) = (bx, (bx + bw).min(c.w));
@@ -1474,7 +1474,22 @@ pub fn similar(a: &str, b: &str) -> bool {
     // and "What", "Run!" and "Run.": the same line. A short line changed its identity on one mark, was
     // settled and translated again, and blinked.)
     if na.abs_diff(nb) <= 3 && na.min(nb) >= 2 {
-        let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+        // (kept: an apostrophe inside a word — "we're" is not "were" — and a sign at a number —
+        // "$50" is not "50%", "+10" not "-10", "1.5" not "15", "10:30" not "1030")
+        let key = |s: &str| {
+            let cs: Vec<char> = s.chars().collect();
+            let digit = |i: usize| cs.get(i).is_some_and(char::is_ascii_digit);
+            let letter = |i: usize| cs.get(i).is_some_and(|c| c.is_alphabetic());
+            cs.iter()
+                .enumerate()
+                .filter(|&(i, c)| {
+                    c.is_alphanumeric()
+                        || (matches!(c, '\'' | '’') && i > 0 && letter(i - 1) && letter(i + 1))
+                        || (matches!(c, '$' | '%' | '+' | '-' | ':' | '.' | ',') && (digit(i + 1) && (i == 0 || !letter(i - 1)) || i > 0 && digit(i - 1) && matches!(c, '%')))
+                })
+                .flat_map(|(_, c)| if *c == '’' { '\''.to_lowercase() } else { c.to_lowercase() })
+                .collect::<String>()
+        };
         let (ka, kb) = (key(a), key(b));
         if ka.chars().count() >= 2 && ka == kb {
             return true;

@@ -12,8 +12,13 @@ window.AS = (() => {
   // that starts with a name in Latin letters or a price — "Jason، وين رايح؟", "GTA$500 للقطعة" — was laid
   // out left to right, the name at the far left and the question mark in the middle. With a right-to-left
   // language the line is right-to-left whatever it starts with; other languages keep the old rule.
-  const bidi = () => (rtl() ? "isolate" : "plaintext");
-  const bidiCss = () => (rtl() ? "direction:rtl;unicode-bidi:isolate" : "unicode-bidi:plaintext");
+  // (only a line that has right-to-left letters in it: one left in Latin letters and digits — a name,
+  // "Press X.", "5 / 10", "2:30 PM", an untranslated row — keeps its own order, not "10 / 5", "PM 2:30")
+  const hasRtl = (t) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(String(t == null ? "" : t));
+  const rtlLine = (t) => rtl() && hasRtl(t);
+  const bidi = (t) => (rtlLine(t) ? "isolate" : "plaintext");
+  const lineDir = (t) => (rtlLine(t) ? "rtl" : "");
+  const bidiCss = (t) => (rtlLine(t) ? "direction:rtl;unicode-bidi:isolate" : "unicode-bidi:plaintext");
   const fonts = () => `${SCRIPT_FONTS[lang] ? SCRIPT_FONTS[lang] + ", " : ""}"Segoe UI", Tahoma, sans-serif`;
   // A page font by its name, as CSS: "… Condensed" is the font's own narrow width (Noto Sans Arabic's width
   // axis: the narrow capitals of GTA VI's headings and tabs, an Arabic word as narrow as the English one).
@@ -220,10 +225,10 @@ window.AS = (() => {
     const bgMode = (area && area.background) || "";
     Object.assign(box.style, {
       // (a box drawn again may have had a placement at the game's text: none of it stays)
-      position: "", left: "", top: "", transform: "", width: "", minWidth: "", minHeight: "", maxHeight: "", overflow: "",
+      position: "", left: "", top: "", transform: "", width: "", minWidth: "", minHeight: "", maxHeight: "", overflow: "", overflowWrap: "", wordBreak: "",
       display: "block",
       direction: dir(),
-      unicodeBidi: bidi(),
+      unicodeBidi: bidi((segments || []).map((g) => g[0]).join(" ")),
       // Centred boxes centre their lines; boxes pinned to a side keep the language's natural side.
       textAlign: alignOf(placement, area).h === "center" ? "center" : rtl() ? "right" : "left",
       fontFamily: `"${(area && area.font_family) || style.font_family}", ${fonts()}`,
@@ -356,7 +361,7 @@ window.AS = (() => {
     const mark = C.badge ? `<img src="${C.badge}" style="height:${(1.3 * fs).toFixed(1)}px;flex:none;margin-inline-start:auto">` : "";
     d.innerHTML =
       (C.name || mark ? `<div style="display:flex;align-items:center;gap:${(0.45 * fs).toFixed(1)}px;margin-bottom:${(0.2 * fs).toFixed(1)}px">${pic}${C.name ? `<span style="font-weight:700;color:${C.name_fg || "#15161a"};unicode-bidi:plaintext">${esc(C.name)}</span>` : ""}${mark}</div>` : "") +
-      `<div style="${bidiCss()};text-align:${rtl() ? "right" : "left"};white-space:pre-wrap">${withEmoji(C.ar, C.emoji)}</div>`;
+      `<div style="${bidiCss(C.ar)};text-align:${rtl() ? "right" : "left"};white-space:pre-wrap">${withEmoji(C.ar, C.emoji)}</div>`;
     // the tail at the bottom left, as the game's
     const tail = document.createElement("div");
     Object.assign(tail.style, {
@@ -1299,7 +1304,7 @@ window.AS = (() => {
       }, "");
       const el = (css, text) => {
         const d = document.createElement("div");
-        Object.assign(d.style, { unicodeBidi: bidi(), direction: dir() }, css);
+        Object.assign(d.style, { unicodeBidi: bidi(text) }, rtlLine(text) ? { direction: "rtl" } : {}, css);
         if (text != null) d.textContent = text;
         return d;
       };
@@ -1538,7 +1543,7 @@ window.AS = (() => {
       card.appendChild(head);
       if (c.text_ar) {
         const text = document.createElement("div");
-        Object.assign(text.style, { fontSize: `${xh * 1.2}px`, lineHeight: "1.45", unicodeBidi: bidi(), direction: dir() });
+        Object.assign(text.style, { fontSize: `${xh * 1.2}px`, lineHeight: "1.45", unicodeBidi: bidi(c.text_ar), direction: lineDir(c.text_ar) });
         text.textContent = c.text_ar;
         card.appendChild(text);
       }
@@ -1938,7 +1943,9 @@ window.AS = (() => {
       minHeight: minH ? `${minH}px` : "",
       // (tight: the box is the game's text's own, no wider — a long translation wraps inside it and is
       // made smaller to fit (fitOver), not spread over what is beside the text: the minimap, the HUD)
-      maxWidth: `${cov && cov.tight ? r[2] : Math.max(W * 0.92, r[2])}px`,
+      // A translation longer than its English may be half as wide again (never past 92 % of the picture)
+      // before it is made smaller: cut short, an instruction is no use.
+      maxWidth: `${cov && cov.tight ? Math.min(r[2] * 1.5, Math.max(W * 0.92, r[2])) : Math.max(W * 0.92, r[2])}px`,
       boxSizing: "border-box",
     });
     if (cov && cov.tight) {
@@ -1947,6 +1954,9 @@ window.AS = (() => {
       // (its own margins are the box's: the text's box is already a margin wider than the text all round)
       box.style.padding = `0 ${(0.3 * lh).toFixed(1)}px`;
       box.style.lineHeight = "1.3";
+      // (lines break between words only: a word is never cut through)
+      box.style.overflowWrap = "normal";
+      box.style.wordBreak = "normal";
     } else {
       delete box.dataset.fitH;
     }
@@ -2225,7 +2235,7 @@ window.AS = (() => {
   // the text a piece shows: its Arabic with its emojis as pictures (a name above it in a group chat)
   function inplaceHtml(p) {
     const name = p.name ? `<div style="font-weight:700;unicode-bidi:plaintext;opacity:.85">${esc(p.name)}</div>` : "";
-    return `${name}<div style="${bidiCss()};white-space:pre-wrap;overflow-wrap:anywhere">${withEmoji(p.ar, p.emoji)}</div>`;
+    return `${name}<div style="${bidiCss(p.ar)};white-space:pre-wrap;overflow-wrap:anywhere">${withEmoji(p.ar, p.emoji)}</div>`;
   }
 
   function renderPhoneInPlace(root, P) {
@@ -2453,7 +2463,7 @@ window.AS = (() => {
         if (glass) Object.assign(b.style, GLASS, { padding: `${0.3 * fs}px ${0.55 * fs}px`, borderRadius: `${0.55 * fs}px`, borderBottom: "none", background: "rgba(22, 24, 34, .66)" });
         // (the name on the panel's own side, an English name isolated inside it)
         const name = m.name ? `<div style="font-weight:700;font-size:.92em"><bdi>${esc(m.name)}</bdi></div>` : "";
-        const line = m.ar ? `<div style="opacity:.9;${bidiCss()};white-space:pre-wrap">${text}</div>` : "";
+        const line = m.ar ? `<div style="opacity:.9;${bidiCss(m.ar)};white-space:pre-wrap">${text}</div>` : "";
         b.innerHTML = `${pic(m.avatar, av, true) || `<div style="width:${av}px;height:${av}px;border-radius:50%;background:#3a3d4a;flex:none"></div>`}<div style="min-width:0;flex:1">${name}${line}</div>${pic(m.badge, fs, false)}`;
       } else if (kind === "app") {
         // an app's row, at full size: its heading bold, its buttons and cards as cards
@@ -2462,7 +2472,7 @@ window.AS = (() => {
         Object.assign(b.style, {
           padding: card ? `${0.35 * fs}px ${0.6 * fs}px` : `${0.1 * fs}px 0`, borderRadius: `${0.5 * fs}px`,
           background: card ? "#2b2e3a" : "transparent", border: m.edge ? `1px solid ${m.edge}` : "none",
-          fontWeight: head ? "700" : "500", unicodeBidi: bidi(), direction: dir(), whiteSpace: "pre-wrap",
+          fontWeight: head ? "700" : "500", unicodeBidi: bidi(m.ar || m.en), direction: lineDir(m.ar || m.en), whiteSpace: "pre-wrap",
           display: "flex", alignItems: "center", gap: `${0.5 * fs}px`,
         });
         if (glass) Object.assign(b.style, GLASS, { background: card ? glassOf(m.bg, [60, 64, 80]) : "rgba(22, 24, 34, .5)", padding: `${0.3 * fs}px ${0.6 * fs}px`, boxShadow: card ? GLASS.boxShadow : "none" });
@@ -2476,7 +2486,7 @@ window.AS = (() => {
         const mineFg = mine && hexRgb(mineBg) && lumOf(hexRgb(mineBg)) > 0.6 ? "#1d1e24" : "#fff";
         Object.assign(b.style, note ? { alignSelf: "center", fontSize: ".75em", opacity: ".7" } : {
           alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "85%", padding: `${0.35 * fs}px ${0.6 * fs}px`, borderRadius: `${0.7 * fs}px`,
-          background: mine ? mineBg : "#2b2e3a", color: mine ? mineFg : "#eef0f4", unicodeBidi: bidi(), direction: dir(), whiteSpace: "pre-wrap",
+          background: mine ? mineBg : "#2b2e3a", color: mine ? mineFg : "#eef0f4", unicodeBidi: bidi(m.ar || m.en), direction: lineDir(m.ar || m.en), whiteSpace: "pre-wrap",
         });
         if (glass && note) Object.assign(b.style, { opacity: ".85", color: "#fff", textShadow: GLASS.textShadow });
         else if (glass) Object.assign(b.style, GLASS, { background: mine ? glassOf(m.bg, [140, 120, 220], 3) : glassOf(m.bg, [200, 196, 190]) });

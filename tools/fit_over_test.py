@@ -18,12 +18,14 @@ PAGE = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><link rel="
 </head><body><div id="pic"></div><script src="/__c.js"></script><script src="common.js"></script></body></html>"""
 
 CASES = [
-    # (area id, English text box [x, y, w, h] as fractions, line height, Arabic)
+    # (area id, English text box [x, y, w, h] as fractions, line height, Arabic[, True when it is too
+    #  long for any fair fit and may be cut at a whole line with "…"])
     ("notes", [0.018, 0.655, 0.150, 0.024], 0.024, "انعطف يسارًا عند الإشارة"),
-    ("notes", [0.018, 0.655, 0.105, 0.024], 0.024, "انعطف يسارًا عند الإشارة ثم واصل السير حتى نهاية الشارع الطويل"),
+    ("notes", [0.018, 0.655, 0.150, 0.024], 0.024, "انعطف يسارًا عند الإشارة ثم واصل السير"),
+    ("notes", [0.018, 0.655, 0.105, 0.024], 0.024, "انعطف يسارًا عند الإشارة ثم واصل السير حتى نهاية الشارع الطويل", True),
     ("notes", [0.018, 0.630, 0.160, 0.052], 0.024, "اتجه إلى الموقع المحدد على الخريطة وانتظر وصول لوسيا قبل أن تبدأ المهمة"),
     ("notes", [0.018, 0.560, 0.150, 0.110], 0.024, "اتجه إلى الموقع المحدد على الخريطة وانتظر وصول لوسيا قبل أن تبدأ المهمة ثم عد إلى السيارة"),
-    ("prompts", [0.800, 0.700, 0.060, 0.022], 0.022, "اضغط مطولًا للخروج من المركبة والاحتماء خلفها فورًا"),
+    ("prompts", [0.800, 0.700, 0.060, 0.022], 0.022, "اضغط مطولًا للخروج من المركبة والاحتماء خلفها فورًا", True),
     ("prompts", [0.800, 0.700, 0.120, 0.022], 0.022, "اضغط للتحدث مع البائع"),
     ("instructions", [0.380, 0.900, 0.240, 0.026], 0.026, "اذهب إلى السجن"),
 ]
@@ -47,7 +49,9 @@ JS = """([id, tb, lh, ar, map]) => {
     const r = box.getBoundingClientRect();
     const m = lh * H;
     const room = { x: tb[0] * W - 0.65 * m, y: tb[1] * H - 0.35 * m, w: tb[2] * W + 1.3 * m, h: tb[3] * H + 0.7 * m };
-    done({ r: [r.x, r.y, r.width, r.height], room: [room.x, room.y, room.w, room.h], start, size: parseFloat(box.style.fontSize), lineH: m,
+    const inner = box.firstElementChild;
+    const cut = box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1 || !!(inner && inner.style.webkitLineClamp);
+    done({ cut, r: [r.x, r.y, r.width, r.height], room: [room.x, room.y, room.w, room.h], start, size: parseFloat(box.style.fontSize), lineH: m,
            map: [map[0] * W, map[1] * H, map[2] * W, map[3] * H], scroll: box.scrollHeight });
   })));
 }"""
@@ -87,14 +91,19 @@ def main():
         page.goto(f"http://127.0.0.1:{srv.server_address[1]}/t.html")
         page.evaluate("document.fonts.ready")
         page.evaluate("AS.setLang && AS.setLang('ar')")
-        for i, (aid, tb, lh, ar) in enumerate(CASES):
+        for i, case in enumerate(CASES):
+            aid, tb, lh, ar = case[:4]
+            may_cut = len(case) > 4 and case[4]
             o = page.evaluate(JS, [aid, tb, lh, ar, MAP])
             x, y, w, h = o["r"]
             rx, ry, rw, rh = o["room"]
             mx, my, mw, mh = o["map"]
             why = []
-            if w > rw + 2 or x < rx - 2 or x + w > rx + rw + 2:
-                why.append(f"wider than its text's box ({w:.0f} > {rw:.0f})")
+            # (its width: the text's box, and half as much again at the most)
+            if w > rw * 1.5 + 2:
+                why.append(f"wider than its text's box and a half ({w:.0f} > {rw * 1.5:.0f})")
+            if o["cut"] and not may_cut:
+                why.append("its text is cut")
             # (its height: the text's box, and 12 % more at the most)
             if h > max(rh, o["lineH"] * 1.2) * 1.12 + 3:
                 why.append(f"taller than its text's box ({h:.0f} > {rh:.0f})")

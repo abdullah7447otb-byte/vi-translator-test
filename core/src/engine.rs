@@ -430,7 +430,8 @@ enum PMsg {
     /// `now`: it replaces the area's translation at once (stacked lines: see Presenter::ready_now).
     Ready { seq: u64, en_start: Instant, ev: TranslationEvent, now: bool },
     /// The English line with this seq left the screen at `at` (gone, or replaced by the next line).
-    Ended { area: String, seq: u64, at: Instant },
+    /// (`gone`: nothing was read in its place — it left the screen, it wasn't replaced)
+    Ended { area: String, seq: u64, at: Instant, gone: bool },
     /// A full-screen page took over (or the language changed): hide every area now, and drop the
     /// translations of every line read so far (seq up to `upto`) that are still on their way.
     ClearAll { upto: u64 },
@@ -462,6 +463,8 @@ pub struct Presenter {
     /// A translation leaves with its English (the app's): not held up for as long as it took to come
     /// (a line the translator took 600 ms for stayed 600 ms after its English left)
     follow: bool,
+    /// lines whose English left the screen with nothing read in its place (not replaced by the next)
+    left: std::collections::HashSet<(String, u64)>,
 }
 
 /// How long the end of an English line is remembered (a translation can come minutes late: the
@@ -517,9 +520,11 @@ impl Presenter {
                     end.is_some_and(|end| {
                         let lag = if self.follow { Duration::ZERO } else { s.shown_at.saturating_duration_since(s.en_start).min(MAX_LAG) };
                         // (a translation that came as its English was leaving, or after: up long enough to be
-                        // read, not for the one tick it had — a short line was never seen at all. Not when
-                        // the next line is waiting to go up.)
-                        let least = if self.pending.contains_key(&area) { Duration::ZERO } else { MIN_SHOW };
+                        // read, not for the one tick it had — a short line was never seen at all. (Not when
+                        // the next line is waiting to go up.
+                        // Nor when its English was replaced by the next line's: it would sit over that line's
+                        // English while its translation is still being made.)
+                        let least = if self.pending.contains_key(&area) || !self.left.contains(&(area.clone(), s.seq)) { Duration::ZERO } else { MIN_SHOW };
                         now >= (end.max(s.shown_at) + lag.min(end.saturating_duration_since(s.en_start))).max(s.shown_at + least)
                     })
                 }
@@ -536,6 +541,8 @@ impl Presenter {
             }
         }
         self.ended.retain(|_, at| now.saturating_duration_since(*at) < ENDED_KEEP);
+        let ended = &self.ended;
+        self.left.retain(|k| ended.contains_key(k));
         acts
     }
 }
@@ -644,8 +651,11 @@ fn present_loop(sink: Arc<dyn Sink>, rx: &mpsc::Receiver<PMsg>, live: Arc<Live>)
                         events.insert((ev.area.clone(), seq), ev);
                     }
                 }
-                PMsg::Ended { area, seq, at } => {
+                PMsg::Ended { area, seq, at, gone } => {
                     crate::watchdog::dropped(&area, seq);
+                    if gone {
+                        p.left.insert((area.clone(), seq));
+                    }
                     p.ended(&area, seq, at)
                 }
                 PMsg::ClearAll { upto } => {
@@ -813,6 +823,9 @@ mod presenter_tests {
         // (only the punctuation read differently: the same line)
         assert!(ocr::similar("Okay.", "Okay") && ocr::similar("What?", "What") && ocr::similar("Run!", "Run."));
         assert!(!ocr::similar("Okay.", "Stay.") && !ocr::similar("No", "Go"));
+        for (a, b) in [("we're", "were"), ("we'll", "well"), ("$50", "50%"), ("+10", "-10"), ("1.5", "15"), ("10:30", "1030")] {
+            assert!(!ocr::similar(a, b), "{a} / {b}");
+        }
         assert!(!same_text(&three.join(" "), &three, &moved.join(" "), &moved)); // a line gone, one added
         assert!(!same_text(&three.join(" "), &three, &three[1..].join(" "), &three[1..])); // the top one gone
     }
@@ -840,6 +853,7 @@ mod presenter_tests {
         let mut p = Presenter { follow: true, ..Presenter::default() };
         // the English was up for half a second; its translation took 600 ms
         p.ended(A, 1, t + ms(500));
+        p.left.insert((A.into(), 1));
         p.ready(A, 1, t);
         assert_eq!(p.tick(t + ms(600)), vec![Act::Show { area: A.into(), seq: 1 }]);
         assert!(p.tick(t + ms(640)).is_empty()); // (not gone on the next tick)
@@ -851,6 +865,12 @@ mod presenter_tests {
         assert_eq!(p.tick(t + ms(2600)), vec![Act::Show { area: A.into(), seq: 2 }]);
         p.ready(A, 3, t + ms(2600));
         assert_eq!(p.tick(t + ms(2650)), vec![Act::Show { area: A.into(), seq: 3 }]);
+        // (a line replaced by the next one's English leaves with its own: not left over the next line)
+        let mut p = Presenter { follow: true, ..Presenter::default() };
+        p.ended(A, 1, t + ms(500));
+        p.ready(A, 1, t);
+        assert_eq!(p.tick(t + ms(600)), vec![Act::Show { area: A.into(), seq: 1 }]);
+        assert_eq!(p.tick(t + ms(640)), vec![Act::Hide { area: A.into() }]);
     }
 
     #[test]
@@ -966,6 +986,7 @@ pub struct Reader {
     seq_floor: u64,
     /// readings that panicked and were skipped (see `step_safely`)
     pub panics: u64,
+    panics_running: u64,
 }
 
 /// Start the translator and presenter threads, and the reading that feeds them.
@@ -984,7 +1005,7 @@ pub fn start(ctx: Context) -> Reader {
         crate::watchdog::start();
         crate::log::spawn_supervised("words", crate::english::warm);
     }
-    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: tx, present: ptx, seq_floor: 0, panics: 0 }
+    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: tx, present: ptx, seq_floor: 0, panics: 0, panics_running: 0 }
 }
 
 impl Reader {
@@ -997,11 +1018,16 @@ impl Reader {
     /// edge — must not stop every translation for seconds, again and again while it stays up.
     pub fn step_safely(&mut self, input: Input) -> Duration {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.step(input))) {
-            Ok(wait) => wait,
+            Ok(wait) => {
+                self.panics_running = 0;
+                wait
+            }
             Err(_) => {
                 self.panics += 1;
+                self.panics_running += 1;
                 crate::vlog!("[reading] a reading panicked and was skipped ({} so far)", self.panics);
-                Duration::from_millis(50)
+                // (the same picture may panic again and again: the wait grows, to a second)
+                Duration::from_millis((50 * self.panics_running).min(1000))
             }
         }
     }
@@ -1133,7 +1159,7 @@ impl Reader {
                 for (id, st) in states.iter_mut() {
                     if st.current_seq != 0 {
                         let at = st.last_seen.unwrap_or(since);
-                        let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at });
+                        let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at, gone: false });
                     }
                     *st = AreaState::default();
                 }
@@ -1364,7 +1390,7 @@ impl Reader {
                         let remembered = || {
                             ctx.memory
                                 .lock()
-                                .unwrap()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
                                 .get(&m.en, &[], &[])
                                 .map(|(segs, _)| segs.iter().map(|s| s.0.as_str()).collect::<String>())
                                 .filter(|ar| translate::keeps_terms(&m.en, ar))
@@ -1521,7 +1547,7 @@ impl Reader {
                         let now = Instant::now();
                         for (id, st) in states.iter_mut() {
                             if st.current_seq != 0 {
-                                let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at: now });
+                                let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at: now, gone: false });
                             }
                             st.current_start = None;
                             st.current.clear();
@@ -2015,7 +2041,7 @@ impl Reader {
             states.retain(|id, st| {
                 let keep = c.areas.iter().any(|a| a.enabled && &a.id == id);
                 if !keep && st.current_seq != 0 {
-                    let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at: Instant::now() });
+                    let _ = present.send(PMsg::Ended { area: id.clone(), seq: st.current_seq, at: Instant::now(), gone: false });
                 }
                 keep
             });
@@ -2223,7 +2249,7 @@ impl Reader {
                     if same_text(&text, &lines_now, &st.current, &st.current_lines) {
                         st.current_seen = Some(now);
                     } else if !stacks && st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
-                        let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: st.current_seen.unwrap_or(now) });
+                        let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: st.current_seen.unwrap_or(now), gone: false });
                         st.current_ended = true;
                     }
                     // (the same line, its pale coloured name faded out first or not read this time: the line
@@ -2460,7 +2486,7 @@ impl Reader {
                         // the new ones' translation comes)
                         let goes_on = stacks && st.candidate_lines.iter().any(|l| prev_lines.iter().any(|p| ocr::similar(l, p)));
                         if st.current_seq != 0 && !goes_on {
-                            let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: if recolor { now } else { en_start } });
+                            let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: if recolor { now } else { en_start }, gone: false });
                         }
                         st.current_seq = seq_counter;
                         // typical English word height (median) -> the Arabic is sized to match
@@ -2492,7 +2518,7 @@ impl Reader {
                     // The English is gone (not just an OCR blink). It really ended when last seen; the
                     // presenter keeps the Arabic up for as long as the English was on screen.
                     if let Some(last) = st.last_seen {
-                        let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: last });
+                        let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: last, gone: true });
                     }
                     st.current_start = None;
                     st.current.clear();
@@ -2722,7 +2748,13 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
             for wait in [200u64, 700] {
                 let still = !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq);
-                if r.0.is_ok() || !still {
+                // (only what another try can cure: an answer that says no for good — no key, the quota
+                // spent, the pack not installed — is not asked three times for every line)
+                let passing = r.0.as_ref().err().is_some_and(|e| {
+                    let m = format!("{e:#}").to_lowercase();
+                    !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than"].iter().any(|w| m.contains(w))
+                });
+                if r.0.is_ok() || !still || !passing {
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(wait));

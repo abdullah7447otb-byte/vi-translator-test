@@ -93,9 +93,18 @@ impl Load {
         // (the picture's own rate is lowered only when the player asks for "light": on its own the app
         // reads the text less often and no more — a picture at 45 or 30 a second for a quarter of a
         // minute after one hiccup was worse than what it cured)
-        PREVIEW_FLOOR_MS.store(if mode == "light" { preview } else { 0 }, Ordering::Relaxed);
+        PREVIEW_FLOOR_MS.store(picture_floor(mode, preview), Ordering::Relaxed);
         LEVEL.store(self.level as u64, Ordering::Relaxed);
         self.level
+    }
+}
+
+/// The picture's floor for a mode: a level's own only in "light".
+fn picture_floor(mode: &str, level: u64) -> u64 {
+    if mode == "light" {
+        level
+    } else {
+        0
     }
 }
 
@@ -118,7 +127,7 @@ mod tests {
         // (not again the next second: the change is given time)
         assert_eq!(l.second("auto", &slow()), 1);
         assert_eq!(l.second("auto", &slow()), 2);
-        assert_eq!(PREVIEW_FLOOR_MS.load(Ordering::Relaxed), 0, "the picture's rate is never lowered on its own");
+        assert_eq!((picture_floor("auto", 33), picture_floor("full", 33), picture_floor("light", 33)), (0, 0, 33), "the picture's rate is never lowered on its own");
         l.second("auto", &slow());
         l.second("auto", &slow());
         assert_eq!(l.second("auto", &slow()), 3, "no lower than the last level");

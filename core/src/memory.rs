@@ -170,7 +170,13 @@ const SENSE_WORDS: &[&str] = &[
 /// in other words — a letter lost, two words joined — still find their line.)
 pub fn same_sense(a: &str, b: &str) -> bool {
     let toks = |t: &str| -> Vec<String> {
-        t.to_lowercase().replace(['\'', '’'], "").split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
+        t.to_lowercase()
+            .replace(['\'', '’'], "")
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            // (a number OCR read with a letter for a digit — "1O", "l0" — is its number)
+            .map(|w| if w.chars().any(|c| c.is_ascii_digit()) { w.replace('o', "0").replace(['l', 'i'], "1") } else { w.to_string() })
+            .collect()
     };
     let (ta, tb) = (toks(a), toks(b));
     // (numbers: "5,000" is "5" and "000" here on both sides, in order; "5pm" counts by its digits too)
@@ -180,12 +186,30 @@ pub fn same_sense(a: &str, b: &str) -> bool {
     }
     let only = |x: &[String], y: &[String]| x.iter().filter(|w| !y.contains(w)).cloned().collect::<Vec<_>>();
     let (oa, ob) = (only(&ta, &tb), only(&tb, &ta));
-    let turns = |w: &String| SENSE_WORDS.contains(&w.as_str());
-    if oa.iter().chain(&ob).any(turns) {
+    let sense = |w: &str| SENSE_WORDS.contains(&w);
+    // ("lock" for "unlock", "did" for "didnt", "can" for "cant")
+    let turned = |w: &str, v: &str| v == format!("un{w}") || v == format!("{w}nt") || (v == format!("{w}t") && w.ends_with('n'));
+    let one_off = |x: &str, y: &str| {
+        let (x, y): (Vec<char>, Vec<char>) = (x.chars().collect(), y.chars().collect());
+        if x.len().abs_diff(y.len()) > 1 {
+            return false;
+        }
+        let pre = x.iter().zip(&y).take_while(|(p, q)| p == q).count();
+        let suf = x[pre..].iter().rev().zip(y[pre..].iter().rev()).take_while(|(p, q)| p == q).count();
+        x.len().max(y.len()) - pre - suf <= 1
+    };
+    // A meaning-turning word on one side only tells the lines apart — unless it is plainly OCR's slip
+    // of the word the other side has there: a letter off a word that turns nothing ("lcft" for "left",
+    // "he" for "the"), or two words read as one ("outof" for "out of", "notalert" for "not alert").
+    let slip = |w: &String, mine: &[String], theirs: &[String]| {
+        theirs.iter().any(|t| {
+            !sense(t) && !turned(t, w) && !turned(w, t) && (one_off(w, t) || mine.iter().any(|m| m != w && (*t == format!("{w}{m}") || *t == format!("{m}{w}"))))
+        })
+    };
+    if oa.iter().any(|w| sense(w) && !slip(w, &ta, &ob)) || ob.iter().any(|w| sense(w) && !slip(w, &tb, &oa)) {
         return false;
     }
-    // ("lock" for "unlock", "did" for "didnt", "can" for "cant")
-    let pair = |x: &[String], y: &[String]| x.iter().any(|w| y.iter().any(|v| *v == format!("un{w}") || *v == format!("{w}nt") || *v == format!("{w}t") && w.ends_with('n')));
+    let pair = |x: &[String], y: &[String]| x.iter().any(|w| y.iter().any(|v| turned(w, v)));
     !(pair(&oa, &ob) || pair(&ob, &oa))
 }
 
@@ -691,7 +715,21 @@ mod tests {
             assert!(!same_sense(a, b), "{a} / {b}");
         }
         // (OCR's slips still find their line)
-        for (a, b) in [("Get in a vehicle", "Get ina vehicle"), ("Drive to the prison.", "Drive to the prison"), ("Lose the cops", "Lose the cops!"), ("Go to the vehic1e", "Go to the vehicle"), ("Be there in 3 minutes", "Be there in 3 minutes.")] {
+        for (a, b) in [
+            ("Get in a vehicle", "Get ina vehicle"),
+            ("Drive to the prison.", "Drive to the prison"),
+            ("Lose the cops", "Lose the cops!"),
+            ("Go to the vehic1e", "Go to the vehicle"),
+            ("Be there in 3 minutes", "Be there in 3 minutes."),
+            ("Get out of the vehicle", "Get ouf of the vehicle"),
+            ("Get out of the vehicle", "Get outof the vehicle"),
+            ("Turn left at the lights", "Turn lcft at the lights"),
+            ("Find more ammo", "Findmore ammo"),
+            ("Do not alert the guards", "Do notalert the guards"),
+            ("Go to the store", "Go to he store"),
+            ("Wait 10 seconds", "Wait 1O seconds"),
+            ("Wait 10 seconds", "Wait l0 seconds"),
+        ] {
             assert!(same_sense(a, b), "{a} / {b}");
         }
     }

@@ -23,7 +23,9 @@
     // (the card's own dark body under the line: the map's green land or a blue sea matched a line's colour,
     // and an index row under it became a card with a name and no text)
     const under = f.median({ x: x0 + 4, y: top + 3, w: x1 - x0 - 8, h: Math.max(6, Math.round(f.h * 0.02)) }, { step_x: 3, step_y: 2 });
-    if (!under || Math.max(under.r, under.g, under.b) > 70) return null;
+    // (the body is four fifths dark over whatever the map shows: 24 + a fifth of the ground, under 80 even
+    // over white — and well under the land's own green or the sea's blue. With some room: 110.)
+    if (!under || Math.max(under.r, under.g, under.b) > 110) return null;
     const segs = segments(f, { x: x0 + 2, y: top + 2, w: x1 - x0 - 4, h: Math.floor(f.h * 0.2) }, { scale: 2 }, 3)
       .filter((s) => s.words.some((w) => /\p{L}{2}/u.test(w.text)));
     if (!segs.length) return null;

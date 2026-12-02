@@ -1159,8 +1159,8 @@ impl Config {
             let near = |v: u64, of: u64| v.abs_diff(of) <= 20;
             let old_default = near(self.stable_ms, 100) && near(self.clear_after_ms, 100);
             let app_default = near(self.stable_ms, DEFAULT_TIMING.stable_ms) && near(self.clear_after_ms, DEFAULT_TIMING.clear_after_ms);
+            // (how often the text is read stays the player's own: it is a matter of the computer's speed)
             if old_default || app_default {
-                self.interval_ms = DEFAULT_TIMING.interval_ms;
                 self.stable_ms = DEFAULT_TIMING.stable_ms;
                 self.clear_after_ms = DEFAULT_TIMING.clear_after_ms;
                 self.timing_custom = Some(false);
