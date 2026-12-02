@@ -139,6 +139,12 @@ pub struct Shared {
     /// ms between full frames (for reading text) and between preview frames (0 = default)
     pub capture_ms: AtomicU64,
     pub preview_ms: AtomicU64,
+    /// ms between full frames made from a Remote Play stream (0 = `capture_ms`; Streaming)
+    pub stream_read_ms: AtomicU64,
+    /// the Streaming settings as they are now (the streams start with them and restart when one changes)
+    pub stream_opts: Mutex<crate::stream::StreamOpts>,
+    /// the stream's numbers for the line over the preview ("" = none: off, or no stream)
+    pub stream_stats: Mutex<String>,
 }
 
 impl std::ops::Deref for Shared {
@@ -191,7 +197,6 @@ pub struct YuvFrame {
 }
 
 /// YUY2 → RGBA (for reading text; the preview does the same on the GPU).
-#[cfg_attr(not(windows), allow(dead_code))] // (the Windows capture card reader's)
 pub fn yuy2_to_rgba(src: &[u8], w: u32, h: u32, c: YuvColor) -> Vec<u8> {
     // R = Y + kr·V, G = Y − kgu·U − kgv·V, B = Y + kb·U, in fixed point (×1024)
     let (kr, kgu, kgv, kb) = if c.bt709 { (1.5748, 0.1873, 0.4681, 1.8556) } else { (1.402, 0.3441, 0.7141, 1.772) };
@@ -390,6 +395,14 @@ impl Shared {
     /// Time for the next full frame (the one text is read from)?
     pub fn full_due(&self, last: Instant) -> bool {
         last.elapsed() >= Duration::from_millis(self.capture_ms.load(Ordering::Relaxed).max(15))
+    }
+    /// Time for the next full frame from a Remote Play stream: at its own reading rate if the player
+    /// set one (Streaming), else at the capture rate.
+    pub fn stream_full_due(&self, last: Instant) -> bool {
+        match self.stream_read_ms.load(Ordering::Relaxed) {
+            0 => self.full_due(last),
+            ms => last.elapsed() >= Duration::from_millis(ms.max(15)),
+        }
     }
     /// Is anyone watching the preview: an open stream, or the window asked for a frame in the last 2 s?
     pub fn watching(&self) -> bool {
@@ -620,6 +633,7 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
     let mut obs: Option<(String, crate::obs::ObsCapture)> = None;
     let mut ps5: Option<crate::ps5::Ps5Capture> = None;
     let mut xbox: Option<crate::xbox_native::XboxCapture> = None;
+    let mut video: Option<(String, crate::video_source::VideoCapture)> = None;
     #[cfg(target_os = "macos")]
     let (mut awake, mut pictured) = (None, (0u64, None::<Instant>));
     loop {
@@ -628,6 +642,8 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
             // (no faster than the performance mode allows now: load.rs)
             shared.capture_ms.store((1000 / c.capture_fps.clamp(1, 60) as u64).max(crate::load::CAPTURE_FLOOR_MS.load(Ordering::Relaxed)), Ordering::Relaxed);
             shared.preview_ms.store((1000 / c.preview_fps.clamp(1, 60) as u64).max(crate::load::PREVIEW_FLOOR_MS.load(Ordering::Relaxed)), Ordering::Relaxed);
+            shared.stream_read_ms.store(if c.stream_read_fps == 0 { 0 } else { 1000 / c.stream_read_fps.clamp(1, 60) as u64 }, Ordering::Relaxed);
+            *shared.stream_opts.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = crate::stream::StreamOpts::from(&c);
             PREVIEW_MAX.store(if c.picture_4k { PREVIEW_W_4K } else { PREVIEW_W }, Ordering::Relaxed);
             (c.window_title.clone(), c.obs_port, c.obs_password.clone(), c.source_crop, c.overlay_window.clone(), c.overlay_crop, c.picture_4k)
         };
@@ -642,7 +658,7 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
         }
         let screen = want.strip_prefix(SCREEN_PREFIX).map(str::to_string);
         let is_window = !want.starts_with(crate::obs::PREFIX) && !want.starts_with(crate::device::PREFIX) && !want.starts_with(crate::ps5::PREFIX)
-            && !want.starts_with(crate::xbox_native::PREFIX);
+            && !want.starts_with(crate::xbox_native::PREFIX) && !want.starts_with(crate::video_source::PREFIX);
         shared.reading_screen.store(screen.is_some(), Ordering::Relaxed);
         // (a part of the picture only for a window or a screen: a card's or OBS's picture is the game already)
         *shared.source_crop.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = if is_window { source_crop } else { None };
@@ -661,35 +677,67 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
             *shared.overlay_screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             *shared.overlay_crop.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = overlay_crop;
         }
+        // Debugging: a video file or a saved recording ("video:<path>"), played from the Debug tab
+        if let Some(path) = want.strip_prefix(crate::video_source::PREFIX) {
+            if let Some((_, c)) = active.take() {
+                let _ = c.stop();
+            }
+            if let Some((_, d)) = device.take() {
+                std::thread::spawn(move || d.stop());
+            }
+            if let Some((_, o)) = obs.take() {
+                std::thread::spawn(move || o.stop());
+            }
+            if let Some(p) = ps5.take() {
+                std::thread::spawn(move || p.stop());
+            }
+            if let Some(x) = xbox.take() {
+                std::thread::spawn(move || x.stop());
+            }
+            if video.as_ref().is_none_or(|(k, v)| *k != path || v.is_finished()) {
+                if let Some((_, v)) = video.take() {
+                    std::thread::spawn(move || v.stop());
+                }
+                shared.hwnd.store(0, Ordering::Relaxed); // no window: the Arabic goes to the preview / OBS / the TV
+                *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+                video = Some((path.to_string(), crate::video_source::start(path.to_string(), shared.clone())));
+            }
+            nap(&cfg, &want, Duration::from_millis(250));
+            continue;
+        }
+        if let Some((_, v)) = video.take() {
+            std::thread::spawn(move || v.stop());
+            *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        }
         // An OBS source ("obs:<name>"): OBS hands us snapshots of it
         if let Some(name) = want.strip_prefix(crate::obs::PREFIX) {
             if let Some((_, c)) = active.take() {
                 let _ = c.stop();
             }
             if let Some((_, d)) = device.take() {
-                d.stop();
+                std::thread::spawn(move || d.stop());
             }
             if let Some(p) = ps5.take() {
-                p.stop();
+                std::thread::spawn(move || p.stop());
             }
             if let Some(x) = xbox.take() {
-                x.stop();
+                std::thread::spawn(move || x.stop());
             }
             let key = format!("{name}|{obs_port}|{obs_password}");
             if obs.as_ref().is_none_or(|(k, o)| *k != key || o.is_finished()) {
                 if let Some((_, o)) = obs.take() {
-                    o.stop();
+                    std::thread::spawn(move || o.stop());
                 }
                 shared.hwnd.store(0, Ordering::Relaxed);
                 *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 shared.set_status(format!("Connecting to OBS for \"{name}\" ..."));
                 obs = Some((key, crate::obs::start(name.to_string(), obs_port, obs_password, shared.clone())));
             }
-            std::thread::sleep(Duration::from_secs(1));
+            nap(&cfg, &want, Duration::from_secs(1));
             continue;
         }
         if let Some((_, o)) = obs.take() {
-            o.stop();
+            std::thread::spawn(move || o.stop());
             *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         }
         // The Xbox with the app's own player ("xbox:"): Remote Play's stream, decoded here
@@ -698,24 +746,24 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
                 let _ = c.stop();
             }
             if let Some((_, d)) = device.take() {
-                d.stop();
+                std::thread::spawn(move || d.stop());
             }
             if let Some(p) = ps5.take() {
-                p.stop();
+                std::thread::spawn(move || p.stop());
             }
             if xbox.as_ref().is_none_or(|x| x.is_finished()) {
                 if let Some(x) = xbox.take() {
-                    x.stop();
+                    std::thread::spawn(move || x.stop());
                 }
                 shared.hwnd.store(0, Ordering::Relaxed); // no window: the Arabic goes to the preview / OBS / the TV
                 *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 xbox = Some(crate::xbox_native::start(shared.clone()));
             }
-            std::thread::sleep(Duration::from_secs(1));
+            nap(&cfg, &want, Duration::from_secs(1));
             continue;
         }
         if let Some(x) = xbox.take() {
-            x.stop();
+            std::thread::spawn(move || x.stop());
             *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         }
         // The PS5 in the app ("ps5:"): chiaki-ng's stream, decoded here
@@ -724,21 +772,21 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
                 let _ = c.stop();
             }
             if let Some((_, d)) = device.take() {
-                d.stop();
+                std::thread::spawn(move || d.stop());
             }
             if ps5.as_ref().is_none_or(|p| p.is_finished()) {
                 if let Some(p) = ps5.take() {
-                    p.stop();
+                    std::thread::spawn(move || p.stop());
                 }
                 shared.hwnd.store(0, Ordering::Relaxed); // no window: the Arabic goes to the preview / OBS / the TV
                 *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 ps5 = Some(crate::ps5::start(shared.clone()));
             }
-            std::thread::sleep(Duration::from_secs(1));
+            nap(&cfg, &want, Duration::from_secs(1));
             continue;
         }
         if let Some(p) = ps5.take() {
-            p.stop();
+            std::thread::spawn(move || p.stop());
             *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             crate::ps5::may_wake_again(); // the PS5 chosen again later wakes it as at the start
         }
@@ -752,18 +800,18 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
             let restart = device.as_ref().is_none_or(|(k, d)| *k != key || d.is_finished());
             if restart {
                 if let Some((_, d)) = device.take() {
-                    d.stop();
+                    std::thread::spawn(move || d.stop());
                 }
                 shared.hwnd.store(0, Ordering::Relaxed); // no window: the Arabic goes to OBS / the preview
                 *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 shared.set_status(format!("Opening capture device \"{name}\" ..."));
                 device = Some((key, crate::device::start(name.to_string(), shared.clone(), picture_4k)));
             }
-            std::thread::sleep(Duration::from_secs(1));
+            nap(&cfg, &want, Duration::from_secs(1));
             continue;
         }
         if let Some((_, d)) = device.take() {
-            d.stop();
+            std::thread::spawn(move || d.stop());
             *shared.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         }
         // A whole screen ("screen:<id>")
@@ -783,12 +831,12 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
                         } else {
                             format!("Capturing screen \"{id}\"")
                         });
-                        active = Some((want, c));
+                        active = Some((want.clone(), c));
                     }
                     Err(e) => shared.set_status(e.to_string()),
                 }
             }
-            std::thread::sleep(Duration::from_secs(1));
+            nap(&cfg, &want, Duration::from_secs(1));
             continue;
         }
         let finished = active.as_ref().map(|(_, c)| c.is_finished()).unwrap_or(true);
@@ -810,14 +858,26 @@ pub fn run_manager(shared: Arc<Shared>, cfg: Arc<Mutex<Config>>) {
                     } else {
                         format!("Capturing \"{want}\"")
                     });
-                    active = Some((want, c));
+                    active = Some((want.clone(), c));
                 }
                 // (the Xbox player is the app's own window: it isn't open)
                 Err(_) if want == crate::xbox::TITLE => shared.set_status("The Xbox player is closed: open it in Source (Open the Xbox player)."),
                 Err(e) => shared.set_status(e.to_string()),
             }
         }
-        std::thread::sleep(Duration::from_secs(1));
+        nap(&cfg, &want, Duration::from_secs(1));
+    }
+}
+
+/// Wait `dur` before looking at the source again, but no longer once the player chose another: the old one stops and the
+/// new one starts at once, not up to a second later.
+fn nap(cfg: &Arc<Mutex<Config>>, want: &str, dur: Duration) {
+    let until = Instant::now() + dur;
+    while Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(30));
+        if cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).window_title != want {
+            return;
+        }
     }
 }
 

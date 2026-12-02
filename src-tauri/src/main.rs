@@ -3,6 +3,7 @@
 mod capture;
 mod card_sound;
 mod debug_frames;
+mod video_source;
 // capture cards: Media Foundation on Windows, nokhwa (V4L2 / AVFoundation) elsewhere
 #[cfg_attr(not(windows), path = "device_nokhwa.rs")]
 mod device;
@@ -14,6 +15,12 @@ mod fonts;
 mod hotkey;
 // the platform's OCR engine, for the core's text reading
 mod ocr_engine;
+// the accurate reader for the game's pages (PaddleOCR; none on Intel Macs, which ONNX Runtime has no build for)
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+mod ocr_paddle;
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+#[path = "ocr_paddle_none.rs"]
+mod ocr_paddle;
 mod overlay;
 mod picture_find;
 mod check_picture;
@@ -32,6 +39,7 @@ mod xbox_native;
 mod ps5;
 // how hard the app works (Performance mode)
 mod load;
+mod stream;
 
 // The reading and translating are the core's (shared with the phone apps); its modules read as this
 // crate's own (`crate::config`, `crate::ocr` …).
@@ -231,6 +239,12 @@ fn get_phone(state: tauri::State<AppState>) -> Option<serde_json::Value> {
     state.shared.phone.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
 }
 
+/// The game's buttons bottom right as now translated (the core's engine), for their overlay window when it opens.
+#[tauri::command]
+fn get_buttons(state: tauri::State<AppState>) -> Option<serde_json::Value> {
+    state.shared.buttons.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+}
+
 /// What the memory takes a line for, and its translation and where it came from (for checking a
 /// reading the app showed: dev builds' console).
 #[tauri::command]
@@ -291,6 +305,8 @@ struct FrameEvent {
     load: u8,
     read_fps: u64,
     preview_fps: u64,
+    /// the Remote Play stream's numbers for the line over the preview ("" = none; Streaming)
+    stream_stats: String,
 }
 
 // ------------------------------------------------------------------------------------- commands
@@ -301,10 +317,15 @@ fn list_langs() -> Vec<langs::Lang> {
     langs::LANGS.to_vec()
 }
 
-/// This build's version (from the release tag).
+/// The version the app shows: the release's (the release workflow sets VIT_RELEASE when it builds
+/// from a tag), else "dev" for a development build.
+fn shown_version() -> &'static str {
+    if option_env!("VIT_RELEASE").is_some() { env!("CARGO_PKG_VERSION") } else { "dev" }
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    shown_version()
 }
 
 /// A development build (`cargo tauri dev`, debug): the Show on tab shows the tools for developing
@@ -662,13 +683,6 @@ fn xbox_forget_console(webview: tauri::Webview) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn xbox_set_resolution(webview: tauri::Webview, resolution: u32) -> Result<(), String> {
-    main_only(&webview)?;
-    xbox_native::set_resolution(resolution);
-    Ok(())
-}
-
 /// The Xbox's sound on this computer: on or off, and its volume (0–100).
 #[tauri::command]
 fn xbox_set_sound(webview: tauri::Webview, on: bool, volume: u32) -> Result<(), String> {
@@ -704,6 +718,13 @@ fn get_config(webview: tauri::Webview, state: tauri::State<AppState>) -> Config 
 #[tauri::command]
 fn page_options(game: String) -> serde_json::Value {
     pagescript::page_options(&game, &data_dir())
+}
+
+/// The settings menus as the core describes them for every app (its settings_schema.rs): the window draws its
+/// translation services, timing, text style … from it, as the phone apps do.
+#[tauri::command]
+fn settings_schema() -> serde_json::Value {
+    vi_translator_core::settings_schema::schema(vi_translator_core::phrases::Platform::Desktop)
 }
 
 #[tauri::command]
@@ -1034,6 +1055,38 @@ fn open_snapshots_folder(webview: tauri::Webview) -> Result<String, String> {
     Ok(dir.display().to_string())
 }
 
+/// Debugging: the video player's state (a video file or a saved recording as the picture source).
+#[tauri::command]
+fn video_state() -> video_source::State {
+    video_source::state()
+}
+
+/// Debugging: play, pause, seek or step the video player.
+#[tauri::command]
+fn video_control(cmd: video_source::Cmd) {
+    video_source::control(cmd);
+}
+
+/// Debugging: the recordings "Save frames" made, newest first (name, folder, pictures).
+#[tauri::command]
+fn list_recordings() -> Vec<(String, String, usize)> {
+    video_source::recordings(&frames_dir())
+}
+
+/// Debugging: choose a video file (`folder`: a recording's folder) to play; None when cancelled.
+/// `title`: the window's title, in the interface's language.
+#[tauri::command]
+async fn pick_video(app: AppHandle, folder: bool, title: String) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let d = app.dialog().file().set_title(title);
+    let picked = if folder {
+        d.set_directory(frames_dir()).blocking_pick_folder()
+    } else {
+        d.add_filter("Video", &["mp4", "mov", "mkv", "m4v", "avi", "wmv", "webm", "ts"]).blocking_pick_file()
+    };
+    picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
+}
+
 /// Debugging: open the folder the preview pictures go to (this run's, or the one for all of them).
 #[tauri::command]
 fn open_previews_folder(webview: tauri::Webview) -> Result<String, String> {
@@ -1106,6 +1159,7 @@ fn preview_loop(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared>) {
                     load: load::LEVEL.load(std::sync::atomic::Ordering::Relaxed) as u8,
                     read_fps: 1000 / shared.capture_ms.load(std::sync::atomic::Ordering::Relaxed).max(1),
                     preview_fps: 1000 / shared.preview_ms.load(std::sync::atomic::Ordering::Relaxed).max(1),
+                    stream_stats: shared.stream_stats.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
                 },
             );
             if frame.is_none() {
@@ -1206,6 +1260,11 @@ impl vi_translator_core::Sink for TauriSink {
 /// translation (the core's reader: vi_translator_core::engine).
 fn ocr_loop(app: AppHandle, ctx: engine::Context, shared: Arc<Shared>) {
     Ocr::init_thread();
+    // (the game pages' reader: its models downloaded once, in the background)
+    let app2 = app.clone();
+    ocr_paddle::start(data_dir().join("ocr-models").join("pp-ocrv6-medium"), move |m| {
+        let _ = app2.emit("status-msg", m);
+    });
     let ocr = match Ocr::new() {
         Ok(o) => o,
         Err(e) => {
@@ -1281,6 +1340,38 @@ async fn test_llm_server(state: tauri::State<'_, AppState>) -> Result<String, St
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Every panic, on any thread, with where it happened and its backtrace, in panics.log in the data folder (the
+/// app has no console: a panic's message went nowhere, and a thread that panicked just stopped).
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        let bt = std::backtrace::Backtrace::force_capture();
+        let text = format!(
+            "---- {} panic on thread '{}' (v{})
+{}
+{}
+",
+            chrono_now(),
+            thread,
+            env!("CARGO_PKG_VERSION"),
+            info,
+            bt
+        );
+        let path = data_dir().join("panics.log");
+        // (kept small: the newest at the end, the file cut to its last 2 MB)
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let keep = if old.len() > 2_000_000 { old[old.len() - 1_000_000..].to_string() } else { old };
+        let _ = std::fs::write(&path, keep + &text);
+        default(info);
+    }));
+}
+
+/// The local time as "YYYY-MM-DD HH:MM:SS" (seconds since the epoch where the clock can't be read).
+fn chrono_now() -> String {
+    crate::debug_frames::timestamp()
 }
 
 /// How the app keeps up, over the last minute (see vi_translator_core::perf).
@@ -1740,7 +1831,7 @@ fn read_lines(dir: &str, area_id: &str) -> anyhow::Result<()> {
     let cfg = Config::load(&config_path());
     let area_cfg = cfg.areas.iter().find(|a| a.id == area_id).cloned().ok_or_else(|| anyhow::anyhow!("no area {area_id}"))?;
     let stacks = cfg.fx(area_id).stacks(area_id);
-    let area = if stacks { config::stack_grown(&area_cfg) } else { area_cfg.clone() };
+    let area = if stacks { config::stack_grown(&area_cfg, cfg.tall_stacks()) } else { area_cfg.clone() };
     Ocr::init_thread();
     let ocr = Ocr::new()?;
     let mut files: Vec<_> = std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "png" || x == "jpg") && !p.to_string_lossy().ends_with("_overlay.png")).collect();
@@ -1777,7 +1868,12 @@ fn read_lines(dir: &str, area_id: &str) -> anyhow::Result<()> {
             println!("   y {mid:4} h {hh:3}  {}", ws.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "));
         }
         if stacks && !words.is_empty() {
-            words = ocr::bottom_stack(&words, crop.h as f64);
+            // (and a block a place up, read as if line 1 were there: see ocr::lifted_stack)
+            let all = std::mem::take(&mut words);
+            words = ocr::bottom_stack(&all, crop.h as f64);
+            if words.is_empty() {
+                words = ocr::lifted_stack(&all, crop.h as f64);
+            }
         }
         // (as the reading does: the box where it was found last, for 15 s (the frames' times), and then
         // only for the same instruction or one of two lines or more)
@@ -1873,6 +1969,15 @@ fn read_chat(dir: &str) -> anyhow::Result<()> {
 fn read_phone(dir: &str) -> anyhow::Result<()> {
     Ocr::init_thread();
     let ocr = Ocr::new()?;
+    // (`--paddle [models folder]`: read with PaddleOCR, as the app does once it's ready)
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--paddle") {
+        let dir = args.get(i + 1).filter(|a| !a.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| data_dir().join("ocr-models").join("pp-ocrv6-medium"));
+        ocr_paddle::start(dir, |m| eprintln!("{m}"));
+        if !ocr_paddle::wait() {
+            anyhow::bail!("PaddleOCR isn't available");
+        }
+    }
     let mut files: Vec<_> = std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "png" || x == "jpg") && !p.to_string_lossy().ends_with("_overlay.png")).collect();
     files.sort();
     // (as the reading does: steady from one frame to the next, by the frames' times)
@@ -1885,6 +1990,24 @@ fn read_phone(dir: &str) -> anyhow::Result<()> {
         let img = image::open(&path)?.to_rgba8();
         let (w, h) = img.dimensions();
         let t = Instant::now();
+        // (`--whole`: the phone read whole, as on a Mac — phone_read.rs: its title and its pieces)
+        if std::env::args().any(|a| a == "--whole") {
+            use vi_translator_core::phone_read as pr;
+            let frame = capture::FrameData { w, h, rgba: img.into_raw(), seq: 0 };
+            let Some(shot) = vi_translator_core::phone::find_phone(&frame.rgba, w, h).and_then(|scr| pr::shot(&frame, scr)) else {
+                println!("{name}: no phone ({} ms)", t.elapsed().as_millis());
+                continue;
+            };
+            let found = t.elapsed().as_millis();
+            let lines = ocr.pages().lines_with(&shot.crop, vi_translator_core::ocr::Prep::Brightest)?;
+            let (title, items) = pr::page(lines, shot.col, shot.bottom, &|l| shot.tint(l), &|l| shot.ink(l), &|l| shot.white_on_blue(l), &|h, b| shot.art(h, b));
+            println!("{name}: found in {found} ms, read in {} ms | title {title:?}", t.elapsed().as_millis() - found);
+            for it in items {
+                let em: String = it.emojis.iter().map(|(_, ch)| ch.unwrap_or("[?]")).collect();
+                println!("   {:5} {:8} {:7} | {}{}", it.k, it.from, it.color, it.en, if em.is_empty() { String::new() } else { format!("  {em}") });
+            }
+            continue;
+        }
         let screen = vi_translator_core::phone::find_screen(img.as_raw(), w, h)
             .or_else(|| vi_translator_core::phone::find_screen_unsure(img.as_raw(), w, h).filter(|_| vi_translator_core::phone::phone_buttons(&vi_translator_core::phone::read_buttons(&ocr, img.as_raw(), w, h))));
         let Some(screen) = screen else {
@@ -2004,6 +2127,7 @@ fn test_image(path: &str, area_id: &str) -> anyhow::Result<()> {
 
 fn main() {
     move_old_folders();
+    log_panics();
     // the log, first: what happens from here on is kept (data folder / logs)
     vi_translator_core::log::init(&data_dir().join("logs"));
     vi_translator_core::vlog!("VI Translator {} starting ({} {})", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH);
@@ -2166,6 +2290,14 @@ fn main() {
         let run = || -> anyhow::Result<()> {
             Ocr::init_thread();
             let ocr = Ocr::new()?;
+            // (`--paddle [models folder]`: the pages read with PaddleOCR, as the app does once it's ready)
+            if let Some(i) = args.iter().position(|a| a == "--paddle") {
+                let dir = args.get(i + 1).filter(|a| !a.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| data_dir().join("ocr-models").join("pp-ocrv6-medium"));
+                ocr_paddle::start(dir, |m| eprintln!("{m}"));
+                if !ocr_paddle::wait() {
+                    anyhow::bail!("PaddleOCR isn't available");
+                }
+            }
             let game = opt("--game").unwrap_or_else(|| Config::load(&config_path()).game());
             // (the language in use, for a script's own words: `--lang xx` to try another)
             screens::use_words_for(&game, &opt("--lang").unwrap_or_else(|| Config::load(&config_path()).target_lang));
@@ -2423,8 +2555,9 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(hotkey::plugin())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState { cfg: cfg.clone(), shared: shared.clone(), saver: saver.clone(), memory: memory.clone(), update: update.clone() })
-        .invoke_handler(tauri::generate_handler![app_version, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_resolution, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status])
+        .invoke_handler(tauri::generate_handler![app_version, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_resolution, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status, get_buttons, settings_schema, video_state, video_control, list_recordings, pick_video])
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
                 let test = if updater::TEST_BUILD { " (test build · updates off)" } else { "" };
@@ -2461,6 +2594,14 @@ fn main() {
                 }
             }
             xbox_native::init(app.handle().clone(), &data_dir());
+            {
+                // settings from before the stream resolutions were config.json's (Streaming): the ones
+                // the PS5's and the Xbox's panels saved move in, once (0: never set, the app's default)
+                let mut c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if c.adopt_stream_resolutions(ps5::saved().resolution, xbox_native::saved().resolution) {
+                    let _ = c.save(&config_path());
+                }
+            }
             // Xbox in the app as the source (or `--xbox`): its player opens with the app
             if xbox::available() && (cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).window_title == xbox::TITLE || args.iter().any(|a| a == "--xbox")) {
                 if let Err(e) = xbox::open(app.handle(), &data_dir()) {

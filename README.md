@@ -46,7 +46,9 @@ It's portable, so there's nothing to install:
 
 - **Linux** needs WebKitGTK 4.1 and Tesseract with English, e.g. on Ubuntu/Debian
   `sudo apt install libwebkit2gtk-4.1-0 tesseract-ocr tesseract-ocr-eng`. Window capture works on X11
-  (on Wayland, use a capture card or OBS).
+  (on Wayland, use a capture card or OBS). Hardware decoding of the PS5 and Xbox streams (*Streaming >
+  Video decoder*) uses VA-API: libva and the graphics chip's driver (e.g. `intel-media-va-driver` or
+  `mesa-va-drivers`); without them the stream is decoded on the CPU.
 - **macOS**: run `chmod +x` on the file and allow it in *System Settings > Privacy & Security*. Window
   capture needs the *Screen Recording* permission. The macOS version hasn't been tested on a Mac yet.
 
@@ -78,6 +80,7 @@ by the address the app shows (the PC's IP address), not a name.
 cargo run                  # run (debug)
 cargo build --release      # target/release/vi-translator(.exe)
 cargo test                 # the app and its core
+cargo test -p vi-translator-decode -- --nocapture   # the stream's decoders, saying which hardware one this system has
 ```
 
 On macOS, a `.dmg` with `VI Translator.app` for Apple silicon and Intel (needs Node.js for the Tauri CLI):
@@ -87,8 +90,14 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cd src-tauri && npx @tauri-apps/cli@2 build --target universal-apple-darwin
 ```
 
-The reading and translating live in [`core/`](core/README.md) (`vi-translator-core`), shared with
-the phone apps through its UniFFI layer (`core/ffi`); `src-tauri` is the desktop app around it.
+The reading and translating live in the shared core, [vi-translator-client-core](https://github.com/vi-translator/vi-translator-client-core)
+(the `core` submodule: clone with `--recursive`, or `git submodule update --init --recursive`), with the
+Android and iOS apps; `src-tauri` is the desktop app around it. The TV and Live pages, their scripts,
+fonts and the interface translations (`i18n`) are the core's (`core/web`): the build copies them into
+`ui/`, so change them in the core.
+
+Pull requests are checked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml): the stream's
+decoders on Windows, macOS and Linux, and the whole app for a pull request labelled `full build`.
 
 Releases are built by GitHub Actions when a `vX.Y.Z` tag is pushed (the version must be newer than
 the latest release). Each executable is signed for the auto-update with the `UPDATE_SIGNING_KEY_PEM`

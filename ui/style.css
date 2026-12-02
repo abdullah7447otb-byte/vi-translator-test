@@ -237,6 +237,11 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
 /* Play: the full-screen button has the bottom-right corner; the badge sits just left of it */
 body[data-mode="play"] .fps-badge[data-corner="bottom-right"] { right: 58px; bottom: 18px; }
 body.no-fps .fps-badge { display: none !important; }
+/* the Remote Play stream's numbers (Streaming → Show stream statistics), along the bottom of the picture */
+.stream-stats { position: absolute; left: 8px; bottom: 8px; z-index: 5; pointer-events: none; max-width: calc(100% - 16px);
+  padding: 4px 8px; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #3ef0d8; direction: ltr;
+  font: 600 11px/1.3 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.stream-stats[hidden] { display: none; }
 
 /* Play: maximise button over the preview (bottom-right), shown on hover */
 .fs-btn { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 6; width: 38px; height: 38px;
@@ -560,6 +565,8 @@ dialog.part .part-msg { font-size: 13px; color: var(--muted); min-height: 18px; 
 
 /* Game profile: how translations look, each with a zoomed-in preview */
 .looks { display: grid; gap: 12px; }
+.look-sub { margin: -4px 12px 0; }
+.look-sub:has(input:disabled) { opacity: 0.5; cursor: default; }
 .look-opt { display: block; padding: 12px; border-radius: var(--radius); background: var(--panel-2); cursor: pointer; }
 .look-stage { position: relative; aspect-ratio: 16 / 9; margin-top: 10px; border-radius: var(--radius-sm); overflow: hidden;
   background: radial-gradient(120% 90% at 30% 20%, #4a5a6e 0%, #26313f 45%, #12161d 100%); }
@@ -637,3 +644,17 @@ dialog.part .part-msg { font-size: 13px; color: var(--muted); min-height: 18px; 
 
 /* a slider's two ends, named under it on the sides it runs (right to left in Arabic) */
 .range-ends { display: flex; justify-content: space-between; margin-top: 2px; padding-inline-end: 52px; }
+
+/* Debug (the tools for developing the app): at the bottom of the rail, and the video player */
+.rail button[hidden] { display: none; }
+.rail .rail-debug { margin-top: auto; }
+.vid-player { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.vid-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vid-player input[type="range"] { width: 100%; }
+.vid-time { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+.vid-controls { display: flex; gap: 6px; align-items: center; }
+.vid-controls .btn.icon { min-width: 40px; padding-inline: 6px; }
+.vid-controls .vid-play { flex: 1; font-size: 16px; }
+.vid-controls select { width: auto; }
+.rail-group:has(+ .rail-debug[hidden]) { border-bottom: 0; }
+#tab-debug > .row + .row { margin-top: 8px; }

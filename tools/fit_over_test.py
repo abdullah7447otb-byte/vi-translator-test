@@ -44,7 +44,7 @@ JS = """([id, tb, lh, ar, map]) => {
   const ev = { segments: [[ar, null]], text_box: tb, line_h: lh };
   AS.drawLine(box, a, cfg.style, opts, cfg.area_fx || {}, ev, null, k, H, { W, H, ox: 0, oy: 0, areaW: a.w * W || 400, areaH: a.h * H || 60 });
   // (the size it starts at: the game's own line, by the app's rule for text over the game's)
-  const start = AS.matchedPx(a, lh, H, 'on_text');
+  const start = AS.matchedPx(a, lh, H, AS.coverMatch(a));
   return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
     const r = box.getBoundingClientRect();
     const m = lh * H;

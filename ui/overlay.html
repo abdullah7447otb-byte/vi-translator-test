@@ -35,12 +35,27 @@
       // The "__phone" window covers the whole game and draws the phone's translations beside it.
       const PHONE = AREA === "__phone";
       let phone = null;
+      let help = null;
+      // The "__buttons" window covers the whole game and draws its buttons bottom right, translated.
+      const BUTTONS = AREA === "__buttons";
+      let buttons = null;
       let layout = null;
 
       function draw() {
         if (!cfg) return;
         if (PHONE) {
           AS.renderPhone(wrap, phone);
+          // (GTA VI's help box too, in this window over the whole game: its translation right under it)
+          if (help) {
+            const hp = document.createElement("div");
+            Object.assign(hp.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%" });
+            wrap.appendChild(hp);
+            AS.renderHelp(hp, help);
+          }
+          return;
+        }
+        if (BUTTONS) {
+          AS.renderButtons(wrap, buttons, cfg.profile_opts);
           return;
         }
         if (SCREEN) {
@@ -59,7 +74,7 @@
         const ox = (geom.win_x || 0) / dpr, oy = (geom.win_y || 0) / dpr;
         // (the window covers the whole picture for these: config "full" in overlay.rs)
         const fx = AS.fxOf(cfg.fx_view || cfg.area_fx, AREA);
-        const whole = !!W && (AS.coverLook(cfg.profile_opts) || fx.ride);
+        const whole = !!W && (AS.coverLook(cfg.profile_opts) || (fx.ride && AS.followLook(cfg.profile_opts)));
         if (!probe.parentNode) wrap.appendChild(probe);
         const ride = W ? AS.ridePlace(area, cfg.areas, cfg.fx_view || cfg.area_fx, cfg.profile_opts, shownAll, seenAll, W, H,
           (f, e) => AS.measureBox(probe, f, cfg.style, cfg.profile_opts, e, k, H, area.w * W)) : null;
@@ -92,6 +107,11 @@
         invoke("get_phone").then((p) => { phone = p; draw(); }).catch(() => {});
         listen("phone", (e) => { phone = e.payload; draw(); });
         listen("phone-anchor", (e) => AS.phoneAnchor(e.payload));
+        listen("help", (e) => { help = e.payload; draw(); });
+      }
+      if (BUTTONS) {
+        invoke("get_buttons").then((b) => { buttons = b; draw(); }).catch(() => {});
+        listen("buttons", (e) => { buttons = e.payload; draw(); });
       }
       listen("cover", (e) => {
         if (e.payload.cover) seenAll[e.payload.area] = e.payload.cover; else delete seenAll[e.payload.area];

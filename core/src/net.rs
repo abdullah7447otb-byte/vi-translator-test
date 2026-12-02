@@ -25,6 +25,8 @@ pub struct Request {
     pub origin: String,
     /// sent with the X-VIT header (only the VI Translator apps send it: a web page can't, without asking)
     pub vit: bool,
+    /// the User-Agent header ("" when none): which TV page an old TV browser gets (tv_server)
+    pub user_agent: String,
     /// the body, up to 4 KB (empty when longer)
     pub body: Vec<u8>,
 }
@@ -42,7 +44,7 @@ pub fn read_request(s: &TcpStream) -> Option<Request> {
     let method = line.split_whitespace().next().unwrap_or("").to_string();
     let target = line.split_whitespace().nth(1).unwrap_or("/").to_string();
     let (path, query) = target.split_once('?').map(|(p, q)| (p.to_string(), q.to_string())).unwrap_or((target, String::new()));
-    let (mut host, mut origin, mut vit, mut length) = (String::new(), String::new(), false, 0usize);
+    let (mut host, mut origin, mut vit, mut length, mut user_agent) = (String::new(), String::new(), false, 0usize, String::new());
     loop {
         let mut h = String::new();
         if r.read_line(&mut h).ok()? == 0 || h.trim().is_empty() {
@@ -53,6 +55,7 @@ pub fn read_request(s: &TcpStream) -> Option<Request> {
                 "host" => host = value.trim().to_string(),
                 "origin" => origin = value.trim().to_string(),
                 "x-vit" => vit = true,
+                "user-agent" => user_agent = value.trim().chars().take(512).collect(),
                 "content-length" => length = value.trim().parse().unwrap_or(usize::MAX),
                 _ => {}
             }
@@ -65,7 +68,7 @@ pub fn read_request(s: &TcpStream) -> Option<Request> {
             body.clear();
         }
     }
-    Some(Request { method, path, query, host, origin, vit, body })
+    Some(Request { method, path, query, host, origin, vit, user_agent, body })
 }
 
 /// Connections being served at once, at most (each has its own thread).

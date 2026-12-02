@@ -111,6 +111,10 @@ pub struct Area {
     /// the credits' names, a sign — is not this area's. The translation also takes the box's edges.
     #[serde(default)]
     pub needs_box: bool,
+    /// A part of the game the app reads and draws by itself (GTA VI's help box): not one of the read areas the
+    /// player places and edits, so the apps don't list it there; switched in Game pages › What's translated.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unlisted: bool,
     /// With needs_box: where the game's box always is, as fractions of the picture: its left edge, its
     /// top and its widest (it grows to the right and down with its text). None: GTA VI's help box for
     /// the "help" area (see `box_anchor`), else found by its edges alone.
@@ -170,6 +174,7 @@ impl Default for Area {
             match_size: true,
             centered_only: false,
             needs_box: false,
+            unlisted: false,
             box_anchor: None,
             needs_icon: false,
             font_family: String::new(),
@@ -337,6 +342,15 @@ pub struct Config {
     /// (top-left | top-right | bottom-left | bottom-right).
     pub fps_badge: bool,
     pub fps_corner: String,
+    /// The phones: the game's pages (pause menu, map, settings, buttons …) read with PaddleOCR (its models
+    /// downloaded once, about 31 MB), the subtitles still with the phone's own reader. Off: the phone's
+    /// reader reads everything. (The desktop always reads its pages with PaddleOCR.)
+    pub paddle_pages: bool,
+    /// Which reader reads each thing, as the player chose it on its own item (Read areas, Game pages): "system"
+    /// (Windows', Apple's, ML Kit: faster) or "paddle" (PaddleOCR: better quality), by `area:<area id>`,
+    /// `page:<game page switch id>`, `chat` (the phone's chats), `bubble` (the message bubble). One not here is
+    /// the app's default (`reader_paddle`).
+    pub readers: std::collections::BTreeMap<String, String>,
     /// App window theme: light | dark
     pub theme: String,
     /// Random id of this install (no account), made on first start.
@@ -404,6 +418,41 @@ pub struct Config {
     /// Threads of the free offline translator (0: as many as suit this computer: 2 on 8 cores or
     /// fewer, 4 on more).
     pub ort_threads: u32,
+    /// Remote Play's stream (Streaming; PS5 and Xbox in every app). Each one's default is how the
+    /// stream worked before these settings existed.
+    /// A line over the preview with the stream's numbers: frames received, decoded and shown per
+    /// second, decoding time, lost and bad frames, bitrate, size and codec (`stream::StreamStats`).
+    pub stream_stats: bool,
+    /// The decoder hands each picture to a worker thread (a slot holding only the newest one) and
+    /// returns: the conversions for the preview and the reading happen there, so a slow one drops a
+    /// picture instead of holding up the thread that receives the stream.
+    pub stream_threaded: bool,
+    /// How often a stream picture is made into a full frame for reading text (per second; 0 = the
+    /// capture rate, `capture_fps`). The preview keeps its own rate.
+    pub stream_read_fps: u32,
+    /// "software" (the CPU: OpenH264 on the desktop) or "hardware" (the graphics chip: the phones'
+    /// system decoder; Media Foundation on Windows). Empty in settings from before it: the app's own
+    /// default, which `normalize` fills in (`default_stream_decoder`).
+    pub stream_decoder: String,
+    /// "h264" or "h265" (PS5 only; H.265 needs a decoder that has it, else the stream is H.264).
+    pub stream_codec: String,
+    /// The stream's frame rate: 60 or 30 (PS5). 0 in settings from before it: the app's own
+    /// default, which `normalize` fills in (`default_stream_fps`).
+    pub stream_fps: u32,
+    /// The stream's bitrate in kbit/s (PS5; 0 = the resolution's own: 15000 at 1080p, 10000 at 720p).
+    pub stream_bitrate_kbps: u32,
+    /// The PS5 stream's height: 1080 or 720. 0 until the app moves its own saved one in
+    /// (`adopt_stream_resolutions`); read it through `ps5_resolution()`. (`stream_resolution`: the
+    /// name it had in a test build.)
+    #[serde(alias = "stream_resolution")]
+    pub ps5_resolution: u32,
+    /// The Xbox stream's height: 1080 or 720, or `XBOX_AUTO_RESOLUTION` (the app picks from what the
+    /// device can do, the default). 0 until the app moves its own saved one in; read it through
+    /// `xbox_resolution()` (a height) or `xbox_resolution_choice()` (Auto kept).
+    pub xbox_resolution: u32,
+    /// After lost frames or a picture the decoder couldn't read, a new whole picture (a keyframe) is
+    /// asked for at once instead of waiting for the stream's own recovery.
+    pub stream_fast_recovery: bool,
     /// Snapshots (the whole picture translated at once): the service ("" = the live translations'
     /// one; an engine id; "azure-image" = Azure's image translation, with its own endpoint and key).
     pub snap_service: String,
@@ -443,6 +492,9 @@ pub struct Config {
     /// A file from before it reads 0.
     #[serde(default)]
     pub defaults_version: u32,
+    /// The same, for Barqawi's own steps (see `move_to_new_defaults`). A file from before it reads 0.
+    #[serde(default)]
+    pub barqawi_version: u32,
     /// Set by `load` when it moved a setting to a new default: the caller saves the file.
     #[serde(skip)]
     pub defaults_moved: bool,
@@ -520,9 +572,14 @@ impl Default for AreaFx {
     }
 }
 
-/// How far above its area a stacking area reads (fraction of the picture's height): ten lines of
-/// GTA VI's subtitles.
-pub const STACK_H: f64 = 0.36;
+/// How far above its area a stacking area reads (fraction of the picture's height): thirteen lines of
+/// GTA VI's subtitles. Only while the lines go on up from the area's own line 1 (see
+/// `engine::read_stacked`): text higher up with nothing at the bottom is never a subtitle.
+pub const STACK_H: f64 = 0.46;
+
+/// The game profile's old switch "Read taller subtitle stacks" (`Config::tall_stacks`, always on now), as
+/// profiles saved it with their page switches.
+pub const TALL: &str = "subtitle_tall";
 
 /// GTA VI's help box (top left), measured on 2,700 frames of a 1080p stream (124 with its edges
 /// clear, to the pixel): its left edge at 32 px, its top at 288, at most 445 px wide (its width and
@@ -530,17 +587,53 @@ pub const STACK_H: f64 = 0.36;
 /// line is 33 px).
 pub const GTA6_HELP_BOX: [f64; 3] = [32.0 / 1920.0, 288.0 / 1080.0, 0.232];
 
+/// GTA VI's help box (top left): read in the game's own box and its translation drawn right under it, as wide, in a
+/// box like it (`unlisted`: not one of the read areas the player edits).
+pub fn gta6_help_area() -> Area {
+    Area {
+        id: "help".into(),
+        name: "Help box".into(),
+        // GTA VI's help box starts at ~0.27 of the height and grows downward: four lines reach ~0.41 (seen on
+        // gameplay frames), so the area goes down to 0.48
+        x: 0.01,
+        y: 0.18,
+        w: 0.30,
+        h: HELP_H,
+        // right under GTA's own box: same left edge, at most its width, growing downward
+        placement: "under_text".into(),
+        text_pos: "top-left".into(),
+        font_family: "Tajawal".into(),
+        style: Some(gta6_text()),
+        // square, dark box like GTA's own help box
+        background: "game".into(),
+        // matched size × 116% looks the same as GTA's help text: the size measured is the median word's (19 px at
+        // 1080p: most of its words are short, lower-case), the text's capitals are 24 px
+        font_scale: 1.16,
+        // the opening credits' names in this corner have no box: not help text
+        needs_box: true,
+        unlisted: true,
+        ..Area::default()
+    }
+}
+
 /// Where an area's game box always is (Area::box_anchor), GTA VI's help box for "help".
 pub fn box_anchor(a: &Area) -> Option<[f64; 3]> {
     a.box_anchor.or_else(|| (a.needs_box && a.id == "help").then_some(GTA6_HELP_BOX))
 }
 
 /// The part of the picture an area whose lines stack up is read in: up to STACK_H above its bottom.
-pub fn stack_grown(a: &Area) -> Area {
+pub fn stack_grown(a: &Area, tall: bool) -> Area {
+    if !tall {
+        return a.clone();
+    }
     let bottom = (a.y + a.h).clamp(0.0, 1.0);
     let top = (bottom - STACK_H).max(0.0).min(a.y);
     Area { y: top, h: bottom - top, ..a.clone() }
 }
+
+/// The game profile's switch under the look "Above the game's text" (`Config::follow_look`), saved
+/// with the profile's page switches like "translation_cover".
+pub const FOLLOW: &str = "translation_follow";
 
 /// GTA VI's subtitles stack up from their bottom line (the built-in areas' ids).
 pub fn stack_default(area: &str) -> bool {
@@ -603,6 +696,23 @@ impl Config {
     pub fn cover_look(&self) -> bool {
         self.profile_opts.more.get("translation_cover") == Some(&true)
     }
+    /// With the look "Above the game's text": the translation moves up and down with the game's lines
+    /// (`AreaFx::ride`), each line keeping its place while it's up (`engine::LineSlots`). Off (the
+    /// profile's switch `translation_follow`): the area's own fixed place, as before. On unless set.
+    pub fn follow_look(&self) -> bool {
+        self.profile_opts.more.get(FOLLOW) != Some(&false)
+    }
+    /// This area's translation rides above the game's stacked lines now: its own switch, the look
+    /// above the game's text, and that look following the lines.
+    pub fn rides(&self, area: &str) -> bool {
+        !self.cover_look() && self.follow_look() && self.fx(area).rides(area)
+    }
+    /// An area whose lines stack up is read up to STACK_H above it, while the lines go on up from its
+    /// own line 1 (`stack_grown`).
+    pub fn tall_stacks(&self) -> bool {
+        // (no longer a switch: always on; a profile that had it off reads the taller stacks too)
+        true
+    }
 }
 
 /// What's translated, as the player chooses it (Game pages): one checkbox for each part of the game
@@ -648,10 +758,14 @@ pub fn content_switches(game: &str) -> Vec<ContentSwitch> {
             area("notices", "help"),
             area("notices", "instructions"),
             page("notices", "game_notices"),
+            // the game's buttons bottom right, wherever they show (a page of their own, up beside the others)
+            page("notices", "buttons"),
             // the game's other screens
             page("screens", "wasted"),
             page("screens", "mission_failed"),
             page("screens", "weapon_wheel"),
+            page("screens", "photo_mode"),
+            page("screens", "place_lookup"),
         ],
         _ => Vec::new(),
     }
@@ -784,30 +898,7 @@ pub fn builtin_profile(id: &str) -> Option<Profile> {
                 font_scale: 1.04,
                 ..Area::default()
             },
-            Area {
-                id: "help".into(),
-                name: "Instructions (top left)".into(),
-                // GTA VI's instructions box starts at ~0.27 of the height and grows downward: four lines
-                // reach ~0.41 (seen on gameplay frames), so the area goes down to 0.48
-                x: 0.01,
-                y: 0.18,
-                w: 0.30,
-                h: HELP_H,
-                // right under GTA's own box: same left edge, at most its width, growing downward
-                placement: "under_text".into(),
-                text_pos: "top-left".into(),
-                font_family: "Tajawal".into(),
-                style: Some(gta6_text()),
-                // square, dark box like GTA's own instructions box
-                background: "game".into(),
-                // matched size × 116% looks the same as GTA's instruction text: the size measured is the
-                // median word's (19 px at 1080p: most of its words are short, lower-case), the text's
-                // capitals are 24 px (92 % had the Arabic a fifth smaller than the English)
-                font_scale: 1.16,
-                // the opening credits' names in this corner have no box: not help text
-                needs_box: true,
-                ..Area::default()
-            },
+            gta6_help_area(),
             Area {
                 id: "instructions".into(),
                 name: "Instructions (bottom)".into(),
@@ -965,6 +1056,8 @@ impl Default for Config {
             phone_bubble: None,
             live_translations: true,
             fps_badge: false,
+            paddle_pages: true,
+            readers: Default::default(),
             fps_corner: "top-right".into(),
             theme: "dark".into(),
             target_lang: "ar".into(),
@@ -997,6 +1090,16 @@ impl Default for Config {
             cards_in_place: false,
             check_mode: false,
             picture: serde_json::Value::Null,
+            stream_stats: false,
+            stream_threaded: false,
+            stream_read_fps: 0,
+            stream_decoder: String::new(),
+            stream_codec: "h264".into(),
+            stream_fps: 0,
+            stream_bitrate_kbps: 0,
+            ps5_resolution: 0,
+            xbox_resolution: 0,
+            stream_fast_recovery: false,
             snap_service: String::new(),
             snap_azure_endpoint: String::new(),
             snap_azure_key: String::new(),
@@ -1014,6 +1117,7 @@ impl Default for Config {
             unreadable: false,
             phone: false,
             defaults_version: DEFAULTS_VERSION,
+            barqawi_version: BARQAWI_VERSION,
             defaults_moved: false,
             profiles: Vec::new(),
             builtins: BUILTINS.iter().filter_map(|id| builtin_profile(id)).collect(),
@@ -1038,6 +1142,8 @@ impl Default for Config {
 /// 4 = the live preview at 60 frames a second (was 30: a capture card sends 60, and the preview looked
 /// choppy next to the card's own app).
 pub const DEFAULTS_VERSION: u32 = 9;
+/// Barqawi's own count of such steps (1: the timing of 1.7.2).
+pub const BARQAWI_VERSION: u32 = 1;
 
 /// The app's timing (Source → Timing): frames captured and shown per second, how often the areas are
 /// read, the wait for text to settle, and when the English counts as gone (ms). Fast enough for GTA
@@ -1054,6 +1160,17 @@ pub const DEFAULT_TIMING: DefaultTiming = DefaultTiming { capture_fps: 60, previ
 /// recognizer busy without a break and made it hot. A fifth of a second between readings is still
 /// quick for subtitles, which stay up for a second at least (a short dropout doesn't end a line).
 pub const PHONE_TIMING: DefaultTiming = DefaultTiming { capture_fps: 12, preview_fps: 30, interval_ms: 200, stable_ms: 80, clear_after_ms: 300 };
+
+/// The Streaming settings' choices (the settings schema offers these; `normalize` keeps to them).
+pub const STREAM_FPS: [u32; 2] = [60, 30];
+pub const STREAM_READ_FPS: [u32; 4] = [0, 30, 20, 12];
+pub const STREAM_BITRATES: [u32; 6] = [0, 5000, 8000, 10000, 15000, 20000];
+pub const STREAM_RESOLUTIONS: [u32; 2] = [1080, 720];
+/// The Xbox's "Automatic" resolution: each app picks the height (a phone 720p when it can't keep up
+/// with 1080p, Android's StreamOptions; anywhere else 1080p).
+pub const XBOX_AUTO_RESOLUTION: u32 = 1;
+/// The Xbox's choices: Automatic, then the heights.
+pub const XBOX_RESOLUTIONS: [u32; 3] = [XBOX_AUTO_RESOLUTION, 1080, 720];
 
 /// The built-in GTA VI profile with its look "Over the game's text" (the black box over the English).
 fn cover_shown() -> std::collections::BTreeMap<String, Shown> {
@@ -1150,7 +1267,11 @@ impl Config {
                 }
             }
         }
-        if self.defaults_version < 9 && self.timing_custom == Some(true) {
+        // Barqawi's own steps are counted apart from the developer's (`barqawi_version`): both gave the number
+        // 9 to a step of their own. A file at 9 with no Barqawi count came from Barqawi 1.7.2, which did the
+        // timing step below under that number and never did the developer's 9th (the help box).
+        let from_172 = self.barqawi_version == 0 && self.defaults_version == 9;
+        if self.barqawi_version < 1 && !from_172 && self.timing_custom == Some(true) {
             // Barqawi 1.7.2, once: a timing the player never chose. Any touch of a timing slider held all
             // three values for good, with no way back for the built-in game: settings left at the old
             // 100 / 100 (or near the app's own values) missed every later improvement of the app's timing
@@ -1189,8 +1310,37 @@ impl Config {
                 }
             }
         }
-        let bumped = self.defaults_version < DEFAULTS_VERSION;
+        if self.defaults_version < 9 || from_172 {
+            // GTA VI's help box (top left): read and drawn as the "help" area always was — under the game's box, as
+            // wide, its icons inline — but not listed with the read areas (`unlisted`); a build that took it out
+            // (defaults 8) has it back
+            let back = |areas: &mut Vec<Area>| {
+                match areas.iter_mut().find(|a| a.id == "help") {
+                    Some(a) if a.unlisted => false,
+                    Some(a) => {
+                        a.unlisted = true;
+                        true
+                    }
+                    None => {
+                        let at = areas.iter().position(|a| a.id == "subtitles").map_or(areas.len(), |i| i + 1);
+                        areas.insert(at, gta6_help_area());
+                        true
+                    }
+                }
+            };
+            for p in self.builtins.iter_mut().filter(|p| p.game == "gta6" || p.id == "gta6") {
+                moved |= back(&mut p.areas);
+            }
+            for p in self.profiles.iter_mut().filter(|p| p.game == "gta6") {
+                moved |= back(&mut p.areas);
+            }
+            if self.game() == "gta6" {
+                moved |= back(&mut self.areas);
+            }
+        }
+        let bumped = self.defaults_version < DEFAULTS_VERSION || self.barqawi_version < BARQAWI_VERSION;
         self.defaults_version = self.defaults_version.max(DEFAULTS_VERSION);
+        self.barqawi_version = self.barqawi_version.max(BARQAWI_VERSION);
         moved || bumped
     }
 
@@ -1295,6 +1445,7 @@ impl Config {
             if self.capture_fps > 30 { self.capture_fps = d.capture_fps; }
             if self.preview_fps > 30 { self.preview_fps = d.preview_fps; }
         }
+        self.normalize_stream();
         self.source_crop = self.source_crop.and_then(clean_crop);
         self.overlay_crop = self.overlay_crop.and_then(clean_crop);
         for id in BUILTINS {
@@ -1375,6 +1526,139 @@ impl Config {
             }
         }
         self.fx_view = self.fx_all();
+    }
+
+    /// The stream decoder an app uses unless the player chose: a phone's system decoder is on the
+    /// graphics chip ("hardware"), the desktop decodes on the CPU ("software"), as before the setting.
+    /// What reads a thing ("area:<id>", "page:<switch id>", "chat", "bubble") when the player hasn't chosen, the
+    /// same in every app but the subtitles (PaddleOCR on a phone, the system's reader on the PC): the system's reader
+    /// for the other read areas and the game pages' menu text (pause menu, settings, help pages); PaddleOCR for GTA VI's instructions, the help box, the phone's chats, the message bubble, the map's
+    /// objective card and place box and a place looked for (the system's readers misread them), on a phone while
+    /// its PaddleOCR is on.
+    pub fn default_reader_paddle(&self, key: &str) -> bool {
+        // (the iPhone app: the system's reader for everything, unless the player picks PaddleOCR)
+        if crate::ocr::SYSTEM_BY_DEFAULT {
+            return false;
+        }
+        let ok = !self.phone || self.paddle_pages;
+        match key {
+            // (the subtitles: the system's reader on the PC, where PaddleOCR on every frame was slow; PaddleOCR on a
+            // phone, whose own reader misreads their small letters)
+            "area:subtitles" => self.phone && ok,
+            "area:instructions" => ok && self.game() == "gta6",
+            "area:help" | "chat" | "bubble" => ok,
+            // (GTA VI's map's objective card and place box, the card of a place looked for: small text the system's
+            // readers misread)
+            "page:pause_map" | "page:pause_map_box" | "page:place_lookup" => ok,
+            _ => false,
+        }
+    }
+
+    /// Whether a thing is read with PaddleOCR, where the app has it: the player's choice, else the app's.
+    pub fn reader_paddle(&self, key: &str) -> bool {
+        match self.readers.get(key).map(String::as_str) {
+            Some("paddle") => true,
+            Some("system") => false,
+            _ => self.default_reader_paddle(key),
+        }
+    }
+
+    /// Whether a phone needs its PaddleOCR ready: something is read with it (a page's small boxes ask for it too,
+    /// unless their page is set to the system's reader).
+    pub fn paddle_anywhere(&self) -> bool {
+        self.paddle_pages || self.readers.values().any(|v| v == "paddle")
+    }
+
+    /// The game pages' readers as chosen (`page:<switch id>` → choice), for the pages scripts.
+    pub fn page_readers(&self) -> std::collections::BTreeMap<String, String> {
+        self.readers.iter().filter(|(k, _)| k.starts_with("page:")).map(|(k, v)| (k[5..].to_string(), v.clone())).collect()
+    }
+
+    pub fn default_stream_decoder(&self) -> &'static str {
+        if self.phone { "hardware" } else { "software" }
+    }
+
+    /// The Streaming settings within their choices (an unknown value: the default, which is how the
+    /// stream worked before them).
+    fn normalize_stream(&mut self) {
+        // (the readers too: only the two there are)
+        self.readers.retain(|_, v| v == "system" || v == "paddle");
+        if !matches!(self.stream_decoder.as_str(), "software" | "hardware") {
+            self.stream_decoder = self.default_stream_decoder().into();
+        }
+        if !matches!(self.stream_codec.as_str(), "h264" | "h265") {
+            self.stream_codec = "h264".into();
+        }
+        if !STREAM_FPS.contains(&self.stream_fps) {
+            self.stream_fps = self.default_stream_fps();
+        }
+        if !STREAM_READ_FPS.contains(&self.stream_read_fps) {
+            self.stream_read_fps = 0;
+        }
+        if !STREAM_BITRATES.contains(&self.stream_bitrate_kbps) {
+            self.stream_bitrate_kbps = 0;
+        }
+        // (0 stays 0: not moved in yet)
+        if !STREAM_RESOLUTIONS.contains(&self.ps5_resolution) {
+            self.ps5_resolution = 0;
+        }
+        if !XBOX_RESOLUTIONS.contains(&self.xbox_resolution) {
+            self.xbox_resolution = 0;
+        }
+    }
+
+    /// The PS5's frame rate an app streams at unless the player chose: the desktop's 60, a phone's
+    /// 30 (each app's before the setting; 30 also keeps a phone cooler).
+    pub fn default_stream_fps(&self) -> u32 {
+        if self.phone { 30 } else { 60 }
+    }
+
+    /// The PS5's resolution an app streams at unless the player chose: the desktop's 1080p, a
+    /// phone's 720p (as each did before the setting). The Xbox's is Automatic everywhere.
+    pub fn default_ps5_resolution(&self) -> u32 {
+        if self.phone { 720 } else { 1080 }
+    }
+    pub const DEFAULT_XBOX_RESOLUTION: u32 = XBOX_AUTO_RESOLUTION;
+    /// The Xbox's height for Automatic in an app that doesn't pick one of its own.
+    pub const XBOX_AUTO_HEIGHT: u32 = 1080;
+
+    /// The PS5 stream's height: the player's, else the app's default.
+    pub fn ps5_resolution(&self) -> u32 {
+        if STREAM_RESOLUTIONS.contains(&self.ps5_resolution) { self.ps5_resolution } else { self.default_ps5_resolution() }
+    }
+    /// The Xbox stream's height: the player's, else (Automatic) 1080. An app that picks Automatic's
+    /// height itself reads `xbox_resolution_choice()`.
+    pub fn xbox_resolution(&self) -> u32 {
+        if STREAM_RESOLUTIONS.contains(&self.xbox_resolution) { self.xbox_resolution } else { Self::XBOX_AUTO_HEIGHT }
+    }
+    /// The Xbox's setting: 1080, 720 or `XBOX_AUTO_RESOLUTION` (also for 0, not moved in yet).
+    pub fn xbox_resolution_choice(&self) -> u32 {
+        if XBOX_RESOLUTIONS.contains(&self.xbox_resolution) { self.xbox_resolution } else { Self::DEFAULT_XBOX_RESOLUTION }
+    }
+
+    /// Moves the resolutions each app kept on its own (before they were shared settings) in, once:
+    /// only one still 0 takes the app's value (or its default when that isn't one of its choices). True when
+    /// anything changed (save then). Each app calls it once it has its settings.
+    pub fn adopt_stream_resolutions(&mut self, ps5: u32, xbox: u32) -> bool {
+        let mut changed = false;
+        if self.ps5_resolution == 0 {
+            self.ps5_resolution = if STREAM_RESOLUTIONS.contains(&ps5) { ps5 } else { self.default_ps5_resolution() };
+            changed = true;
+        }
+        if self.xbox_resolution == 0 {
+            self.xbox_resolution = if XBOX_RESOLUTIONS.contains(&xbox) { xbox } else { Self::DEFAULT_XBOX_RESOLUTION };
+            changed = true;
+        }
+        changed
+    }
+
+    /// The stream's bitrate in kbit/s as asked of the console: the player's, else the resolution's own.
+    pub fn stream_bitrate(&self) -> u32 {
+        match self.stream_bitrate_kbps {
+            0 if self.ps5_resolution() == 720 => 10000,
+            0 => 15000,
+            b => b,
+        }
     }
 
     /// Show or hide a read area ("area") or a game page's switch ("page") of the profile in use, from
@@ -1480,6 +1764,80 @@ mod profile_tests {
         std::fs::write(&path, r#"{"phone_text": false, "phone_bubble": true}"#).unwrap();
         let c = Config::load(&path);
         assert_eq!((c.phone_text, c.phone_bubble), (false, Some(true)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The Streaming settings: their defaults are each app's stream as it was before them, a
+    /// settings file from before them reads so, and a value outside their choices goes back to the
+    /// default.
+    #[test]
+    fn streaming_settings_default_to_each_apps_old_stream() {
+        let mut d = Config::default();
+        d.normalize();
+        assert!(!d.stream_stats && !d.stream_threaded && !d.stream_fast_recovery);
+        assert_eq!((d.stream_read_fps, d.stream_fps, d.stream_bitrate_kbps), (0, 60, 0));
+        assert_eq!((d.ps5_resolution(), d.xbox_resolution()), (1080, 1080), "the desktop's");
+        assert_eq!((d.stream_codec.as_str(), d.stream_decoder.as_str()), ("h264", "software"));
+        assert_eq!(d.stream_bitrate(), 15000, "the 1080p preset");
+        // a phone: its system's decoder on the graphics chip, the PS5 at 30 fps and 720p (the Xbox 1080p)
+        let mut p = Config { phone: true, ..Config::default() };
+        p.normalize();
+        assert_eq!((p.stream_decoder.as_str(), p.stream_fps), ("hardware", 30));
+        assert_eq!((p.ps5_resolution(), p.xbox_resolution()), (720, 1080));
+        assert_eq!(p.stream_bitrate(), 10000, "the 720p preset");
+        // nonsense from a file or another app: the defaults; a choice is kept
+        let mut c: Config = serde_json::from_str(
+            r#"{"stream_codec": "av1", "stream_decoder": "gpu", "stream_fps": 45, "stream_read_fps": 7, "stream_bitrate_kbps": 1234, "ps5_resolution": 2160, "xbox_resolution": 4}"#,
+        )
+        .unwrap();
+        c.normalize();
+        assert_eq!((c.stream_codec.as_str(), c.stream_decoder.as_str(), c.stream_fps, c.stream_read_fps, c.stream_bitrate_kbps), ("h264", "software", 60, 0, 0));
+        assert_eq!((c.ps5_resolution, c.xbox_resolution, c.ps5_resolution(), c.xbox_resolution()), (0, 0, 1080, 1080));
+        let mut c: Config = serde_json::from_str(r#"{"stream_codec": "h265", "stream_decoder": "hardware", "stream_bitrate_kbps": 8000, "stream_fps": 30, "ps5_resolution": 720, "stream_read_fps": 12}"#).unwrap();
+        c.normalize();
+        assert_eq!((c.stream_codec.as_str(), c.stream_decoder.as_str(), c.stream_bitrate(), c.stream_fps, c.ps5_resolution(), c.stream_read_fps), ("h265", "hardware", 8000, 30, 720, 12));
+        c.stream_bitrate_kbps = 0;
+        assert_eq!(c.stream_bitrate(), 10000, "the 720p preset");
+        // the Xbox's Automatic is kept: a height of 1080 where the app doesn't pick one
+        let mut c: Config = serde_json::from_str(r#"{"xbox_resolution": 1, "ps5_resolution": 1}"#).unwrap();
+        c.normalize();
+        assert_eq!((c.xbox_resolution, c.xbox_resolution_choice(), c.xbox_resolution()), (XBOX_AUTO_RESOLUTION, XBOX_AUTO_RESOLUTION, 1080));
+        assert_eq!(c.ps5_resolution, 0, "the PS5 has no Automatic");
+        let mut c: Config = serde_json::from_str(r#"{"xbox_resolution": 720}"#).unwrap();
+        c.normalize();
+        assert_eq!((c.xbox_resolution_choice(), c.xbox_resolution()), (720, 720));
+        // the test build's one shared resolution reads as the PS5's
+        let c: Config = serde_json::from_str(r#"{"stream_resolution": 720}"#).unwrap();
+        assert_eq!(c.ps5_resolution, 720);
+    }
+
+    /// Each app moves the resolutions it kept on its own in once; after that the player's stay.
+    #[test]
+    fn each_app_moves_its_own_resolutions_in_once() {
+        let mut p = Config { phone: true, ..Config::default() };
+        p.normalize();
+        assert_eq!((p.ps5_resolution, p.xbox_resolution), (0, 0), "not moved in yet");
+        assert!(p.adopt_stream_resolutions(1080, 720));
+        assert_eq!((p.ps5_resolution(), p.xbox_resolution()), (1080, 720));
+        assert!(!p.adopt_stream_resolutions(720, 1080), "only once");
+        assert_eq!((p.ps5_resolution(), p.xbox_resolution()), (1080, 720));
+        // nothing saved in the app (or nonsense): its defaults
+        let mut p = Config { phone: true, ..Config::default() };
+        assert!(p.adopt_stream_resolutions(0, 4));
+        assert_eq!((p.ps5_resolution, p.xbox_resolution), (720, XBOX_AUTO_RESOLUTION), "the Xbox Automatic");
+        let mut d = Config::default();
+        assert!(d.adopt_stream_resolutions(0, 0));
+        assert_eq!((d.ps5_resolution, d.xbox_resolution, d.xbox_resolution()), (1080, XBOX_AUTO_RESOLUTION, 1080));
+        let mut d = Config::default();
+        assert!(d.adopt_stream_resolutions(0, XBOX_AUTO_RESOLUTION));
+        assert_eq!(d.xbox_resolution, XBOX_AUTO_RESOLUTION);
+        // saved and read back: kept
+        let dir = std::env::temp_dir().join(format!("vit-stream-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        p.save(&path).unwrap();
+        let back = Config::load(&path);
+        assert_eq!((back.ps5_resolution, back.xbox_resolution), (720, XBOX_AUTO_RESOLUTION));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1638,32 +1996,34 @@ mod profile_tests {
         let mut c = Config::default();
         c.normalize();
         assert!(c.is_builtin(&c.profile));
-        assert!(c.areas.iter().find(|a| a.id == "help").unwrap().enabled);
-        assert!(c.set_shown("area", "help", false));
+        assert!(c.areas.iter().find(|a| a.id == "instructions").unwrap().enabled);
+        assert!(c.set_shown("area", "instructions", false));
         assert!(c.set_shown("page", "weapon_wheel", false));
         // (saving copies the built-in profile in again: the choice stays)
         c.normalize();
-        assert!(!c.areas.iter().find(|a| a.id == "help").unwrap().enabled);
+        assert!(!c.areas.iter().find(|a| a.id == "instructions").unwrap().enabled);
         assert_eq!(c.profile_opts.more.get("weapon_wheel"), Some(&false));
         // the built-in profile itself is unchanged
-        assert!(c.builtins.iter().find(|p| p.id == "gta6").unwrap().areas.iter().find(|a| a.id == "help").unwrap().enabled);
+        assert!(c.builtins.iter().find(|p| p.id == "gta6").unwrap().areas.iter().find(|a| a.id == "instructions").unwrap().enabled);
         assert!(!c.set_shown("colour", "x", true));
     }
 
+
     #[test]
-    fn gta6_help_needs_its_box_after_the_update() {
+    fn gta6_help_area_comes_back_unlisted_after_the_update() {
+        // (a build took the help box's area out, defaults 8: it comes back, not listed with the read areas)
         let mut c = Config::default();
         c.normalize();
         for p in c.builtins.iter_mut() {
-            for a in p.areas.iter_mut() {
-                a.needs_box = false;
-            }
+            p.areas.retain(|a| a.id != "help");
         }
-        c.defaults_version = 1;
+        c.areas.retain(|a| a.id != "help");
+        c.defaults_version = 8;
         assert!(c.move_to_new_defaults());
         let gta6 = c.builtins.iter().find(|p| p.id == "gta6").unwrap();
-        assert!(gta6.areas.iter().find(|a| a.id == "help").unwrap().needs_box);
-        assert!(!gta6.areas.iter().find(|a| a.id == "subtitles").unwrap().needs_box);
+        assert!(gta6.areas.iter().find(|a| a.id == "help").unwrap().unlisted);
+        assert!(c.areas.iter().find(|a| a.id == "help").unwrap().unlisted);
+        assert!(c.areas.iter().find(|a| a.id == "help").unwrap().needs_box);
     }
 
     #[test]
@@ -1675,27 +2035,6 @@ mod profile_tests {
         assert_eq!(clean_crop([f64::NAN, 0.0, 0.5, 0.5]), None);
     }
 
-    #[test]
-    fn gta6_help_reaches_lower_after_the_update() {
-        let mut c = Config::default();
-        c.normalize();
-        let set = |c: &mut Config, h: f64| {
-            for p in c.builtins.iter_mut() {
-                p.areas.iter_mut().filter(|a| a.id == "help").for_each(|a| a.h = h);
-            }
-            c.areas.iter_mut().filter(|a| a.id == "help").for_each(|a| a.h = h);
-        };
-        set(&mut c, 0.20);
-        c.defaults_version = 2;
-        assert!(c.move_to_new_defaults());
-        let gta6 = c.builtins.iter().find(|p| p.id == "gta6").unwrap();
-        assert_eq!(gta6.areas.iter().find(|a| a.id == "help").unwrap().h, 0.30);
-        // a height the player chose stays
-        set(&mut c, 0.25);
-        c.defaults_version = 2;
-        c.move_to_new_defaults();
-        assert_eq!(c.builtins.iter().find(|p| p.id == "gta6").unwrap().areas.iter().find(|a| a.id == "help").unwrap().h, 0.25);
-    }
 
     #[test]
     fn the_old_layout_number_is_not_gta_vis() {
@@ -1951,6 +2290,55 @@ mod profile_tests {
         for good in ["Segoe UI", "Bahnschrift SemiLight", "(A) Arslan Wessam A", "Font & Co.", "Kufi+", "خط", "Sakkal Majalla"] {
             assert_eq!(clean_font(good), good);
         }
+    }
+
+    #[test]
+    fn the_translation_follows_the_lines_unless_switched_off() {
+        let mut c = Config::default();
+        assert!(c.follow_look() && c.rides("subtitles") && c.rides("instructions") && !c.rides("help"));
+        // (saved with the profile's page switches, as the look itself)
+        c.profile_opts.more.insert(FOLLOW.into(), false);
+        assert!(!c.follow_look() && !c.rides("subtitles"));
+        c.profile_opts.more.insert(FOLLOW.into(), true);
+        c.profile_opts.more.insert("translation_cover".into(), true);
+        assert!(!c.rides("subtitles"), "over the game's text: nothing rides");
+    }
+
+    #[test]
+    fn taller_stacks_are_always_read() {
+        let mut c = Config::default();
+        let a = c.areas.iter().find(|a| a.id == "subtitles").unwrap().clone();
+        assert!(c.tall_stacks());
+        let g = stack_grown(&a, c.tall_stacks());
+        assert!((g.y + g.h - (a.y + a.h)).abs() < 1e-9, "the same bottom");
+        assert!((g.y - (a.y + a.h - STACK_H)).abs() < 1e-9 && g.y < 0.5, "up to thirteen lines above: {}", g.y);
+        // (a profile saved with the old switch off reads them too)
+        c.profile_opts.more.insert(TALL.into(), false);
+        assert!(c.tall_stacks());
+    }
+
+    #[test]
+    fn each_thing_is_read_as_the_player_chose_else_as_the_app_does() {
+        let pc = Config::default();
+        let phone = Config { phone: true, ..Config::default() };
+        for c in [&pc, &phone] {
+            assert!(!c.reader_paddle("area:custom1") && !c.reader_paddle("page:pause"));
+            assert!(c.reader_paddle("area:help") && c.reader_paddle("chat") && c.reader_paddle("bubble"));
+            assert!(c.reader_paddle("page:pause_map") && c.reader_paddle("page:pause_map_box") && c.reader_paddle("page:place_lookup"));
+            assert_eq!(c.reader_paddle("area:instructions"), c.game() == "gta6");
+        }
+        // (the subtitles: the system's reader on the PC, PaddleOCR on a phone)
+        assert!(!pc.reader_paddle("area:subtitles") && phone.reader_paddle("area:subtitles"));
+        // (a phone whose PaddleOCR was switched off keeps it off)
+        let off = Config { phone: true, paddle_pages: false, ..Config::default() };
+        assert!(!off.reader_paddle("chat") && !off.paddle_anywhere());
+        let mut chosen = Config::default();
+        chosen.readers.insert("area:subtitles".into(), "paddle".into());
+        chosen.readers.insert("chat".into(), "system".into());
+        chosen.readers.insert("page:map".into(), "tesseract".into());
+        chosen.normalize();
+        assert!(chosen.reader_paddle("area:subtitles") && !chosen.reader_paddle("chat"));
+        assert!(!chosen.readers.contains_key("page:map"));
     }
 }
 

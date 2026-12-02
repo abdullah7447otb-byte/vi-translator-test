@@ -67,6 +67,8 @@ jobs:
         shell: bash
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      # the app shows this version (without it, a development build shows "dev")
+      VIT_RELEASE: "1"
     steps:
       # (with chiaki-ng and Mbed TLS: the PS5's remote play is built from their sources, ps/build.rs)
       - uses: actions/checkout@v5
@@ -90,14 +92,15 @@ jobs:
           rustup default stable
           rustup target add ${{ matrix.target }}
 
-      # (the version is the workspace's, in the top Cargo.toml: the app's and its core's)
+      # (the version: the app's, in the top Cargo.toml, and its core's, which pages scripts compare with)
       - name: Version from the tag
         run: |
           perl -0pi -e 's/^version = ".*?"/version = "$ENV{VERSION}"/m' Cargo.toml
+          perl -0pi -e 's/^version = ".*?"/version = "$ENV{VERSION}"/m' core/Cargo.toml
           perl -0pi -e 's/"version": "[^"]*"/"version": "$ENV{VERSION}"/' src-tauri/tauri.conf.json
           grep -m1 '^version' Cargo.toml
 
-      # (the app and its core: the workspace's default members)
+      # (the app; the core's own tests run in its repository, vi-translator-client-core)
       - name: Test
         if: matrix.test
         run: cargo test --target ${{ matrix.target }}

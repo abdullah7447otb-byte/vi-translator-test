@@ -93,9 +93,18 @@ pub struct Live {
     pub phone_active: AtomicBool,
     /// The check mode: what each area read last and why its text was left out, if it was (engine.rs)
     pub area_debug: Mutex<std::collections::HashMap<String, serde_json::Value>>,
+    /// The game's buttons bottom right, translated (a pages script's `alongside` page: its layout), drawn
+    /// beside whatever else is up.
+    pub buttons: Mutex<Option<serde_json::Value>>,
+    /// …and they're up (their overlay window shows).
+    pub buttons_active: AtomicBool,
     /// GTA VI's message bubble at the bottom right as last read (see chat.rs): the picture of its box
     /// then (read again only when it changes), the box, and what was read.
     pub chat_read: Mutex<Option<(Vec<u8>, (u32, u32, u32, u32), Option<crate::chat::Bubble>)>>,
+    /// GTA VI's help box's translation up now (helpbox.rs; the overlays draw it under the game's box), or None
+    pub help: Mutex<Option<serde_json::Value>>,
+    /// the help box as last read: the picture's fingerprint there then, and what was read
+    pub help_read: Mutex<Option<(Vec<u8>, Option<crate::helpbox::HelpBox>)>>,
     /// Pause-menu text translated by the translator this session: English -> translation, in one language.
     pub menu_cache: Mutex<MenuCache>,
     /// A page's words as they were first shown, by their English (as OCR spells it, near enough): kept
@@ -194,9 +203,15 @@ pub fn overlay_state(cfg: &Mutex<crate::config::Config>, live: &Live) -> serde_j
         "covers": live.covers.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
         "phone": live.phone.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
         "phone_anchor": live.phone_anchor.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
+        "help": live.help.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
+        "buttons": live.buttons.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
         "area_fx": area_fx,
         "screen": live.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
         "reason": live.screen_reason.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
+        // this app serves the TV page to old TV browsers too (web/legacy/): an LG webOS 3 or 4 TV
+        // app shows the translations only when it says so (an older app gives such a TV a page it
+        // can't run)
+        "legacy_page": true,
     })
 }
 
@@ -248,7 +263,7 @@ mod tests {
         let v = overlay_state(&c, &live);
         let text = v.to_string();
         assert!(!text.contains("secret-"), "{text}");
-        for key in ["areas", "style", "shown", "screen", "overlays", "lang"] {
+        for key in ["areas", "style", "shown", "screen", "overlays", "lang", "legacy_page"] {
             assert!(v.get(key).is_some(), "{key}");
         }
         assert!(v.get("status").is_none() && v.get("frame").is_none() && v.get("preview").is_none());

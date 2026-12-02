@@ -1,4 +1,5 @@
-//! PS5 Remote Play inside VI Translator (chiaki-ng, through the `vi-translator-ps` crate): the
+//! PS5 Remote Play inside VI Translator (chiaki-ng, through the `vi-translator-ps` crate; the PSN
+//! sign-in and the linked PS5's keys as every app has them, `vi-translator-psn` from the core): the
 //! player signs in to PSN on Sony's own page (for the account ID registering needs), the app finds
 //! the PS5 on the home network and registers with it using the PIN the PS5 shows, and from then on
 //! the PS5 is a picture source ("ps5:"): its picture goes straight to the reading and the preview
@@ -12,11 +13,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vi_translator_ps as ps;
+use vi_translator_psn as psn;
 
 use crate::capture::{Shared, YuvColor, YuvFrame, YuvLayout};
 
@@ -24,31 +24,8 @@ use crate::capture::{Shared, YuvColor, YuvFrame, YuvLayout};
 pub const PREFIX: &str = "ps5:";
 const PSN_LABEL: &str = "psn";
 
-// Sony's Remote Play app for PCs, as chiaki-ng signs in with it (gui/include/psnaccountid.h)
-const CLIENT_ID: &str = "ba495a24-818c-472b-b12d-ff231c1b5745";
-const CLIENT_SECRET: &str = "mvaiZkRsAsI1IBkY";
-const REDIRECT: &str = "https://remoteplay.dl.playstation.net/remoteplay/redirect";
-const SCOPE: &str = "psn:clientapp referenceDataService:countryConfig.read pushNotification:webSocket.desktop.connect sessionManager:remotePlaySession.system.update";
-const TOKEN_URL: &str = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/token";
-
-/// The registered PS5.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Console {
-    pub host: String,
-    pub nickname: String,
-    /// base64 of the 16-byte keys and the 6-byte MAC address
-    pub regist_key: String,
-    pub rp_key: String,
-    pub mac: String,
-}
-
-impl Console {
-    fn keys(&self) -> Option<([u8; 16], [u8; 16])> {
-        let rk: [u8; 16] = B64.decode(&self.regist_key).ok()?.try_into().ok()?;
-        let rp: [u8; 16] = B64.decode(&self.rp_key).ok()?.try_into().ok()?;
-        Some((rk, rp))
-    }
-}
+/// The registered PS5 (its keys in base64, as every app keeps them).
+pub use psn::Console;
 
 /// ps5.json
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -61,7 +38,8 @@ pub struct Saved {
     pub account_name: String,
     #[serde(default)]
     pub console: Option<Console>,
-    /// the stream's height: 1080 or 720 (0: 1080)
+    /// the stream's height before it was a setting of config.json's (`ps5_resolution`): 1080
+    /// or 720 (0: 1080). Read once, when it moves there (main.rs).
     #[serde(default)]
     pub resolution: u32,
     /// 1080p at the higher bitrate (ps::Video::p1080_high)
@@ -208,50 +186,9 @@ fn set_error(e: impl Into<String>) {
 
 // ---------------------------------------------------------------------------------------- PSN
 
-fn enc(s: &str) -> String {
-    let mut o = String::new();
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
-            o.push(b as char);
-        } else {
-            o.push_str(&format!("%{b:02X}"));
-        }
-    }
-    o
-}
-
-fn login_url() -> String {
-    format!(
-        "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize?service_entity=urn:service-entity:psn&response_type=code\
-         &client_id={CLIENT_ID}&redirect_uri={}&scope={}&request_locale=en_US&ui=pr&service_logo=ps&layout_type=popup\
-         &smcid=remoteplay&prompt=always&PlatformPrivacyWs1=minimal",
-        enc(REDIRECT),
-        enc(SCOPE)
-    )
-}
-
-/// The account's number (decimal) as Remote Play's account ID: 8 bytes, little-endian.
-pub fn account_id_of(user_id: &str) -> Option<[u8; 8]> {
-    user_id.trim().parse::<u64>().ok().map(u64::to_le_bytes)
-}
-
-/// The account ID (and online name) for the code Sony's page sent back.
-fn account_from_code(code: &str) -> anyhow::Result<([u8; 8], String)> {
-    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(20)).build()?;
-    let form = format!("grant_type=authorization_code&code={}&scope={}&redirect_uri={}", enc(code), enc(SCOPE), enc(REDIRECT));
-    let r = client
-        .post(TOKEN_URL)
-        .basic_auth(CLIENT_ID, Some(CLIENT_SECRET))
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(form)
-        .send()?;
-    let st = r.status();
-    let t: serde_json::Value = r.json()?;
-    let token = t["access_token"].as_str().ok_or_else(|| anyhow::anyhow!("PSN answered {st}: {t}"))?.to_string();
-    let r = client.get(format!("{TOKEN_URL}/{}", enc(&token))).basic_auth(CLIENT_ID, Some(CLIENT_SECRET)).send()?;
-    let info: serde_json::Value = r.json()?;
-    let id = info["user_id"].as_str().and_then(account_id_of).ok_or_else(|| anyhow::anyhow!("PSN gave no account number"))?;
-    Ok((id, info["online_id"].as_str().unwrap_or_default().to_string()))
+/// The account ID (and online name) for the code Sony's page sent back (`psn`: the token is dropped).
+fn account_from_code(code: &str) -> Result<([u8; 8], String), String> {
+    psn::account_from_code(code).map(|a| (a.id, a.online_id)).map_err(|e| e.to_string())
 }
 
 /// Opens Sony's sign-in page in a window of the app. When Sony sends back its code, the account ID
@@ -263,37 +200,34 @@ pub fn sign_in(data_dir: &Path) -> Result<(), String> {
         return Ok(());
     }
     set_error("");
-    let url: tauri::Url = login_url().parse().map_err(|e| format!("{e}"))?;
+    let url: tauri::Url = psn::login_url().parse().map_err(|e| format!("{e}"))?;
     let done = Arc::new(AtomicBool::new(false));
     let b = WebviewWindowBuilder::new(&app, PSN_LABEL, WebviewUrl::External(url))
         .title("PlayStation Network — Barqawi")
         .inner_size(520.0, 760.0)
         .center()
         .on_navigation(move |u| {
-            if !u.as_str().starts_with(REDIRECT) {
+            if !psn::is_redirect(u.as_str()) {
                 return true;
             }
             if done.swap(true, Ordering::Relaxed) {
                 return false;
             }
-            let q: std::collections::HashMap<String, String> = u.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+            let address = u.to_string();
             std::thread::spawn(move || {
                 let g = g();
-                match q.get("code").filter(|c| !c.is_empty()) {
-                    Some(code) => match account_from_code(code) {
+                match psn::code_in(&address) {
+                    Some(code) => match account_from_code(&code) {
                         Ok((id, name)) => {
                             let mut s = saved();
-                            s.account_id = B64.encode(id);
+                            s.account_id = psn::account_id_text(id);
                             s.account_name = name;
                             set_error("");
                             save(&s);
                         }
-                        Err(e) => set_error(format!("PSN: {e:#}")),
+                        Err(e) => set_error(format!("PSN: {e}")),
                     },
-                    None => set_error(format!(
-                        "PSN: {}",
-                        q.get("error_description").or(q.get("error")).map(String::as_str).unwrap_or("no code")
-                    )),
+                    None => set_error(format!("PSN: {}", psn::refusal_in(&address))),
                 }
                 if let Some(w) = g.app.get_webview_window(PSN_LABEL) {
                     let _ = w.close();
@@ -313,21 +247,15 @@ pub fn sign_in(data_dir: &Path) -> Result<(), String> {
 /// Sony's sign-in page, for signing in with a browser instead (its bot check sometimes refuses the
 /// app's window): the browser ends on the redirect address, which the player pastes back.
 pub fn login_url_for_browser() -> String {
-    login_url()
-}
-
-/// The sign-in code in the address a browser ended on (…/remoteplay/redirect?code=…).
-pub fn code_in(address: &str) -> Option<String> {
-    let u: tauri::Url = address.trim().parse().ok()?;
-    u.query_pairs().find(|(k, _)| k == "code").map(|(_, v)| v.into_owned()).filter(|c| !c.is_empty())
+    psn::login_url()
 }
 
 /// Signs in with the address a browser ended on. Blocking.
 pub fn sign_in_with_address(address: &str) -> Result<(), String> {
-    let code = code_in(address).ok_or("no code")?;
-    let (id, name) = account_from_code(&code).map_err(|e| format!("{e:#}"))?;
+    let code = psn::code_in(address).ok_or("no code")?;
+    let (id, name) = account_from_code(&code)?;
     let mut s = saved();
-    s.account_id = B64.encode(id);
+    s.account_id = psn::account_id_text(id);
     s.account_name = name;
     set_error("");
     save(&s);
@@ -335,12 +263,8 @@ pub fn sign_in_with_address(address: &str) -> Result<(), String> {
 }
 
 /// A PSN account ID (8 bytes in base64, 12 characters), typed or pasted.
-pub fn valid_account_id(id: &str) -> bool {
-    B64.decode(id.trim()).is_ok_and(|v| v.len() == 8)
-}
-
 pub fn set_account_id(id: &str) -> Result<(), String> {
-    if !valid_account_id(id) {
+    if !psn::valid_account_id(id) {
         return Err("bad account ID".into());
     }
     let mut s = saved();
@@ -440,7 +364,7 @@ pub fn wake() -> Result<(), String> {
     let c = saved().console.ok_or("no PS5 linked")?;
     g().may_wake.store(true, Ordering::Relaxed);
     let (rk, _) = c.keys().ok_or("bad keys")?;
-    let cred = ps::credential(&rk).ok_or("bad keys")?;
+    let cred = psn::credential(&rk).ok_or("bad keys")?;
     ps::wakeup(&c.host, cred).map_err(|e| e.to_string())
 }
 
@@ -483,8 +407,8 @@ pub fn find() -> Result<Vec<Found>, String> {
 /// Registers with the PS5 at `host` with the PIN it shows; keeps its keys. Blocking (up to ~30 s).
 pub fn link(host: &str, pin: &str) -> Result<String, String> {
     let s = saved();
-    let id: [u8; 8] = B64.decode(&s.account_id).ok().and_then(|v| v.try_into().ok()).ok_or("Sign in to PlayStation Network first.")?;
-    let pin: u32 = pin.trim().replace(' ', "").parse().map_err(|_| "The PIN is the 8 digits the PS5 shows.")?;
+    let id = psn::parse_account_id(&s.account_id).ok_or("Sign in to PlayStation Network first.")?;
+    let pin = psn::pin_of(pin).ok_or("The PIN is the 8 digits the PS5 shows.")?;
     let (tx, rx) = std::sync::mpsc::channel();
     let log = Arc::new(Mutex::new(Vec::<String>::new()));
     let l = log.clone();
@@ -507,13 +431,7 @@ pub fn link(host: &str, pin: &str) -> Result<String, String> {
     match res {
         Ok(ps::RegistResult::Done(reg)) => {
             let mut s = saved();
-            s.console = Some(Console {
-                host: host.to_string(),
-                nickname: reg.nickname.clone(),
-                regist_key: B64.encode(reg.regist_key),
-                rp_key: B64.encode(reg.rp_key),
-                mac: B64.encode(reg.mac),
-            });
+            s.console = Some(Console::new(host, &reg.nickname, &reg.mac, &reg.regist_key, &reg.rp_key));
             set_error("");
             save(&s);
             Ok(reg.nickname)
@@ -572,11 +490,10 @@ impl Drop for Ps5Capture {
 }
 
 /// The picture into the app: every frame as YUY2 for the preview (at the preview rate) and as RGBA
-/// for the reading (at the capture rate). The colour is BT.709 studio range once the PS5's own
-/// second studio range is stretched out (play::i420_to_yuy2).
+/// for the reading (at the capture rate, or the stream's own: stream.rs). The colour is BT.709
+/// studio range once the PS5's own second studio range is stretched out (play::i420_to_yuy2).
 struct ToShared {
-    shared: Arc<Shared>,
-    times: Mutex<(Instant, Instant)>,
+    out: Out,
     state: Mutex<Option<ps::Event>>,
     /// the frame for reading, waiting for the converter (see `Reading`)
     reading: Arc<Reading>,
@@ -823,7 +740,7 @@ pub fn start(shared: Arc<Shared>) -> Ps5Capture {
         let host = state.as_ref().map(|f| f.host.clone()).unwrap_or(c.host.clone());
         if state.as_ref().is_some_and(|f| !f.on) {
             set(format!("Waking {} …", c.nickname));
-            if let Some(cred) = ps::credential(&rk) {
+            if let Some(cred) = psn::credential(&rk) {
                 let _ = ps::wakeup(&host, cred);
             }
             let t = Instant::now();

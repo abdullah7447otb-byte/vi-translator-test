@@ -41,16 +41,12 @@ pub fn message_context(b: &Bubble) -> Option<String> {
     Some(format!("A text message to the player's character, from: {name}"))
 }
 
+/// A pixel of the picture; one outside it (a box at the picture's edge, looked round past it) is black.
 fn px(rgba: &[u8], fw: u32, x: u32, y: u32) -> [u8; 3] {
-    // (outside the picture reads as black: a word's box overshoots its text by a pixel or two, and a
-    // bubble at the picture's bottom edge had the reading index past the end and panic)
-    if x >= fw {
-        return [0, 0, 0];
-    }
-    let i = (y as usize * fw as usize + x as usize) * 4;
-    match rgba.get(i..i + 3) {
-        Some(p) => [p[0], p[1], p[2]],
-        None => [0, 0, 0],
+    let i = ((y as usize * fw as usize) + x as usize) * 4;
+    match (x < fw, rgba.get(i..i + 3)) {
+        (true, Some(p)) => [p[0], p[1], p[2]],
+        _ => [0, 0, 0],
     }
 }
 
@@ -399,7 +395,7 @@ fn off_blend(p: [u8; 3], a: [u8; 3], b: [u8; 3]) -> f64 {
 /// A message's lines with its emojis put in their places as words ("⟦1⟧", numbered in reading
 /// order): in the line they sit in, after the words left of them; one under the text, a line of
 /// its own. `emoji` in frame pixels, the words in the bubble's crop (its top left at `origin`).
-fn with_emojis(mut lines: Vec<Vec<Word>>, emoji: &[(u32, u32, u32, u32)], origin: (u32, u32)) -> Vec<Vec<Word>> {
+pub(crate) fn with_emojis(mut lines: Vec<Vec<Word>>, emoji: &[(u32, u32, u32, u32)], origin: (u32, u32)) -> Vec<Vec<Word>> {
     for (i, e) in emoji.iter().enumerate() {
         let r = (e.0 - origin.0, e.1 - origin.1, e.2, e.3);
         let mid = r.1 + r.3 / 2;

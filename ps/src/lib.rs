@@ -5,6 +5,8 @@
 //! Callbacks run on chiaki's own threads.
 
 pub mod hwdec;
+// (the picture's decoders: their own crate, decode/)
+pub use vi_translator_decode as decode;
 pub mod play;
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -205,7 +207,8 @@ pub fn broadcast_addresses() -> Vec<std::net::Ipv4Addr> {
     out
 }
 
-/// Wakes the PS5 at `host` from rest mode (`credential`: [`Console::credential`]).
+/// Wakes the PS5 at `host` from rest mode (`credential`: its registration key's number,
+/// `vi_translator_psn::credential`).
 pub fn wakeup(host: &str, credential: u64) -> Result<(), Error> {
     init()?;
     let host = CString::new(host).map_err(|_| Error("bad address".into()))?;
@@ -224,19 +227,6 @@ pub struct Registered {
     pub mac: [u8; 6],
     pub regist_key: [u8; 16],
     pub rp_key: [u8; 16],
-}
-
-impl Registered {
-    /// The number the PS5 wakes up for: its registration key, written in hex.
-    pub fn credential(&self) -> Option<u64> {
-        credential(&self.regist_key)
-    }
-}
-
-/// The wake-up number of a registration key (hex text, padded with zero bytes).
-pub fn credential(regist_key: &[u8; 16]) -> Option<u64> {
-    let end = regist_key.iter().position(|b| *b == 0).unwrap_or(regist_key.len());
-    u64::from_str_radix(std::str::from_utf8(&regist_key[..end]).ok()?, 16).ok()
 }
 
 /// How registering ended.
@@ -513,14 +503,6 @@ mod tests {
     #[test]
     fn the_library_starts() {
         init().expect("chiaki_lib_init");
-    }
-
-    #[test]
-    fn the_wake_up_number_is_the_key_in_hex() {
-        let mut k = [0u8; 16];
-        k[..8].copy_from_slice(b"1a2b3c4d");
-        assert_eq!(credential(&k), Some(0x1a2b3c4d));
-        assert_eq!(credential(&[0u8; 16]), None);
     }
 
     /// (on a home network with a PlayStation: `cargo test -p vi-translator-ps -- --ignored --nocapture`)

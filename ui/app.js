@@ -40,6 +40,7 @@ function openTab(name) {
   document.body.dataset.tab = name;
   editingChanged();
   if (name === "show" && cfg) { updateLan(); updateTvs(); } // (at once, not at the next 3-second refresh)
+  if (name === "debug" && cfg) { loadRecordings(); updateVideo(); }
   // (the look previews are measured, so drawn once their tab shows: the language or style may have changed)
   if (name === "profile" && cfg) drawLookPreviews($("profile-form"));
 }
@@ -191,20 +192,35 @@ function drawLayer() {
     // (one bad card or button must not blank the page's layer and every area with it)
     console.error("renderScreen", err);
   }
-  // (a card beside the game — the corner's actions, the car card — replaces nothing: the subtitles,
-  // the instructions and the phone go on showing with it, as on the overlays)
-  if (screen.layout && !screen.layout.beside) {
-    for (const a of cfg.areas) layer.appendChild(areaBox(a));
-    return;
-  }
-  const k = shown.h / 1080;
-  if (checkMode) checkOverlay(layer, shown.w, shown.h);
+  // (the phone's bubbles, a page up or not — a chat with a map pin picked shows the game's button bar, a page)
   if (overlays && phoneNow) {
     const ph = document.createElement("div");
     Object.assign(ph.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
     layer.appendChild(ph);
     AS.renderPhone(ph, phoneNow);
   }
+  // (GTA VI's help box, top left: its translation right under it)
+  if (overlays && helpNow && !screen.layout) {
+    const hp = document.createElement("div");
+    Object.assign(hp.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
+    layer.appendChild(hp);
+    AS.renderHelp(hp, helpNow);
+  }
+  // (the game's buttons bottom right, translated: beside whatever else is up)
+  if (overlays && buttonsNow) {
+    const bt = document.createElement("div");
+    Object.assign(bt.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
+    layer.appendChild(bt);
+    AS.renderButtons(bt, buttonsNow, cfg.profile_opts);
+  }
+  // (a card beside the game — the car card — replaces nothing: the subtitles and the instructions go on
+  // showing with it, as on the overlays)
+  if (screen.layout && !screen.layout.beside) {
+    for (const a of cfg.areas) if (!a.unlisted) layer.appendChild(areaBox(a));
+    return;
+  }
+  const k = shown.h / 1080;
+  if (checkMode) checkOverlay(layer, shown.w, shown.h);
   // Every area's translation now shown, for the ones that ride above stacked lines (AS.ridePlace),
   // and a hidden box to measure them in.
   const shownNow = {};
@@ -214,6 +230,8 @@ function drawLayer() {
   const probe = document.createElement("div");
   layer.appendChild(probe);
   for (const a of cfg.areas) {
+    // (a part of the game the app reads by itself, GTA VI's help box: its translation shown, but no region to edit)
+    if (a.unlisted && !(a.enabled && overlays && (shownNow[a.id] || lastSeen[a.id]))) continue;
     const px = { x: a.x * shown.w, y: a.y * shown.h, w: a.w * shown.w, h: a.h * shown.h };
     // Arabic region (same placement maths as the real overlay). Drag it to place the Arabic anywhere.
     if (a.enabled) {
@@ -240,12 +258,14 @@ function drawLayer() {
         AS.renderBox(box, segs, L.style, k, a.font_scale, L.placement, L.area, 0);
         if (AS.atText(L.placement)) AS.placeAtText(box, L.placement, null, 0, shown.w, shown.h, r.x, r.y, px.w, px.h, null);
       }
-      band.insertAdjacentHTML("beforeend", `<div class="tag">${AS.esc(t("Translation · {name}", { name: a.name }))}</div>`);
-      addHandles(band, a, "out");
-      band.addEventListener("mousedown", (e) => startDrag(e, a, "move", "out"));
+      if (!a.unlisted) {
+        band.insertAdjacentHTML("beforeend", `<div class="tag">${AS.esc(t("Translation · {name}", { name: a.name }))}</div>`);
+        addHandles(band, a, "out");
+        band.addEventListener("mousedown", (e) => startDrag(e, a, "move", "out"));
+      }
       layer.appendChild(band);
     }
-    layer.appendChild(areaBox(a));
+    if (!a.unlisted) layer.appendChild(areaBox(a));
   }
 }
 
@@ -422,6 +442,11 @@ async function loadWindows() {
     const full = w.process ? `${w.title}  —  ${w.process}` : w.title;
     add(wg, iso(w.process ? `${short(w.title)}  —  ${short(w.process, 24)}` : short(w.title)), w.title, full);
   }
+  // (a video or a recording playing from the Debug tab)
+  if (cfg.window_title.startsWith(VIDEO_PREFIX)) {
+    const g = group(t("Debug"));
+    add(g, `🎞 ${iso(short(videoName(cfg.window_title)))}`, cfg.window_title, cfg.window_title.slice(VIDEO_PREFIX.length));
+  }
   if (cfg.window_title && !values.includes(cfg.window_title)) {
     sel.insertBefore(opt(t("{title}  (not available now)", { title: iso(short(cfg.window_title)) }), cfg.window_title,
                          t("{title}  (not available now)", { title: cfg.window_title })), sel.firstChild);
@@ -575,8 +600,9 @@ function xboxConsoleStep(err) {
 function xboxChosen(s, err) {
   const name = s.console.name || "Xbox";
   const quality = el("select", { id: "xbox-quality" }, el("option", { value: "1080" }, "1080p"), el("option", { value: "720" }, "720p"));
-  quality.value = String(s.resolution || 1080);
-  quality.addEventListener("change", () => invoke("xbox_set_resolution", { resolution: +quality.value }));
+  // (Streaming's "Stream resolution (Xbox)" too; the stream starts again with it)
+  quality.value = String(cfg.xbox_resolution === 720 ? 720 : 1080);
+  quality.addEventListener("change", () => { cfg.xbox_resolution = +quality.value; save(false); renderStreaming(); });
   // the Xbox's sound on this PC: on or off, and its volume (heard at once)
   const on = el("input", { type: "checkbox", id: "xbox-sound" });
   on.checked = s.sound !== false;
@@ -1495,39 +1521,10 @@ setInterval(() => { if (cfg && document.body.dataset.tab === "show") updateVcam(
 // (false on a build without the free offline translator, the Intel Mac app's: "local" then means the
 // reviewed translations only, as on the phone apps)
 let hasOffline = true;
-const ENGINES = [
-  { id: "local", name: "Local (offline)", badge: "Free", d: "Runs on this PC. No account or internet after a one-time ~110 MB download per language. Basic, literal quality. Not every language has one." },
-  { id: "deepl", name: "DeepL", badge: "Free tier", d: "Very good quality. The free API plan includes 500,000 characters a month." },
-  { id: "azure", name: "Microsoft Azure Translator", badge: "Free tier", d: "Good quality. The free tier includes 2 million characters a month." },
-  { id: "google", name: "Google Cloud Translation", badge: "Free tier", d: "Good quality. Around 500,000 free characters a month." },
-  { id: "libre", name: "LibreTranslate", badge: "Free / self-hosted", d: "Open source. Use your own server or a hosted one." },
-  { id: "claude", name: "Claude (Anthropic)", badge: "≈ $1 per game", d: "Best with slang, jokes and context. Can use a dialect. Paid per use." },
-  { id: "openai", name: "ChatGPT (OpenAI)", badge: "≈ $1 per game", d: "Natural translations with context, like Claude. Can use a dialect. Paid per use." },
-  // (macOS 26 or later only: shown when the app's helper says this Mac has it; see appleStatus)
-  { id: "apple", name: "Apple (on this Mac, offline)", badge: "Free", d: "Apple's own translation, on this Mac's Neural Engine: no account, no internet once its language is downloaded. Usually more natural than the local one. If it fails on a line, the local translator takes it.", apple: true },
-];
-// Apple's translation on this Mac: "installed", "supported" (its language to download first), or none
-let appleStatus = "missing";
-const ENGINE_FIELDS = {
-  local: [],
-  deepl: [["deepl_key", "DeepL API key", "password", "Free keys end in :fx"]],
-  azure: [["azure_key", "Azure Translator key", "password"], ["azure_region", "Region (e.g. westeurope)", "text", "Leave empty for a global resource"]],
-  google: [["google_key", "Google Cloud API key", "password"]],
-  libre: [["libre_url", "Server URL", "text"], ["libre_key", "API key (if the server needs one)", "password"]],
-  claude: [
-    ["claude_key", "Anthropic API key", "password"],
-    ["claude_model", "Model", "select", null, [["claude-haiku-5-5", "Claude Haiku 5.5 — cheapest, fast"], ["claude-sonnet-5-5", "Claude Sonnet 5.5 — better"], ["claude-opus-5-5", "Claude Opus 5.5 — best, ~40× Haiku's price"]]],
-    ["dialect", "Arabic variety", "select", null, [["msa", "Modern Standard (الفصحى)"], ["egyptian", "Egyptian (مصري)"], ["gulf", "Gulf (خليجي)"], ["levantine", "Levantine (شامي)"], ["saudi", "Saudi (سعودي)"]]],
-    ["llm_notes", "Your notes for the model", "textarea", "Optional. Names, places, terms or a tone to keep the same, one per line. They are sent with every line the model translates (ready translations don't use them)."],
-  ],
-  openai: [
-    ["openai_url", "Server address (a model on this computer: leave empty for OpenAI)", "text", "Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1. Free and offline; no key needed. On a 16 GB Mac: gemma4:12b-it-qat, about 0.5–1.5 s a line while you play. A smaller model is smoother, a bigger one translates better."],
-    ["openai_key", "OpenAI API key", "password"],
-    ["openai_model", "Model", "select", null, [["gpt-6-luna", "GPT-6 Luna — cheapest, fast"], ["gpt-6.1-terra", "GPT-6.1 Terra — better"], ["gpt-6.2-sol", "GPT-6.2 Sol — best, ~20× Luna's price"]]],
-    ["dialect", "Arabic variety", "select", null, [["msa", "Modern Standard (الفصحى)"], ["egyptian", "Egyptian (مصري)"], ["gulf", "Gulf (خليجي)"], ["levantine", "Levantine (شامي)"], ["saudi", "Saudi (سعودي)"]]],
-    ["llm_notes", "Your notes for the model", "textarea", "Optional. Names, places, terms or a tone to keep the same, one per line. They are sent with every line the model translates (ready translations don't use them)."],
-  ],
-};
+// The translation services, and each one's own settings (its key, model …): the core's settings schema
+// (useSchema), as the phone apps have them.
+let ENGINES = [];
+let ENGINE_ITEMS = [];
 
 let LANGS = [];
 
@@ -1598,8 +1595,9 @@ function renderEngines() {
   box.innerHTML = "";
   const form = document.createElement("div");
   form.className = "form";
-  // (the Arabic variety only applies to Arabic)
-  for (const [key, label, type, help, options] of (ENGINE_FIELDS[cfg.engine] || []).filter((f) => f[0] !== "dialect" || (cfg.target_lang || "ar") === "ar")) {
+  // (the chosen service's: the schema's conditions; the Arabic variety only applies to Arabic)
+  for (const it of ENGINE_ITEMS.filter((i) => holds(i.when))) {
+    const [key, label, type, help, options] = [it.key, it.label, it.kind, it.help, (it.options || []).map((o) => [o.value, o.label])];
     const f = document.createElement("div");
     f.className = "field";
     f.innerHTML = `<label>${t(label)}</label>`;
@@ -1616,7 +1614,7 @@ function renderEngines() {
     } else if (type === "textarea") {
       input = document.createElement("textarea");
       input.rows = 4;
-      input.maxLength = 1500;
+      input.maxLength = it.max_len || 1500;
       input.spellcheck = false;
       input.dir = "auto";
     } else {
@@ -1676,15 +1674,11 @@ function renderEngines() {
 
 // ------------------------------------------------------------------------------------- areas
 
-const PLACEMENTS = [["under_text", "Below the game's text box (same left edge, at most its width)"], ["above_text", "Just above the game's text (centred on it)"], ["above", "Above the area"], ["below", "Below the area"], ["right", "To the right"], ["left", "To the left"], ["over", "On top of the area"], ["custom", "Custom position (drag it in the preview)"]];
-// Where the Arabic box sits inside its region (preset placements).
-const TEXT_POS = [
-  ["", "Automatic for this placement"],
-  ["top-left", "Top left"], ["top-center", "Top centre"], ["top-right", "Top right"],
-  ["middle-left", "Middle left"], ["middle-center", "Middle centre"], ["middle-right", "Middle right"],
-  ["bottom-left", "Bottom left"], ["bottom-center", "Bottom centre"], ["bottom-right", "Bottom right"],
-];
-const POS_LABELS = { x: "Left %", y: "Top %", w: "Width %", h: "Height %" }; // (translated where drawn)
+// A read area's choices: where its translation goes, where the box sits in its region (preset placements),
+// its position fields' names (translated where drawn): the core's settings schema (useSchema).
+let PLACEMENTS = [];
+let TEXT_POS = [];
+let POS_LABELS = { x: "Left %", y: "Top %", w: "Width %", h: "Height %" };
 const OUT_KEYS = { x: "out_x", y: "out_y", w: "out_w", h: "out_h" };
 
 // Four percent inputs for a rectangle stored as fractions under the given keys.
@@ -1705,27 +1699,25 @@ function bindPosGrid(card, a, keys, cls) {
 }
 
 // How an area's translation comes on screen (config.rs AreaFx): kept for every profile, built-in
-// ones too (whose areas can't be changed: data-more keeps these on), by area id.
-const FADES = [0, 100, 150, 250, 400, 600];
+// ones too (whose areas can't be changed: data-more keeps these on), by area id. Its items are the core's
+// settings schema's (useSchema): one for a look of the profile is greyed out with the other, with its note.
+let FX_ITEMS = [];
 function fxFields(a) {
   const fx = AS.fxOf(cfg.fx_view || cfg.area_fx, a.id);
   const cover = AS.coverLook(cfg.profile_opts);
-  const dis = cover ? "" : "disabled";
   return `
       <div class="sub">${t("Showing the translation")}</div>
-      <label class="check"><input type="checkbox" class="fx-min" data-more="1" ${fx.cover_min ? "checked" : ""} ${dis}/> ${t("Black box at least as big as the game's text")}</label>
-      <label class="check"><input type="checkbox" class="fx-early" data-more="1" ${fx.cover_early ? "checked" : ""} ${dis}/> ${t("Black box as soon as the text appears, before its translation")}</label>
-      ${cover ? "" : `<p class="muted small">${t("The black box is for the look \"Over the game's text\" (Game profile).")}</p>`}
-      <label class="check"><input type="checkbox" class="fx-stack" data-more="1" ${fx.stack_up && !a.needs_box ? "checked" : ""} ${a.needs_box ? "disabled" : ""}/> ${t("Lines stack up from the bottom line: the lines above are read only when the bottom one is there")}</label>
-      ${a.needs_box ? `<p class="muted small">${t("Not for an area in the game's own box: its text sits at the top of the area, and read from the bottom line up it would never be read.")}</p>` : ""}
-      <label class="check"><input type="checkbox" class="fx-ride" data-more="1" ${fx.ride ? "checked" : ""} ${cover ? "disabled" : ""}/> ${t("Right above the stacked lines, moving up with them (with the subtitles and the bottom instructions as one block)")}</label>
-      ${cover ? `<p class="muted small">${t("Moving above the lines is for the look \"Above the game's text\" (Game profile).")}</p>` : ""}
-      <label class="check"><input type="checkbox" class="fx-accent" data-more="1" ${fx.accent ? "checked" : ""}/> ${t("A border in Vice City colours, to tell it apart")}</label>
-      <label class="check"><input type="checkbox" class="fx-reviewed" data-more="1" ${fx.reviewed_only ? "checked" : ""}/> ${t("Only reviewed translations: a reading that matches none isn't shown")}</label>
-      <div class="row field inline-label">
-        <label>${t("Fade in")}</label>
-        <select class="fx-fade grow" data-more="1">${FADES.map((ms) => `<option value="${ms}" ${fx.fade_ms === ms ? "selected" : ""}>${ms ? `${ms} ms` : t("Off")}</option>`).join("")}</select>
+      ${FX_ITEMS.map((it) => {
+        const off = (it.look === "cover" && !cover) || (it.look === "above" && cover);
+        const note = off && it.off_note ? `<p class="muted small">${t(it.off_note)}</p>` : "";
+        if (it.kind === "select") {
+          return `<div class="row field inline-label">
+        <label>${t(it.label)}</label>
+        <select class="fx grow" data-key="${it.key}" data-more="1">${it.options.map((o) => `<option value="${o.value}" ${fx[it.key] === o.value ? "selected" : ""}>${t(o.label)}</option>`).join("")}</select>
       </div>`;
+        }
+        return `<label class="check"><input type="checkbox" class="fx" data-key="${it.key}" data-more="1" ${fx[it.key] ? "checked" : ""} ${off ? "disabled" : ""}/> ${t(it.label)}</label>${note}`;
+      }).join("\n      ")}`;
 }
 function bindFx(c, a) {
   const set = (k, v) => {
@@ -1737,19 +1729,16 @@ function bindFx(c, a) {
     cfg.fx_view[a.id] = Object.assign(AS.fxOf(cfg.fx_view, a.id), { [k]: v });
     save();
   };
-  c.querySelector(".fx-min").addEventListener("change", (e) => set("cover_min", e.target.checked));
-  c.querySelector(".fx-early").addEventListener("change", (e) => set("cover_early", e.target.checked));
-  c.querySelector(".fx-fade").addEventListener("change", (e) => set("fade_ms", Number(e.target.value)));
-  c.querySelector(".fx-stack").addEventListener("change", (e) => set("stack_up", e.target.checked));
-  c.querySelector(".fx-ride").addEventListener("change", (e) => set("ride", e.target.checked));
-  c.querySelector(".fx-accent").addEventListener("change", (e) => set("accent", e.target.checked));
-  c.querySelector(".fx-reviewed").addEventListener("change", (e) => set("reviewed_only", e.target.checked));
+  for (const el of c.querySelectorAll(".fx[data-key]")) {
+    el.addEventListener("change", (e) => set(el.dataset.key, el.type === "checkbox" ? e.target.checked : Number(e.target.value)));
+  }
 }
 
 function renderAreas() {
   const list = $("area-list");
   list.innerHTML = "";
-  for (const a of cfg.areas) {
+  // (not the game's parts the app reads by itself, GTA VI's help box: switched in Game pages)
+  for (const a of cfg.areas.filter((x) => !x.unlisted)) {
     const c = document.createElement("div");
     c.className = `card${a.id === selected ? " selected" : ""}`;
     c.dataset.id = a.id;
@@ -1771,11 +1760,11 @@ function renderAreas() {
         <select class="bgm grow">${[["", "Its text style's box"], ["none", "None — outlined text, like game subtitles"], ["game", "Game-style dark box"]]
           .map(([v, txt]) => `<option value="${v}" ${(a.background || "") === v ? "selected" : ""}>${t(txt)}</option>`).join("")}</select>
       </div>
-      <label class="check"><input type="checkbox" class="ms" ${a.match_size !== false ? "checked" : ""}/> ${t("Match the game's text size")}</label>
+      ${readerField(["area:" + a.id])}
       <label class="check"><input type="checkbox" class="co" ${a.centered_only ? "checked" : ""}/> ${t("Only text centred in the picture (subtitles)")}</label>
       ${fxFields(a)}
       <div class="row field inline-label">
-        <label>${a.match_size !== false ? t("Fine-tune") : t("Text size")}</label>
+        <label class="fsl">${a.match_size !== false ? t("Fine-tune") : t("Text size")}</label>
         <input type="range" class="fs" ${rangeAttrs(a.font_scale, 0.5, 2, 0.05)} />
         <span class="val fsv">${Math.round(a.font_scale * 100)}%</span>
       </div>
@@ -1799,6 +1788,7 @@ function renderAreas() {
     c.addEventListener("mousedown", () => { if (selected !== a.id) { selected = a.id; highlightCards(); drawLayer(); } });
     c.querySelector(".en").addEventListener("change", (e) => { a.enabled = e.target.checked; setShown("area", a.id, a.enabled); renderPages(); save(); });
     c.querySelector(".nm").addEventListener("input", (e) => { a.name = e.target.value; save(); });
+    bindReaders(c);
     c.querySelector(".pl").addEventListener("change", (e) => {
       if (e.target.value === "custom") toCustom(a); // start the custom region where the Arabic is now
       else a.placement = e.target.value;
@@ -1817,7 +1807,6 @@ function renderAreas() {
     const det = c.querySelector(".area-style");
     det.addEventListener("toggle", () => { if (det.open) styleOpen.add(a.id); else styleOpen.delete(a.id); });
     renderStyleForm(det.querySelector(".form"), a);
-    c.querySelector(".ms").addEventListener("change", (e) => { a.match_size = e.target.checked; renderAreas(); save(); });
     c.querySelector(".co").addEventListener("change", (e) => { a.centered_only = e.target.checked; save(); });
     bindFx(c, a);
     const ff = c.querySelector(".ff");
@@ -1878,15 +1867,9 @@ $("add-area-2").addEventListener("click", addArea);
 const fitsLang = (f) => (f.covers || []).includes(cfg.target_lang || "ar");
 const langNative = () => (LANGS.find((l) => l.code === (cfg.target_lang || "ar")) || { native: "العربية" }).native;
 let FONT_LIST = [];
-// Free Arabic fonts shipped with the app (ui/fonts, SIL Open Font License).
-const BUNDLED_FONTS = [
-  { name: "Lalezar", note: "heavy display, great for game titles" },
-  { name: "Changa", note: "bold geometric" },
-  { name: "Cairo", note: "clean, many weights" },
-  { name: "Tajawal", note: "clean text" },
-  { name: "Noto Sans Arabic Medium", note: "like GTA VI's subtitles" },
-  { name: "Noto Sans Arabic Condensed", note: "narrow, like GTA VI's menu headings and tabs" },
-];
+// Free Arabic fonts shipped with the app (ui/fonts, SIL Open Font License), with what each is good for: the core's
+// settings schema (useSchema).
+let BUNDLED_FONTS = [];
 
 /** A font name as a CSS font-family value (a quoted string): for `el.style.fontFamily` only. */
 const fontCss = (name) => JSON.stringify(String(name || ""));
@@ -1915,21 +1898,9 @@ function fontOptions(current, defaultLabel) {
   return html;
 }
 
-const STYLE_FIELDS = [
-  ["font_family", "Font", "font"],
-  ["font_size", "Text size (px at 1080p; scales with the game window)", "size", 10, 96, 1],
-  ["bold", "Bold", "check"],
-  ["line_height", "Line spacing", "range", 1, 2.2, 0.05],
-  ["text_color", "Text color", "color"],
-  ["keep_colors", "Color highlighted words like the game does", "check"],
-  ["bg_color", "Box color", "color"],
-  ["bg_opacity", "Box opacity", "range", 0, 1, 0.05],
-  ["padding", "Box padding", "range", 0, 30, 1],
-  ["radius", "Box corner roundness", "range", 0, 30, 1],
-  ["outline_color", "Text outline color", "color"],
-  ["outline_width", "Text outline width", "range", 0, 6, 0.5],
-  ["shadow", "Text shadow", "check"],
-];
+// A read area's text style (config.rs Style; its font is chosen on its card): [key, label, kind, min, max, step],
+// the core's settings schema (useSchema).
+let STYLE_FIELDS = [];
 
 // Read areas whose Text style section is open (kept open when the list is drawn again).
 const styleOpen = new Set();
@@ -1956,16 +1927,29 @@ function renderStyleForm(form, a) {
       f.innerHTML = `<label>${t(label)}</label><div class="inline"><input type="range" ${rangeAttrs(s[key], min, max, step)} />
         <input type="number" min="${min}" max="${max}" step="${step}" value="${AS.esc(s[key])}" style="width:72px" /><span class="val" style="min-width:18px">px</span></div>`;
       const [range, num] = f.querySelectorAll("input");
-      // the text size, while the area matches the game's: the game's size is used (its Fine-tune
-      // changes it), so this one is greyed out and says so
-      if (key === "font_size" && a.match_size !== false) {
-        range.disabled = num.disabled = true;
-        range.dataset.matched = num.dataset.matched = "1"; // (lockControls keeps them off)
-        f.style.opacity = "0.55";
-        f.insertAdjacentHTML("beforeend", `<div class="muted small" style="margin:4px 0 0">${t("Follows the game's text size. Change it with Fine-tune above, or untick “Match the game's text size”.")}</div>`);
+      // the text size: "Match the game's text size" just above it, and a size picked here unticks it (the size
+      // picked is the one used from then on)
+      let unmatch = () => {};
+      if (key === "font_size") {
+        const ms = document.createElement("label");
+        ms.className = "check";
+        ms.innerHTML = `<input type="checkbox" class="ms" ${a.match_size !== false ? "checked" : ""}/> ${t("Match the game's text size")}`;
+        f.prepend(ms);
+        const box = ms.querySelector("input");
+        // (the card's size slider: the game's size fine-tuned while matching, the text's own size otherwise)
+        const card = form.closest(".card");
+        const sizeLabel = () => card?.querySelector(".fsl") && (card.querySelector(".fsl").textContent = a.match_size !== false ? t("Fine-tune") : t("Text size"));
+        box.addEventListener("change", (e) => { a.match_size = e.target.checked; sizeLabel(); drawLayer(); save(); });
+        unmatch = () => {
+          if (a.match_size === false) return;
+          a.match_size = false;
+          box.checked = false;
+          sizeLabel();
+        };
       }
-      range.addEventListener("input", () => { const v = rangeMoved(range, min, max, step); num.value = v; setStyle(key, v); });
+      range.addEventListener("input", () => { unmatch(); const v = rangeMoved(range, min, max, step); num.value = v; setStyle(key, v); });
       num.addEventListener("change", () => {
+        unmatch();
         const v = Math.min(Math.max(Number(num.value) || s[key], min), max);
         num.value = range.value = v;
         setStyle(key, v);
@@ -2028,7 +2012,7 @@ function rangeMoved(input, min, max, step) {
 }
 
 // The preview's fps badge: shown or not, and which corner (Show on → Preview).
-const FPS_CORNERS = [["top-left", "Top left"], ["top-right", "Top right"], ["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]];
+let FPS_CORNERS = []; // (the core's settings schema: useSchema)
 function applyFpsBadge() {
   const corner = FPS_CORNERS.some(([v]) => v === cfg.fps_corner) ? cfg.fps_corner : "top-right";
   $("fps").dataset.corner = corner;
@@ -2094,17 +2078,22 @@ $("phone-display")?.addEventListener("change", (e) => { cfg.phone_display = e.ta
 $("phone-look")?.addEventListener("change", (e) => { cfg.phone_look = e.target.value; save(false); });
 $("cards-place")?.addEventListener("change", (e) => { cfg.cards_in_place = e.target.value === "inplace"; save(false); });
 
+// Source → Timing's items: the core's settings schema (useSchema).
+let TIMING_ITEMS = [];
 function renderTiming() {
   const form = $("timing-form");
   form.innerHTML = "";
-  // the 4K picture: a 4K capture card runs at 4K, and the app's picture is shown at up to 3840 wide
-  const k4 = document.createElement("div");
-  k4.className = "field";
-  // (flex: a form's labels are blocks, which would leave the box at the top of the line, above the words)
-  k4.innerHTML = `<label class="check" style="display:flex;color:var(--text);font-weight:600"><input type="checkbox" ${cfg.picture_4k === true ? "checked" : ""}/> ${t("4K picture")}</label>
-    <div class="muted small" style="margin:4px 0 0">${t("A 4K capture card runs at 4K, and the picture in this app is shown in 4K (also a 4K game window). For playing on this app's picture on a 4K screen. Needs a strong PC; text is read either way.")}</div>`;
-  k4.querySelector("input").addEventListener("change", (e) => { cfg.picture_4k = e.target.checked; save(false); });
-  form.appendChild(k4);
+  // the core's settings schema (useSchema): the 4K picture (a 4K capture card runs at 4K, and the app's picture is
+  // shown at up to 3840 wide), then the frame rates and the reading's timing
+  for (const it of TIMING_ITEMS.filter((i) => i.kind === "check")) {
+    const k4 = document.createElement("div");
+    k4.className = "field";
+    // (flex: a form's labels are blocks, which would leave the box at the top of the line, above the words)
+    k4.innerHTML = `<label class="check" style="display:flex;color:var(--text);font-weight:600"><input type="checkbox" ${cfg[it.key] === true ? "checked" : ""}/> ${t(it.label)}</label>
+    ${it.help ? `<div class="muted small" style="margin:4px 0 0">${t(it.help)}</div>` : ""}`;
+    k4.querySelector("input").addEventListener("change", (e) => { cfg[it.key] = e.target.checked; save(false); });
+    form.appendChild(k4);
+  }
   // Performance mode: how hard the app works (load.rs)
   const pm = document.createElement("div");
   pm.className = "field";
@@ -2123,15 +2112,9 @@ function renderTiming() {
     <div class="muted small" style="margin:4px 0 0">${AS.esc(t("Automatic on this computer: {n} threads ({cores} cores). A computer with 8 cores or fewer, like a 4-core laptop, gets 2, so the picture keeps its share.", { n: (navigator.hardwareConcurrency || 4) <= 8 ? 2 : 4, cores: navigator.hardwareConcurrency || "?" }))}</div>`;
   th.querySelector("select").addEventListener("change", (e) => { cfg.ort_threads = +e.target.value; save(false); });
   form.appendChild(th);
-  const fields = [
-    ["capture_fps", "Frames captured for reading text (per second)", 1, 60, 1, "Full-size frames used for reading text, game pages and saved frames. Also how often the pause menu checks whether its text changed. 12 is plenty; more costs CPU, especially at 4K. From OBS, about 12 is the most it can deliver."],
-    ["preview_fps", "Live preview frame rate (per second)", 5, 60, 5, "Only the picture in this app (small frames, made only while it's visible). Doesn't change how text is read."],
-    ["interval_ms", "How often areas are read (ms)", 16, 1000, 2, "Lower = faster reaction, more CPU."],
-    ["stable_ms", "Wait for text to settle before translating (ms)", 0, 1500, 10, "Avoids translating half-faded lines."],
-    ["clear_after_ms", "Treat the English as gone after (ms)", 50, 3000, 10, "Ignores short OCR blinks. The translation then stays as long as the English was on screen, and switches to the next line as soon as it is ready."],
-  ];
-  // The last three: the game profile's timing unless the player chose their own (Config::timing).
-  const TIMED = ["interval_ms", "stable_ms", "clear_after_ms"];
+  const fields = TIMING_ITEMS.filter((i) => i.kind === "range").map((i) => [i.key, i.label, i.min, i.max, i.step, i.help]);
+  // The timed ones: the game profile's timing unless the player chose their own (Config::timing).
+  const TIMED = TIMING_ITEMS.filter((i) => i.timed).map((i) => i.key);
   const game = activeProfile()?.timing || {};
   const gameHas = TIMED.some((k) => game[k] > 0);
   const inUse = (k) => (cfg.timing_custom === true || !(game[k] > 0) ? cfg[k] : game[k]);
@@ -2156,6 +2139,70 @@ function renderTiming() {
   }
   // (always a way back: without the game's own timing, to the app's)
   if (cfg.timing_custom === true) renderTimingReset(form, gameHas);
+}
+
+// Source → Streaming: Remote Play's stream (the PS5 and the Xbox in the app), drawn from the core's settings schema
+// (its "streaming" section: switches and choices, each with its note). The stream starts again by itself when a
+// setting it starts with changes (stream.rs).
+let STREAM_ITEMS = [];
+function renderStreaming() {
+  renderItems("stream-form", STREAM_ITEMS);
+}
+
+// Each read area's and game page's text reader, chosen on its own item (the core's settings schema: `readers`, its
+// label, choices and what's read with PaddleOCR unless chosen; config.json's `readers`). None: this build has only
+// the system's reader.
+let READERS = null;
+
+/** What reads [key] ("area:<id>", "page:<switch id>", "chat", "bubble"): the player's choice, else the app's. */
+const readerOf = (key) => cfg.readers?.[key] || (READERS?.paddle_by_default.includes(key) ? "paddle" : "system");
+
+/** The text reader's choice for the things [keys] (one item: an area, a game page switch), as a field. */
+function readerField(keys) {
+  if (!READERS || !keys.length) return "";
+  const cur = readerOf(keys[0]);
+  return `<div class="row field inline-label reader-field">
+        <label>${t(READERS.label)}</label>
+        <select class="grow" data-keep data-reader="${AS.esc(keys.join("|"))}">${READERS.options.map((o) => `<option value="${o.value}" ${o.value === cur ? "selected" : ""}>${t(o.label)}</option>`).join("")}</select>
+      </div>`;
+}
+
+/** The text reader fields in [root]: a choice is saved for each of its item's things. */
+function bindReaders(root) {
+  root.querySelectorAll("[data-reader]").forEach((el) => el.addEventListener("change", () => {
+    cfg.readers = cfg.readers || {};
+    for (const k of el.dataset.reader.split("|")) cfg.readers[k] = el.value;
+    save(false);
+  }));
+}
+
+/** A settings schema section's check and select items, drawn into the form with id [formId]. */
+function renderItems(formId, list) {
+  const form = $(formId);
+  if (!form) return;
+  form.innerHTML = "";
+  for (const it of list) {
+    const f = document.createElement("div");
+    f.className = "field";
+    const help = it.help ? `<div class="muted small" style="margin:4px 0 0">${t(it.help)}</div>` : "";
+    if (it.kind === "check") {
+      f.innerHTML = `<label class="check" style="display:flex;color:var(--text);font-weight:600"><input type="checkbox" ${(cfg[it.key] ?? it.default) === true ? "checked" : ""}/> ${t(it.label)}</label>${help}`;
+      f.querySelector("input").addEventListener("change", (e) => { cfg[it.key] = e.target.checked; save(false); });
+    } else if (it.kind === "select") {
+      // (an empty choice is the app's default: the text readers' "")
+      const cur = String(cfg[it.key] === "" ? it.default : (cfg[it.key] ?? it.default));
+      f.innerHTML = `<label>${t(it.label)}</label><select>${(it.options || []).map((o) => `<option value="${o.value}" ${String(o.value) === cur ? "selected" : ""}>${t(o.label)}</option>`).join("")}</select>${help}`;
+      f.querySelector("select").addEventListener("change", (e) => {
+        // (the numbers stay numbers in config.json)
+        cfg[it.key] = typeof it.default === "number" ? Number(e.target.value) : e.target.value;
+        save(false);
+        // (the PS5's and the Xbox's panels show their resolution too)
+        const panel = { ps5_resolution: "ps5-quality", xbox_resolution: "xbox-quality" }[it.key];
+        if (panel && $(panel)) $(panel).value = e.target.value;
+      });
+    } else continue;
+    form.appendChild(f);
+  }
 }
 
 // "Use the game's timing": back to the game profile's own (shown while the player's is in use).
@@ -2328,28 +2375,22 @@ function renderLastSnap() {
   box.querySelector("img").addEventListener("click", () => openSnap(lastSnap));
 }
 
-const GEMINI_MODELS = [
-  ["gemini-nano-banana-2.1", "Nano Banana 2.1 — recommended, about $0.05 a picture"],
-  ["gemini-3-pro-image", "Nano Banana Pro — best text, about $0.13 a picture"],
-  ["gemini-3.1-flash-lite-image", "Nano Banana 2 Lite — fastest, about $0.03 a picture"],
-];
+// The snapshot services beyond the translation services, the ones that read the picture, each one's note and the
+// Gemini models: the core's settings schema (useSchema).
+let SNAP_SERVICES = [];
+let SNAP_READS = [];
+let SNAP_HELP = {};
+let GEMINI_MODELS = [];
 
 function renderSnapForm() {
   const form = $("snap-form");
   const live = ENGINES.find((x) => x.id === cfg.engine);
   const opts = [["", t("Same as live translations ({name})", { name: live ? t(live.name) : cfg.engine })]];
-  for (const e of ENGINES) opts.push([e.id, e.id === "claude" || e.id === "openai" ? t("{name} — reads the picture", { name: t(e.name) }) : t(e.name)]);
-  opts.push(["gemini-image", t("Gemini (Nano Banana) — redraws the picture in the language")]);
-  opts.push(["azure-image", t("Azure image translation — picture in, picture out")]);
+  for (const e of ENGINES) opts.push([e.id, SNAP_READS.includes(e.id) ? t("{name} — reads the picture", { name: t(e.name) }) : t(e.name)]);
+  for (const e of SNAP_SERVICES) opts.push([e.id, t(e.name)]);
   const svc = cfg.snap_service || "";
   const used = svc || cfg.engine;
-  const help = used === "gemini-image"
-    ? t("Google's image model redraws the whole picture with its text in the language: the most natural look. It can change small details (an icon, a number, a car), takes 10–30 s and Google bills about $0.03–0.13 per picture. Needs a Gemini API key from Google AI Studio.")
-    : used === "azure-image"
-    ? t("Azure redraws the picture with the translation. Needs an Azure Translator resource with its own endpoint (https://<name>.cognitiveservices.azure.com) and its key. Billed by Azure per picture.")
-    : used === "claude" || used === "openai"
-      ? t("The picture and the text the app found go to the model in one request: it fixes misread words and translates with the whole screen as context. Uses the key and model from the Translator tab.")
-      : t("Each piece of text is translated on its own, the translation memory first, so the game's words match the subtitles.");
+  const help = t(SNAP_HELP[used] || SNAP_HELP[""] || "");
   form.innerHTML = `
     <div class="field"><label for="snap-service">${t("Service")}</label>
       <select id="snap-service">${opts.map(([v, txt]) => `<option value="${v}" ${v === svc ? "selected" : ""}>${AS.esc(txt)}</option>`).join("")}</select>
@@ -2683,6 +2724,143 @@ setInterval(async () => {
     log({ info: t(tip) });
   }
 }, 30000);
+
+// ------------------------------------------------------------------------------------- the Debug tab
+
+// It shows in development builds, and in a release once developer mode is on: Ctrl+Shift+Alt+D turns it
+// on and off (remembered on this PC).
+let devBuild = false;
+const devModeOn = () => { try { return localStorage.getItem("devMode") === "1"; } catch { return false; } };
+function applyDevMode() {
+  const show = devBuild || devModeOn();
+  $("rail-debug").hidden = !show;
+  if (!show && document.body.dataset.tab === "debug") openTab("source");
+  $("dev-mode-note").textContent = devBuild
+    ? t("A development build: the {debug} tab is always here.", { debug: t("Debug") })
+    : devModeOn()
+      ? t("Developer mode is on. Ctrl+Shift+Alt+D turns it off (the {debug} tab goes).", { debug: t("Debug") })
+      : t("Developer mode is off. Ctrl+Shift+Alt+D turns it on.");
+}
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey && e.shiftKey && e.altKey && e.code === "KeyD")) return;
+  e.preventDefault();
+  const on = !devModeOn();
+  try { localStorage.setItem("devMode", on ? "1" : "0"); } catch {}
+  applyDevMode();
+  if (devBuild) return;
+  log({ info: on ? t("Developer mode on: the {debug} tab is in {setup}.", { debug: t("Debug"), setup: t("Setup") }) : t("Developer mode off.") });
+  if (on) { setMode("setup"); openTab("debug"); }
+});
+
+// A video file or a recording (Save frames' folder) as the picture source: "video:<path>", played by the app
+// (video_source.rs) and controlled here. The source before it is remembered to go back to.
+const VIDEO_PREFIX = "video:";
+const videoName = (v) => v.slice(VIDEO_PREFIX.length).split(/[\\/]/).filter(Boolean).pop() || v;
+// (h:mm:ss.s — a long recording runs for hours: "3:57:10.0", not "237:10.0")
+const fmtTime = (ms) => {
+  const s = Math.max(0, ms) / 1000;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const sec = (s % 60).toFixed(1).padStart(4, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+let vidState = null, vidDragging = false;
+// (where the player was just sent: shown until the video gets there — the player still told the old place until
+// the new picture came, and the control jumped back for a moment)
+let vidSeek = null;
+function seekTo(ms) {
+  const max = vidState?.dur_ms || Infinity;
+  ms = Math.min(Math.max(0, ms), max);
+  vidSeek = { ms, at: performance.now() };
+  $("vid-seek").value = ms;
+  $("vid-pos").textContent = fmtTime(ms);
+  return invoke("video_control", { cmd: { do: "seek", ms } }).catch((e) => log({ error: String(e) }));
+}
+
+function playVideo(path) {
+  if (!path) return;
+  if (!cfg.window_title.startsWith(VIDEO_PREFIX)) {
+    try { localStorage.setItem("videoPrevSource", cfg.window_title); } catch {}
+  }
+  cfg.window_title = VIDEO_PREFIX + path;
+  save(false);
+  loadWindows();
+  updateVideo();
+}
+function stopVideo() {
+  let prev = "";
+  try { prev = localStorage.getItem("videoPrevSource") || ""; } catch {}
+  cfg.window_title = prev.startsWith(VIDEO_PREFIX) ? "" : prev;
+  save(false);
+  loadWindows();
+  updateVideo();
+}
+const vidDo = (cmd) => invoke("video_control", { cmd }).then(updateVideo).catch((e) => log({ error: String(e) }));
+
+async function loadRecordings() {
+  const sel = $("vid-recordings");
+  let recs = [];
+  try { recs = await invoke("list_recordings"); } catch {}
+  sel.innerHTML = recs.length ? "" : `<option value="">${AS.esc(t("No recordings yet (saving frames makes them)"))}</option>`;
+  // (each name isolated: it keeps its own order in a right-to-left list)
+  for (const [name, path, n] of recs) sel.add(new Option(t("{name}  ({n} frames)", { name: `⁨${name}⁩`, n }), path));
+  $("vid-play-rec").disabled = !recs.length;
+}
+
+async function updateVideo() {
+  const on = cfg?.window_title?.startsWith(VIDEO_PREFIX);
+  $("vid-player").hidden = !on;
+  if (!on) { vidState = null; return; }
+  try { vidState = await invoke("video_state"); } catch { return; }
+  const st = vidState;
+  $("vid-name").textContent = videoName(cfg.window_title);
+  $("vid-name").title = cfg.window_title.slice(VIDEO_PREFIX.length);
+  const seek = $("vid-seek");
+  seek.max = Math.max(1, st.dur_ms);
+  // (a seek on its way: its place kept until the video reaches it, two seconds at the most)
+  if (vidSeek && (Math.abs(st.pos_ms - vidSeek.ms) < 1500 || performance.now() - vidSeek.at > 2000)) vidSeek = null;
+  const pos = vidDragging ? Number(seek.value) : vidSeek ? vidSeek.ms : st.pos_ms;
+  if (!vidDragging) seek.value = pos;
+  $("vid-pos").textContent = fmtTime(pos);
+  $("vid-dur").textContent = fmtTime(st.dur_ms);
+  $("vid-play").textContent = st.playing ? "❚❚" : "▶";
+  if (document.activeElement !== $("vid-rate")) $("vid-rate").value = String(st.rate);
+  const status = $("vid-status");
+  const size = `⁨${st.w}×${st.h}⁩`;
+  const what = st.kind === "frames"
+    ? (st.playing ? t("Recording · {size}", { size }) : t("Recording · {size} · paused (its text is still read)", { size }))
+    : (st.playing ? t("Video · {size}", { size }) : t("Video · {size} · paused (its text is still read)", { size }));
+  status.textContent = st.error ? st.error : !st.path ? t("Starting…") : what;
+  status.style.color = st.error ? "var(--warn, #b45309)" : "";
+}
+// (while the Debug tab shows: the player's place follows the video)
+setInterval(() => { if (document.body.dataset.tab === "debug" && document.body.dataset.mode === "setup") updateVideo(); }, 200);
+
+$("vid-open-file").addEventListener("click", async () => playVideo(await invoke("pick_video", { folder: false, title: t("Open a video…") }).catch(() => null)));
+$("vid-open-folder").addEventListener("click", async () => playVideo(await invoke("pick_video", { folder: true, title: t("Open a recording…") }).catch(() => null)));
+$("vid-play-rec").addEventListener("click", () => playVideo($("vid-recordings").value));
+$("vid-stop").addEventListener("click", stopVideo);
+$("vid-play").addEventListener("click", () => vidDo({ do: "toggle" }));
+$("vid-prev").addEventListener("click", () => vidDo({ do: "step", frames: -1 }));
+$("vid-next").addEventListener("click", () => vidDo({ do: "step", frames: 1 }));
+// (from where it was last sent, while a seek is on its way: pressed again, it goes on from there)
+const vidPos = () => (vidSeek ? vidSeek.ms : vidState?.pos_ms || 0);
+$("vid-back5").addEventListener("click", () => seekTo(vidPos() - 5000));
+$("vid-fwd5").addEventListener("click", () => seekTo(vidPos() + 5000));
+// ← / → : 5 seconds back or on, while the player shows (not while typing in a field)
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if ($("vid-player").hidden || document.body.dataset.tab !== "debug") return;
+  const el = document.activeElement;
+  if (el && el !== $("vid-seek") && (el.tagName === "TEXTAREA" || el.isContentEditable || (el.tagName === "INPUT" && el.type !== "range" && el.type !== "checkbox") || el.tagName === "SELECT")) return;
+  e.preventDefault();
+  seekTo(vidPos() + (e.key === "ArrowRight" ? 5000 : -5000));
+});
+$("vid-rate").addEventListener("change", (e) => vidDo({ do: "rate", rate: Number(e.target.value) }));
+$("vid-seek").addEventListener("input", (e) => {
+  vidDragging = true;
+  seekTo(Number(e.target.value));
+});
+$("vid-seek").addEventListener("change", (e) => { vidDragging = false; seekTo(Number(e.target.value)); });
 
 function setSaveFrames(on) {
   cfg.debug_save_frames = on;
@@ -3504,6 +3682,10 @@ listen("frame", (e) => {
   $("source-status").textContent = f.status || "";
   $("ps-status").textContent = f.status || "";
   $("ps-status").className = `s ${f.live ? "ok" : "warn"}`;
+  // the Remote Play stream's numbers, while Streaming → Show stream statistics is on and a stream plays
+  const stats = $("stream-stats");
+  stats.textContent = f.stream_stats || "";
+  stats.hidden = !f.live || !f.stream_stats || !previewOn;
   if (f.live) {
     const changed = f.w !== frameSize.w || f.h !== frameSize.h;
     frameSize = { w: f.w, h: f.h };
@@ -3637,6 +3819,8 @@ listen("config", (e) => {
 });
 // GTA VI's phone held up: its translations beside it, on the picture here too
 let phoneNow = null;
+let helpNow = null;
+listen("help", (e) => { helpNow = e.payload; drawLayer(); });
 // (a reading that misses the phone for a moment — the hand swaying, a dark frame — doesn't take its
 // panel down: it goes after a hold, as a page does)
 let phoneGone = null;
@@ -3649,6 +3833,9 @@ listen("phone", (e) => {
 listen("phone-anchor", (e) => AS.phoneAnchor(e.payload));
 // (a page gone for a moment and back — not read on one frame — stays up: see AS.STEADY, as on the overlays)
 let pageGone = null;
+// the game's buttons bottom right, translated
+let buttonsNow = null;
+listen("buttons", (e) => { buttonsNow = e.payload; drawLayer(); });
 listen("screen", (e) => {
   clearTimeout(pageGone);
   const set = (l) => {
@@ -3756,6 +3943,7 @@ function renderProfile() {
   const opt = (x) => `<option value="${AS.esc(x.id)}" ${x.id === cfg.profile ? "selected" : ""}>${AS.esc(x.name)}</option>`;
   const mine = cfg.profiles || [];
   const cover = cfg.profile_opts?.more?.[AS.COVER] === true;
+  const follow = AS.followLook(cfg.profile_opts);
   f.innerHTML = `
     <div class="field"><label for="pf-select">${t("Profile in use")}</label>
       <select id="pf-select">
@@ -3777,25 +3965,35 @@ function renderProfile() {
     <p class="muted small">${isBuiltin(p)
       ? t("Built-in profiles get updates for the game automatically. A copy keeps your changes and stays yours.")
       : t("Your changes to read areas, text style and game pages are saved in this profile.")}</p>
-    ${p ? `
     <h3>${t("How translations look")}</h3>
     <div class="looks">
       <label class="look-opt"><span class="check" style="color:var(--text)"><input type="radio" name="pf-look" value="above" ${cover ? "" : "checked"}/> ${t("Above the game's text")}</span>
         <div class="look-stage" data-look="above"></div></label>
+      <label class="check look-sub"><input type="checkbox" id="pf-follow" ${follow ? "checked" : ""} ${cover ? "disabled" : ""}/> ${t("Follow the game's lines up and down")}</label>
       <label class="look-opt"><span class="check" style="color:var(--text)"><input type="radio" name="pf-look" value="cover" ${cover ? "checked" : ""}/> ${t("Over the game's text, on a black box that hides it")}</span>
         <div class="look-stage" data-look="cover"></div></label>
-    </div>` : ""}`;
-  // (a copy too: its owner asked for the translation over the English, and the radio was only on the
-  // built-in profile. Kept like a game page's switch: in the profile)
+    </div>`;
+  // (every profile, your own too: a copy kept the look it was copied with, and had nowhere to change it. Kept
+  // like a game page's switch: in the profile, a built-in one too)
   f.querySelectorAll('input[name="pf-look"]').forEach((el) => el.addEventListener("change", () => {
     const on = el.value === "cover" && el.checked;
     cfg.profile_opts.more = cfg.profile_opts.more || {};
     cfg.profile_opts.more[AS.COVER] = on;
     setShown("page", AS.COVER, on);
+    if ($("pf-follow")) $("pf-follow").disabled = on; // (it's for the look above the game's text)
     drawLayer();
     renderAreas(); // (its black-box options are for this look)
     save();
   }));
+  // (under "Above the game's text": the translation follows the game's lines, each keeping its place;
+  // off, the area's own fixed place. Saved like the look, with the profile's page switches)
+  $("pf-follow")?.addEventListener("change", (e) => {
+    cfg.profile_opts.more = cfg.profile_opts.more || {};
+    cfg.profile_opts.more[AS.FOLLOW] = e.target.checked;
+    setShown("page", AS.FOLLOW, e.target.checked);
+    drawLayer();
+    save();
+  });
   drawLookPreviews(f);
   $("pf-select").addEventListener("change", (e) => useProfile(e.target.value));
   $("pf-copy").addEventListener("click", () => copyProfile(activeProfile()));
@@ -3837,7 +4035,7 @@ async function drawLookPreviews(form) {
     const box = document.createElement("div");
     stage.appendChild(box);
     // (the game's size, as "Match the game's text size" gives it; the style's look otherwise)
-    const px = AS.matchedPx(Object.assign({}, area, { match_size: true }), tb[3], H);
+    const px = AS.matchedPx(Object.assign({}, area, { match_size: true }), tb[3], H, cover ? AS.coverMatch(area) : 0);
     AS.renderBox(box, [[text || LOOK_LINE, null]], L.style, H / 360, area.font_scale, L.placement, L.area, px);
     AS.placeAtText(box, L.placement, tb, tb[3], W, H, 0, 0, W, H, null, { min: AS.fxOf(cfg.fx_view || cfg.area_fx, area.id).cover_min });
   }
@@ -3848,35 +4046,11 @@ const scriptText = (v) => (typeof v === "string" ? v : v ? v[cfg.ui_lang] || v.e
 
 /**
  * What's translated (Game pages): the heading of each group, and the name and note of each switch the core
- * lists for a game (`groups` of page_options: one thing each, none covering another).
+ * lists for a game (`groups` of page_options: one thing each, none covering another): the core's settings
+ * schema (useSchema).
  */
-const CONTENT_GROUPS = {
-  phone: "Phone translations",
-  menus: "Pause menu and map",
-  notices: "Help, instructions and notices",
-  screens: "Other screens",
-};
-const CONTENT_TEXT = {
-  phone_text: ["WhatUp chats", "The phone's chats, translated on a second phone beside it."],
-  phone_bubble: ["Message bubble", "A new message's bubble at the bottom right, translated above it."],
-  pause_home: ["First page and Game page", "The menu's first page (Map, Game, Store, Help…), saving and loading, and their questions."],
-  pause_map: ["Map", "The objective card at the top left of the map."],
-  pause_map_index: ["Map index", "The map's list on the left: Personal, Story, Robberies and the rest."],
-  pause_map_box: ["Map place box", "The box of the place or mission under the cursor, drawn again under it."],
-  pause_map_buttons: ["Map buttons", "The map's buttons at the bottom right: Recenter, 2D view, Add marker and the rest."],
-  pause_brief: ["Brief", "The Brief tab: what was said, help texts and objectives so far."],
-  pause_jason_lucia: ["Jason & Lucia", "The Jason & Lucia tab."],
-  pause_progress: ["Progress and stats", "The Progress tab's cards and the stats pages."],
-  pause_help: ["Help pages", "The Help menu's pages: Basics, Inventory, Vehicles and the rest."],
-  pause_settings: ["Settings pages", "The settings: controls, display, audio and the rest."],
-  pause_tabs: ["Tab names and buttons", "The row of tabs at the top and the buttons at the bottom right of every page."],
-  help: ["Help box", "The help box at the top left."],
-  instructions: ["Instructions", "The instructions under the subtitles."],
-  game_notices: ["Game notices", "The game's notices, like “Controller disconnected”."],
-  wasted: ["Wasted and Busted", "The big “wasted” when you die and “busted” when you're arrested."],
-  mission_failed: ["Mission failed", "The “failed” page when a mission is lost: its reason and buttons."],
-  weapon_wheel: ["Weapon wheel", "The weapon and item wheel: its tabs, the selected item and its stats."],
-};
+let CONTENT_GROUPS = {};
+let CONTENT_TEXT = {};
 
 /** The pages a game's script has and the switches it declares, asked once per game. */
 const pageScripts = {};
@@ -3913,6 +4087,16 @@ async function renderPages() {
   // headings, each one thing (a read area, a switch of the game's pages, or a setting such as the phone's)
   const switches = (script.groups || []).filter((g) => CONTENT_TEXT[g.id] && CONTENT_GROUPS[g.group]);
   const covered = new Set(switches.flatMap((g) => g.pages));
+  // (a switch another one replaces while that one is on, "Brief text only" for the pause menu: shown off, and
+  // not to be turned on, until the other is off — its own setting kept for then. The pause menu's parts come
+  // from its old switch (`inherits`), so they're replaced with it)
+  const replacing = new Set(script.options.filter((opt) => opt.replaces && isOn(opt)).map((opt) => opt.replaces));
+  const isReplaced = (id, depth = 0) => {
+    if (replacing.has(id)) return true;
+    const opt = script.options.find((x) => x.id === id);
+    return !!(opt && opt.inherits && opt.inherits !== id && depth < 4 && isReplaced(opt.inherits, depth + 1));
+  };
+  const switchReplaced = (g) => !g.setting && !g.areas.length && g.pages.length > 0 && g.pages.every((id) => isReplaced(id));
   const pageOn = (id) => { const opt = script.options.find((x) => x.id === id); return opt ? isOn(opt) : false; };
   const areaOn = (id) => cfg.areas.some((a) => a.id === id && a.enabled);
   // (the message bubble: as the phone in settings from before its own switch)
@@ -3924,6 +4108,9 @@ async function renderPages() {
     for (const id of g.pages) { o.more[id] = on; setShown("page", id, on); }
   };
   const headings = Object.keys(CONTENT_GROUPS).filter((id) => switches.some((g) => g.group === id));
+  // (what a switch's text reader is for: its pages, its read areas, or the phone's chats or message bubble)
+  const switchReaders = (g) => g.setting === "phone_text" ? ["chat"] : g.setting === "phone_bubble" ? ["bubble"] : g.setting ? []
+    : [...g.areas.map((id) => "area:" + id), ...g.pages.map((id) => "page:" + id)];
   const content = switches.length ? `
     <div class="card">
       <div style="font-weight:600">${t("What's translated")}</div>
@@ -3932,27 +4119,39 @@ async function renderPages() {
       ${headings.map((h) => `
       <div style="font-weight:600;margin-top:16px">${t(CONTENT_GROUPS[h])}</div>
       ${switches.filter((g) => g.group === h).map((g) => `
-      <label class="check" style="margin-top:8px"><input type="checkbox" data-switch="${AS.esc(g.id)}" data-keep ${switchOn(g) ? "checked" : ""}/> ${t(CONTENT_TEXT[g.id][0])}</label>
-      <p class="muted small" style="margin:2px 0 0">${t(CONTENT_TEXT[g.id][1])}</p>`).join("")}`).join("")}
+      <label class="check" style="margin-top:8px"><input type="checkbox" data-switch="${AS.esc(g.id)}" data-keep ${switchReplaced(g) ? "disabled" : switchOn(g) ? "checked" : ""}/> ${t(CONTENT_TEXT[g.id][0])}</label>
+      <p class="muted small" style="margin:2px 0 0">${t(CONTENT_TEXT[g.id][1])}</p>
+      ${readerField(switchReaders(g))}`).join("")}`).join("")}
       <button class="btn" id="pf-dialogue-only" data-keep style="margin-top:12px">${t("Dialogue only")}</button>
       <p class="muted small" style="margin:6px 0 0">${t("Turns off everything here except the dialogue and subtitles.")}</p>
     </div>` : "";
   // the switches the game's script declares (its pages come with layout updates), those above aside
   const declared = script.options.filter((opt) => !covered.has(opt.id)).map((opt) => `
     <div class="card">
-      <label class="check" style="font-weight:600"><input type="checkbox" data-more="${AS.esc(opt.id)}" ${isOn(opt) ? "checked" : ""}/> ${AS.esc(scriptText(opt.name) || opt.id)}</label>
+      <label class="check" style="font-weight:600"><input type="checkbox" data-more="${AS.esc(opt.id)}" ${isReplaced(opt.id) ? "disabled" : isOn(opt) ? "checked" : ""}/> ${AS.esc(scriptText(opt.name) || opt.id)}</label>
       ${scriptText(opt.about) ? `<p class="muted small" style="margin:6px 0 0">${AS.esc(scriptText(opt.about))}</p>` : ""}
+      ${readerField(["page:" + opt.id])}
     </div>`).join("");
   f.innerHTML = content + declared + `
     <div class="card">
       <div class="field"><label>${t("Title font")}</label><select id="pf-title">${fontOptions(o.title_font)}</select></div>
       <div class="field" style="margin-top:10px"><label>${t("Reason and button font")}</label><select id="pf-text">${fontOptions(o.text_font)}</select></div>
     </div>`;
-  f.querySelectorAll("[data-more]").forEach((el) => el.addEventListener("change", () => { o.more[el.dataset.more] = el.checked; setShown("page", el.dataset.more, el.checked); save(); }));
+  bindReaders(f);
+  f.querySelectorAll("[data-more]").forEach((el) => el.addEventListener("change", () => {
+    o.more[el.dataset.more] = el.checked;
+    setShown("page", el.dataset.more, el.checked);
+    save();
+    // (a switch that replaces another: that one's box drawn again, off or back as it was)
+    if (script.options.some((opt) => opt.id === el.dataset.more && opt.replaces)) renderPages();
+  }));
   f.querySelectorAll("[data-switch]").forEach((el) => el.addEventListener("change", () => {
-    setSwitch(switches.find((g) => g.id === el.dataset.switch), el.checked);
+    const g = switches.find((x) => x.id === el.dataset.switch);
+    setSwitch(g, el.checked);
     renderAreas();
     save();
+    // (a switch that replaces others, "Brief text only": their boxes drawn again, off or back as they were)
+    if (g.pages.some((id) => script.options.some((opt) => opt.id === id && opt.replaces))) renderPages();
   }));
   if ($("pf-dialogue-only")) $("pf-dialogue-only").addEventListener("click", () => {
     for (const g of switches) setSwitch(g, false);
@@ -3983,14 +4182,47 @@ function applyTheme() {
 function lockControls() {
   const on = locked();
   document.querySelectorAll("#tab-areas, #tab-pages").forEach((tab) =>
-    tab.querySelectorAll("input:not(.en):not([data-more]):not([data-keep]), select:not([data-more]), textarea, button:not([data-copy]):not([data-keep])").forEach((el) => { el.disabled = on || el.dataset.matched === "1"; }));
+    tab.querySelectorAll("input:not(.en):not([data-more]):not([data-keep]), select:not([data-more]):not([data-keep]), textarea, button:not([data-copy]):not([data-keep])").forEach((el) => { el.disabled = on || el.dataset.matched === "1"; }));
   $("add-area").disabled = on;
   // (its boxes can't be moved or resized, so the hint about doing that is gone too)
   $("drag-hint").hidden = on;
 }
 
+/**
+ * The settings menus as the core describes them for every app (settings_schema.rs; the phone apps draw theirs
+ * from it too): the translation services and their settings, a read area's choices and text style, how its
+ * translation comes on screen, the timing, the fps badge, the snapshot services, What's translated's words.
+ */
+function useSchema(sc) {
+  if (!sc) return;
+  const items = (id) => (sc.sections.find((x) => x.id === id) || { items: [] }).items;
+  const pairs = (list) => (list || []).map((o) => [o.value, o.label]);
+  ENGINES = sc.engines.map((e) => ({ id: e.id, name: e.name, badge: e.badge, d: e.about }));
+  ENGINE_ITEMS = items("engine_fields");
+  PLACEMENTS = pairs(sc.placements);
+  TEXT_POS = pairs(sc.text_pos);
+  if (sc.pos_labels?.length === 4) POS_LABELS = { x: sc.pos_labels[0], y: sc.pos_labels[1], w: sc.pos_labels[2], h: sc.pos_labels[3] };
+  FX_ITEMS = items("fx");
+  BUNDLED_FONTS = sc.fonts.map((f) => ({ name: f.name, note: f.note }));
+  STYLE_FIELDS = items("style").map((i) => [i.key, i.label, i.kind, i.min, i.max, i.step]);
+  TIMING_ITEMS = items("timing");
+  STREAM_ITEMS = items("streaming");
+  READERS = sc.readers || null;
+  FPS_CORNERS = pairs(items("preview").find((i) => i.key === "fps_corner")?.options);
+  SNAP_SERVICES = sc.snap_services;
+  SNAP_READS = sc.snap_reads_picture;
+  SNAP_HELP = sc.snap_help;
+  GEMINI_MODELS = pairs(items("snapshot").find((i) => i.key === "snap_gemini_model")?.options);
+  CONTENT_GROUPS = Object.fromEntries(sc.content_groups.map((g) => [g.id, g.title]));
+  CONTENT_TEXT = Object.fromEntries(Object.entries(sc.content_switches).map(([id, w]) => [id, [w.name, w.about]]));
+}
+
+/** A schema item's conditions (`when`: each `{key, in}` holds) against the settings. */
+const holds = (conds) => (conds || []).every((c) => c.in.some((v) => String(v) === String(cfg[c.key] ?? "")));
+
 (async function init() {
   cfg = await invoke("get_config");
+  useSchema(await invoke("settings_schema").catch((e) => { log({ error: String(e) }); return null; }));
   I18N.setLang(cfg.ui_lang || "en");  const uiSel = $("ui-lang");
   for (const l of I18N.UI_LANGS) uiSel.add(new Option(l.name, l.code));
   uiSel.value = I18N.lang;
@@ -4036,6 +4268,7 @@ function lockControls() {
   renderTiming();
   renderGlossary();
   renderPhoneDisplay();
+  renderStreaming();
   renderPreviewForm();
   renderMemory();
   renderDebug();
@@ -4053,9 +4286,10 @@ function lockControls() {
   renderObs();
   updateLan();
   updateTvs();
-  invoke("app_version").then((v) => { $("app-version").textContent = "v" + v; document.title = "Barqawi " + v; }).catch(() => {});
-  // the tools for developing the app: development builds only
-  invoke("dev_build").then((dev) => { $("debug-section").hidden = !dev; }).catch(() => {});
+  invoke("app_version").then((v) => { $("app-version").textContent = v === "dev" ? v : "v" + v; document.title = "Barqawi " + v; }).catch(() => {});
+  // the tools for developing the app: development builds, or a release with developer mode on
+  invoke("dev_build").then((dev) => { devBuild = dev; applyDevMode(); }).catch(() => {});
+  applyDevMode();
   invoke("has_offline").then((has) => {
     if (has) return;
     hasOffline = false;

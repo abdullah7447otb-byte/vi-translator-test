@@ -143,6 +143,7 @@ pub fn make(frame: &FrameData, private: &[[f64; 4]], tools: Tools, id: String) -
     let ocr = (tools.ocr)()?;
     let crop = Crop { w: frame.w, h: frame.h, rgba: frame.rgba.clone() };
     let words: Vec<Word> = ocr
+        .pages()
         .read_screen(&crop)?
         .into_iter()
         .filter(|w| {

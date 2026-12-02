@@ -9,8 +9,8 @@ links = "chiaki"
 [dependencies]
 # the networks' broadcast addresses, to find the PS5
 if-addrs = "0.13"
-# the picture: H.264, decoded on the CPU (Cisco's OpenH264, built from source), so its layout is known
-openh264 = "0.9"
+# the picture's decoders (OpenH264, or the graphics chip's): decode/, a crate of its own
+vi-translator-decode = { path = "../decode" }
 # the sound (Opus, decoded by libopus, built from source)
 opus = "0.4"
 # controllers (DualSense and the rest, as chiaki-ng does) and the sound out, SDL built from source

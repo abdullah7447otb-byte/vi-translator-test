@@ -36,12 +36,12 @@ struct Heard {
 
 impl EngineListener for Heard {
     fn on_translation(&self, line: TranslatedLine) {
-        self.lines.lock().unwrap().push(line);
+        self.lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line);
     }
     fn on_screen(&self, _layout_json: Option<String>) {}
     fn on_status(&self, _message: String) {}
     fn on_event(&self, name: String, json: String) {
-        self.events.lock().unwrap().push((name, json));
+        self.events.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((name, json));
     }
 }
 
@@ -71,12 +71,12 @@ fn a_line_read_reaches_the_app_and_the_tv_page() {
     let start = Instant::now();
     loop {
         let wait = engine.process_frame(vec![0u8; (w * h * 4) as usize], w, h).unwrap();
-        if heard.lines.lock().unwrap().iter().any(|l| l.area == "subtitles") || start.elapsed() > Duration::from_secs(20) {
+        if heard.lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|l| l.area == "subtitles") || start.elapsed() > Duration::from_secs(20) {
             break;
         }
         std::thread::sleep(Duration::from_millis(wait.min(1000)));
     }
-    let lines = heard.lines.lock().unwrap().clone();
+    let lines = heard.lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let line = lines.iter().find(|l| l.area == "subtitles").expect("a subtitle line");
     assert_eq!(line.en, "Meet me at the docks.");
     assert!(line.error.as_deref().is_some_and(|e| e.contains("DeepL")), "{line:?}");
@@ -93,7 +93,7 @@ fn a_line_read_reaches_the_app_and_the_tv_page() {
     assert!(matches!(r, Err(PairError::NoAnswer)), "{r:?}");
     let r = engine.pair_tv("192.168.255.254".into(), "123456".into(), "Test phone".into());
     assert!(matches!(r, Err(PairError::NoAnswer)), "an address alone: {r:?}");
-    assert!(heard.events.lock().unwrap().iter().any(|(n, j)| n == "tv-paired" && j.contains("no_answer")));
+    assert!(heard.events.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|(n, j)| n == "tv-paired" && j.contains("no_answer")));
     assert!(engine.list_tvs().is_empty());
     // the phone's own preview of the TV page
     let url = engine.local_viewer_url().unwrap();

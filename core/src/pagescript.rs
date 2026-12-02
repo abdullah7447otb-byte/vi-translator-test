@@ -24,6 +24,10 @@
 //! pages.option({ id: "heists", name: { en: "Heist board", ar: "لوحة السرقات" }, about: "…", on: true });
 //! ```
 //!
+//! A page up alongside the others (`alongside: true`: the game's buttons bottom right) is looked for on its own,
+//! every frame, and drawn beside whatever else is up; the subtitles and the phone go on. Its `present` answers
+//! `{key}`, a key that changes when what's there does: it's read again only then.
+//!
 //! A page made of parts the player switches one by one (the pause menu's tabs) lists their switches in
 //! `anyOf`: it is looked for while any of them is on (an app without `anyOf` goes by `option`), and its
 //! functions ask `vi.on("pause_map")` which parts to read. A switch that took the place of an older one (one
@@ -200,6 +204,9 @@ pub fn runs_here(script: &str) -> bool {
 const CALL_LIMIT_MS: u64 = 250;
 /// …and loading the script (it may decode its pictures meanwhile, which doesn't count either).
 const LOAD_LIMIT_MS: u64 = 2000;
+/// `read_folder` running: a call's script time may be 20 times CALL_LIMIT_MS (a reader compared on a slow
+/// emulator ran out of the script's own time, whatever the reader).
+static LENIENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Longest a call may take in all, the app's helpers included: past it, helpers answer "nothing" at
 /// once and the call is stopped (a loop of slow helper calls would otherwise hold detection up).
 const CALL_TOTAL_MS: u64 = 5000;
@@ -235,6 +242,10 @@ pub struct PageInfo {
     /// `beside: true`: a small card shown beside the game (a scanned car's details), not a page over it —
     /// the read areas (subtitles…) go on while it's up.
     pub beside: bool,
+    /// `alongside: true`: up beside whatever else is (the game's buttons bottom right), looked for on its own —
+    /// not one of the pages that take the screen (the subtitles and the phone go on while it's up). Its
+    /// `present` answers `{key}`, which changes when what it shows does: read again only then.
+    pub alongside: bool,
 }
 
 /// A switch a script declares for its pages (shown in Game pages).
@@ -250,6 +261,9 @@ pub struct OptionInfo {
     /// an older switch this one comes from (one switch split in several): while the profile hasn't set
     /// this one, it is as the older one is set (else `on`)
     pub inherits: String,
+    /// another switch this one takes the place of (`replaces: "pause_menu"`): off while this one is on —
+    /// a part of a page translated alone, instead of the whole page
+    pub replaces: String,
 }
 
 pub struct Pages {
@@ -451,7 +465,8 @@ impl Pages {
 
     /// Time limits for a call: CALL_LIMIT_MS of script code, CALL_TOTAL_MS in all.
     fn arm(&self) {
-        self.arm_for(CALL_LIMIT_MS);
+        // (`read_folder`, comparing readers on a slow device or emulator: the script's own time isn't what's measured)
+        self.arm_for(if LENIENT.load(Ordering::Relaxed) { CALL_LIMIT_MS * 20 } else { CALL_LIMIT_MS });
     }
     fn arm_for(&self, limit_ms: u64) {
         NATIVE_US.with(|n| n.set(0));
@@ -478,9 +493,12 @@ impl Pages {
         let out = guarded(|| {
             self.ctx.with(|ctx| -> Result<String> {
                 let call: Function = ctx.globals().get("__call")?;
-                // (no promise jobs to run after it: the scripts use none, and rquickjs 0.15 runs them only
-                // through its async runtime, as the developer's core does)
-                call.call((id, func, arg.to_string())).map_err(|e| js_error(&ctx, e))
+                let out = call.call((id, func, arg.to_string())).map_err(|e| js_error(&ctx, e));
+                // promise jobs an async helper left behind (the answer itself can't be one): run them
+                // now, within the time limit (a chain of them that goes on is stopped by it), rather than
+                // let them pile up; a job that fails is dropped with its error
+                let _ = ctx.drain_jobs();
+                out
             })
         });
         if std::env::var_os("VI_TRANSLATOR_DEBUG").is_some() {
@@ -514,7 +532,9 @@ impl Pages {
 
     /// Read the page into a layout the overlay draws.
     pub fn read(&self, id: &str, frame: &FrameData, ocr: &Ocr, found: &serde_json::Value) -> Option<ScreenLayout> {
-        let v = self.call(id, "read", frame, Some(ocr), found);
+        // (the page's text read with the reader its switch is set to: the system's by default, the parts that ask
+        // for the accurate one with it — `accurate`)
+        let v = self.call(id, "read", frame, Some(self.reader_for(id, ocr)), found);
         self.to_layout(id, "read", frame, v)
     }
 
@@ -574,7 +594,7 @@ impl Pages {
     /// the script has no `reread` or found nothing.
     pub fn reread(&self, id: &str, frame: &FrameData, ocr: &Ocr, old: &ScreenLayout) -> Option<ScreenLayout> {
         let arg = serde_json::json!({ "old": old, "unchanged": crate::screens::unchanged(frame, old) });
-        let v = self.call(id, "reread", frame, Some(ocr), &arg);
+        let v = self.call(id, "reread", frame, Some(self.reader_for(id, ocr)), &arg);
         self.to_layout(id, "reread", frame, v)
     }
 
@@ -614,14 +634,33 @@ impl Pages {
     }
 
     /// Is a switch on in the profile? The app's own switches as the profile has them; one the script
-    /// declares as the profile set it, else the script's default.
+    /// declares as the profile set it, else the script's default — and off, whatever it's set to, while a
+    /// switch that replaces it is on.
     pub fn switch_on(&self, opts: &crate::config::ProfileOpts, option: &str) -> bool {
-        option.is_empty() || option_on(&self.options, &opts.more, option)
+        option.is_empty() || (option_on(&self.options, &opts.more, option) && !self.replaced(opts, option))
+    }
+
+    /// Is a switch replaced by another that's on (`replaces`)? Its page isn't looked for then, whatever
+    /// its parts (`anyOf`) are set to: "Brief text only" instead of the whole pause menu.
+    fn replaced(&self, opts: &crate::config::ProfileOpts, option: &str) -> bool {
+        !option.is_empty() && self.options.iter().any(|o| o.replaces == option && o.id != option && option_on(&self.options, &opts.more, &o.id))
     }
 
     /// Is the page looked for? With `anyOf`: while any of its parts' switches is on; else its `option`.
+    /// The reader page `id` is read with: as its switches are set (Game pages), see `Ocr::for_page`.
+    fn reader_for<'a>(&self, id: &str, ocr: &'a Ocr) -> &'a Ocr {
+        let switches: Vec<&str> = match self.info(id) {
+            Some(i) if !i.any_of.is_empty() => i.any_of.iter().map(String::as_str).collect(),
+            Some(i) if !i.option.is_empty() => vec![i.option.as_str()],
+            _ => vec![id],
+        };
+        ocr.for_page(&switches)
+    }
+
     pub fn page_on(&self, opts: &crate::config::ProfileOpts, page: &PageInfo) -> bool {
-        if page.any_of.is_empty() {
+        if self.replaced(opts, &page.option) {
+            false
+        } else if page.any_of.is_empty() {
             self.switch_on(opts, &page.option)
         } else {
             page.any_of.iter().any(|id| self.switch_on(opts, id))
@@ -693,7 +732,7 @@ globalThis.pages = Object.freeze({
     if (!o || typeof o.id !== "string" || !/^[a-z0-9_]{1,32}$/.test(o.id)) throw new Error("a switch needs an id (a-z, 0-9, _)");
     const text = (v) => (typeof v === "string" ? v : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, t]) => typeof t === "string")) : "");
     const inherits = typeof o.inherits === "string" && /^[a-z0-9_]{1,32}$/.test(o.inherits) ? o.inherits : "";
-    __options.set(o.id, { id: o.id, name: text(o.name) || o.id, about: text(o.about), on: o.on !== false, inherits });
+    __options.set(o.id, { id: o.id, name: text(o.name) || o.id, about: text(o.about), on: o.on !== false, inherits, replaces: typeof o.replaces === "string" ? o.replaces : "" });
   },
 });
 function __frame() {
@@ -744,6 +783,7 @@ globalThis.__list = () => JSON.stringify([...__pages.values()].map((p) => ({
   hold_ms: (p.hold && p.hold.ms) || 0, end_when_dark: !!(p.hold && p.hold.endWhenDark), reread_ms: (p.hold && p.hold.rereadMs) || 0,
   follow: (p.hold && p.hold.follow) || "", content: (p.hold && p.hold.content) || null, buttons: (p.hold && p.hold.buttons) || null,
   beside: !!p.beside,
+  alongside: !!p.alongside,
 })));
 globalThis.__option_list = () => JSON.stringify([...__options.values()]);
 globalThis.__has_recognizer = () => !!__recognizer;
@@ -1395,6 +1435,12 @@ struct OcrOpts {
     /// words exactly as OCR saw them (in the enlarged picture), with the crop's origin `x0`, `y0`
     /// and the enlargement `k`: for arithmetic that must divide sums, not parts
     raw: bool,
+    /// read with the app's accurate reader (PaddleOCR on the phones), when it has one: text the platform's
+    /// reader gets wrong (a map place's box). Slower: kept to the few parts that need it.
+    accurate: bool,
+    /// the game page switch this read is for, when it has a text reader of its own ("pause_map_box": the map's
+    /// place box): with `accurate`, read as that switch is set — PaddleOCR unless it's set to the system's reader
+    part: Option<String>,
 }
 
 /// `f.ocr(rect, opts)`: the text in a rectangle, cleaned, and its words (frame pixels).
@@ -1403,6 +1449,11 @@ fn helper_ocr(rect: &str, opts: &str) -> String {
     let (Ok(r), Ok(o)) = (serde_json::from_str::<PxRect>(rect), serde_json::from_str::<OcrOpts>(opts)) else { return NONE.into() };
     with_frame(|f, ocr| {
         let Some(ocr) = ocr else { return NONE.to_string() };
+        let ocr = match (o.accurate, &o.part) {
+            (true, Some(part)) => ocr.for_own_part(part),
+            (true, None) => ocr.for_asked_part(),
+            _ => ocr,
+        };
         let Some((x0, y0, x1, y1)) = clamp_rect(&r, f.w, f.h) else { return NONE.to_string() };
         let (cw, ch) = (x1 - x0, y1 - y0);
         if cw < 8 || ch < 8 {
@@ -1479,6 +1530,85 @@ fn helper_ocr(rect: &str, opts: &str) -> String {
     .unwrap_or_else(|| NONE.into())
 }
 
+/// What a pages script reads on every saved frame (PNG or JPEG) in a folder, page by page, a line a
+/// page: the desktop's `--read-pages` and the phones' debug builds, so a phone's reading can be set
+/// beside the desktop's on the same frames. `ocr` is the reader the app would use (its `pages()` reads
+/// the pages' text). `fresh`: each frame read by a script just loaded (`load`), as if it were the first
+/// one — the frames of a folder are often from different moments, and what a script keeps from frame to
+/// frame (a page that just went, a bar still fading) would then depend on how fast the reader is.
+pub fn read_folder(load: &dyn Fn() -> Option<Pages>, dir: &Path, ocr: &Ocr, fresh: bool) -> Result<String> {
+    let mut pages = load().ok_or_else(|| anyhow!("no pages script"))?;
+    struct Lenient;
+    impl Drop for Lenient {
+        fn drop(&mut self) {
+            LENIENT.store(false, Ordering::Relaxed);
+        }
+    }
+    LENIENT.store(true, Ordering::Relaxed);
+    let _lenient = Lenient;
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let mut files: Vec<_> = std::fs::read_dir(dir)?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "png" || x == "jpg") && !p.file_name().is_some_and(|n| n.to_string_lossy().ends_with("_overlay.png")))
+        .collect();
+    files.sort();
+    let (mut n, mut found) = (0, 0);
+    for path in files {
+        let Ok(img) = image::open(&path) else { continue };
+        let img = img.to_rgba8();
+        let (w, h) = img.dimensions();
+        n += 1;
+        let frame = FrameData { w, h, rgba: img.into_raw(), seq: n };
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if fresh && n > 1 {
+            pages = load().ok_or_else(|| anyhow!("no pages script"))?;
+        }
+        let mut any = false;
+        for info in &pages.list {
+            let t = Instant::now();
+            let Some(k) = pages.present(&info.id, &frame, ocr) else { continue };
+            let read = pages.read(&info.id, &frame, ocr, &k);
+            let ms = t.elapsed().as_millis();
+            any = true;
+            found += 1;
+            let Some(l) = read else {
+                let _ = writeln!(out, "{name} {}: on screen, but read() found nothing ({ms} ms)", info.id);
+                continue;
+            };
+            let mut parts = Vec::new();
+            if !l.title_en.is_empty() {
+                parts.push(format!("title {:?}", l.title_en));
+            }
+            if !l.reason_en.is_empty() {
+                parts.push(format!("reason {:?}", l.reason_en));
+            }
+            if !l.buttons.is_empty() {
+                parts.push(format!("buttons {:?}", l.buttons.iter().map(|b| b.en.as_str()).collect::<Vec<_>>()));
+            }
+            if !l.labels.is_empty() {
+                parts.push(format!("labels {:?}", l.labels.iter().map(|b| b.en.as_str()).collect::<Vec<_>>()));
+            }
+            if let Some(p) = &l.player {
+                parts.push(format!("player {:?}", p.en));
+            }
+            for c in &l.cards {
+                parts.push(format!("card {:?} · {:?} · {} rows", c.title_en, c.text_en, c.rows.len()));
+            }
+            if !l.menu.is_empty() {
+                let shown: Vec<String> = l.menu.iter().map(|m| if m.private { "(private)".to_string() } else { m.en.clone() }).collect();
+                parts.push(format!("{} text box(es) {:?}", l.menu.len(), shown));
+            }
+            let _ = writeln!(out, "{name} {} ({ms} ms): {}", info.id, if parts.is_empty() { "an empty page".to_string() } else { parts.join(" · ") });
+        }
+        if !any {
+            let _ = writeln!(out, "{name}: no page");
+        }
+    }
+    let _ = writeln!(out, "{n} frames, {found} pages on screen");
+    Ok(out)
+}
 
 #[cfg(test)]
 mod built_in_tests {
@@ -1553,6 +1683,24 @@ mod built_in_tests {
         let [x0, y0, x1, _] = box_1080(&k);
         assert!((x0 - 1031.0).abs() <= 6.0 && (x1 - 1565.0).abs() <= 6.0 && (y0 - 414.0).abs() <= 8.0, "{k}");
         assert!(k["box"]["line"]["colour"].is_string(), "a mission's pink line: {k}");
+    }
+
+    #[test]
+    fn the_story_lists_rows_are_all_missions() {
+        // the map index's STORY list (i7asin's report): "Watch the Real Dimez" (the selected row), "Speak with
+        // Evelyn" and "Mentor Yago" were dropped as places' names (their first word no task verb), left in English
+        let p = Pages::load(built_in("gta6").expect("carried")).expect("loads");
+        for en in ["Watch the Real Dimez", "Speak with Evelyn", "Mentor Yago", "Steal the Zorrusso for Randy", "Meet Brett"] {
+            assert!(p.probe(&format!("!indexPlaceRow('STORY', {en:?})")), "STORY: {en}");
+            assert!(p.probe(&format!("!indexPlaceRow(null, {en:?})")), "a task by its verb: {en}");
+        }
+        // other sections' places stay the game's own ("Dunk's Trailer", "Moses"); headings in capitals are no rows
+        for en in ["Dunk's Trailer", "Moses", "Pawn & Gun - Port Gellhorn"] {
+            assert!(p.probe(&format!("indexPlaceRow('ROBBERIES', {en:?})")), "{en}");
+        }
+        assert!(p.probe("!indexPlaceRow('ROBBERIES', 'DROP-OFFS - GOODS')"));
+        // the section told from the title as read, with a slip
+        assert!(p.probe("indexTitle('ST0RY') === 'STORY'"));
     }
 
     #[test]
@@ -1661,6 +1809,55 @@ mod tests {
         assert!(t.elapsed().as_millis() < 2000, "stopped after {} ms", t.elapsed().as_millis());
         // and the engine still works afterwards
         assert!(p.call("loop", "nothing", &f, None, &serde_json::Value::Null).is_null());
+    }
+
+    /// A script stopped by its time limit at any point leaves the engine sound. QuickJS-ng before
+    /// rquickjs 0.15 freed `Array.prototype.find`'s last element a second time when the limit struck
+    /// between two elements: a later call then crashed on the freed object (TestFlight: an iPhone X,
+    /// slow enough to hit the limit in the pause menu's `rows.find`). Here the stop comes at every
+    /// check in turn, not by the clock.
+    #[test]
+    fn a_script_stopped_at_any_point_leaves_the_engine_sound() {
+        use std::sync::atomic::AtomicI64;
+        let rt = Runtime::new().unwrap();
+        let checks = Arc::new(AtomicI64::new(i64::MAX));
+        let c = checks.clone();
+        // (stops at the n-th time QuickJS asks)
+        rt.set_interrupt_handler(Some(Box::new(move || c.fetch_sub(1, Ordering::Relaxed) == 1)));
+        let ctx = Context::full(&rt).unwrap();
+        ctx.with(|ctx| {
+            ctx.eval::<(), _>(
+                r#"
+                var kept = [];
+                function step() {
+                  const rows = [];
+                  for (let i = 0; i < 24; i++) rows.push({ y0: i, y1: i + 3, ws: [{ h: i }] });
+                  rows.find((r) => r.y1 - r.y0 > 100);
+                  rows.findLast((r) => r.y1 - r.y0 > 100);
+                  rows.findIndex((r) => r.y1 - r.y0 > 100);
+                  rows.map((r) => r.ws).filter((w) => w.length).some((w) => w[0].h > 100);
+                  rows.reduce((a, r) => a + r.y0, 0);
+                  kept.push(rows);
+                  if (kept.length > 30) kept.shift();
+                }
+                "#,
+            )
+            .unwrap()
+        });
+        for n in (1..300).cycle().take(30_000) {
+            checks.store(n, Ordering::Relaxed);
+            ctx.with(|ctx| {
+                let step: Function = ctx.globals().get("step").unwrap();
+                let _ = step.call::<_, ()>(());
+                let _ = ctx.catch();
+            });
+        }
+        // the arrays kept are freed now (a freed element would crash here)
+        checks.store(i64::MAX, Ordering::Relaxed);
+        ctx.with(|ctx| {
+            let _: () = ctx.eval("kept = []; step(); kept.length").map(|_: i32| ()).unwrap();
+        });
+        rt.run_gc();
     }
 
     #[test]
@@ -1903,6 +2100,16 @@ mod tests {
         o.more.insert("heists".into(), true);
         o.more.insert("camp".into(), false);
         assert!(p.switch_on(&o, "heists") && !p.switch_on(&o, "camp") && p.switch_on(&o, ""));
+        // a switch that replaces another: the other is off while it's on, and as it was set once it's off again
+        let p = Pages::load(r#"
+            pages.option({ id: "menu", name: "Menu" });
+            pages.option({ id: "log", name: "The menu's log alone", on: false, replaces: "menu" });"#).expect("loads");
+        let mut o = crate::config::ProfileOpts::default();
+        assert!(p.switch_on(&o, "menu") && !p.switch_on(&o, "log"));
+        o.more.insert("log".into(), true);
+        assert!(!p.switch_on(&o, "menu") && p.switch_on(&o, "log"));
+        o.more.insert("log".into(), false);
+        assert!(p.switch_on(&o, "menu"));
         assert_eq!(version_of("// pages-version: 7\npages.add({id:'x'})"), 7);
         assert!(runs_here("// pages-version: 7\n// requires-app: 0.9.3\n"));
         assert!(runs_here(&format!("// requires-app: {}\n", env!("CARGO_PKG_VERSION"))));
@@ -1965,16 +2172,17 @@ mod content_tests {
         assert_eq!(ids, [
             "phone_text", "phone_bubble",
             "pause_home", "pause_map", "pause_map_index", "pause_map_box", "pause_map_buttons", "pause_brief", "pause_jason_lucia", "pause_progress", "pause_help", "pause_settings", "pause_tabs",
-            "help", "instructions", "game_notices",
-            "wasted", "mission_failed", "weapon_wheel",
+            "help", "instructions", "game_notices", "buttons",
+            "wasted", "mission_failed", "weapon_wheel", "photo_mode", "place_lookup",
         ]);
-        // each page switch on by default (today's behaviour), and every switch the script declares is one of them
+        // each page switch on by default (today's behaviour) but one that replaces another, and every switch
+        // the script declares is one of them
         // (none left over as a card of its own, none covering another)
         let options = v["options"].as_array().unwrap();
         let page_ids: Vec<&serde_json::Value> = groups.iter().flat_map(|g| g["pages"].as_array().unwrap()).collect();
         for opt in options {
             assert!(page_ids.contains(&&opt["id"]), "{} has a checkbox", opt["id"]);
-            assert_eq!(opt["on"], true, "{}", opt["id"]);
+            assert_eq!(opt["on"], opt["replaces"] == "", "{}", opt["id"]);
         }
         // the pause menu looked for while any of its parts is on
         let pause = v["pages"].as_array().unwrap().iter().find(|p| p["id"] == "gta6_pause").unwrap();

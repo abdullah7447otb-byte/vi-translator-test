@@ -27,6 +27,7 @@ struct Geom {
 /// Window label of the full-window overlay used by game-profile screens.
 pub const SCREEN_LABEL: &str = "ov-screen";
 pub const PHONE_LABEL: &str = "ov-phone";
+pub const BUTTONS_LABEL: &str = "ov-buttons";
 
 pub fn label_for(id: &str) -> String {
     let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect();
@@ -156,7 +157,7 @@ pub fn position_loop(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared
             let rect = match (visible && (!screen_on || beside), client) {
                 // (over the game's text, or riding above its stacked lines: the box goes where the game's
                 // text is, so the window covers the whole picture)
-                (true, Some((_, _, cw, ch))) if c.cover_look() || c.fx(&a.id).rides(&a.id) => Some((0, 0, cw, ch)),
+                (true, Some((_, _, cw, ch))) if c.cover_look() || c.rides(&a.id) => Some((0, 0, cw, ch)),
                 (true, Some((_, _, cw, ch))) => Some(overlay_rect(a, cw, ch)),
                 _ => None,
             };
@@ -168,12 +169,20 @@ pub fn position_loop(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared
         };
         wanted.push((SCREEN_LABEL.into(), "__screen".into(), "screen".into(), screen_rect));
         // GTA VI's phone held up: its translations beside it, over the whole picture
-        let phone_on = shared.phone_active.load(Ordering::Relaxed);
-        let phone_rect = match (visible && phone_on && (!screen_on || beside), client) {
+        // (and GTA VI's help box, drawn in the same window: its translation right under it)
+        let phone_on = shared.phone_active.load(Ordering::Relaxed) || shared.help.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some();
+        // (a page up too — the game's button bar with a map pin picked in a chat: the phone's bubbles all the same)
+        let phone_rect = match (visible && phone_on, client) {
             (true, Some((_, _, cw, ch))) => Some((0, 0, cw, ch)),
             _ => None,
         };
         wanted.push((PHONE_LABEL.into(), "__phone".into(), "phone".into(), phone_rect));
+        // the game's buttons bottom right, translated: beside whatever else is up
+        let buttons_rect = match (visible && shared.buttons_active.load(Ordering::Relaxed), client) {
+            (true, Some((_, _, cw, ch))) => Some((0, 0, cw, ch)),
+            _ => None,
+        };
+        wanted.push((BUTTONS_LABEL.into(), "__buttons".into(), "buttons".into(), buttons_rect));
 
         for (label, win) in app.webview_windows() {
             if label.starts_with("ov-") && !wanted.iter().any(|w| w.0 == label) {
@@ -186,7 +195,7 @@ pub fn position_loop(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared
 
         for (label, id, placement, rect) in &wanted {
             // Don't create the screen window until a screen actually appears.
-            if (label == SCREEN_LABEL || label == PHONE_LABEL) && rect.is_none() && app.get_webview_window(label).is_none() {
+            if (label == SCREEN_LABEL || label == PHONE_LABEL || label == BUTTONS_LABEL) && rect.is_none() && app.get_webview_window(label).is_none() {
                 continue;
             }
             let Some(win) = ensure_window(&app, label, id) else { continue };

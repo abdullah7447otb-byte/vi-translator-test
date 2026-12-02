@@ -78,6 +78,7 @@
             <img id="frame" alt="" draggable="false" />
             <canvas id="frame-gl" hidden></canvas>
             <div id="fps" class="fps-badge" hidden></div>
+            <div id="stream-stats" class="stream-stats" hidden></div>
             <div id="screen-layer" class="layer" style="pointer-events: none; line-height: normal"></div>
             <div id="layer" class="layer"></div>
           </div>
@@ -169,6 +170,9 @@
           <button data-tab="areas"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5" stroke-dasharray="3 2"/><rect x="13" y="13" width="8" height="8" rx="1.5" stroke-dasharray="3 2"/></svg><span data-i18n>Read areas</span></button>
           <button data-tab="pages"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h6M7 16h10"/></svg><span data-i18n>Game pages</span></button>
         </div>
+        <!-- the tools for developing the app: development builds, or a release with developer mode on
+             (Ctrl+Shift+Alt+D) -->
+        <button data-tab="debug" id="rail-debug" class="rail-debug" hidden><svg viewBox="0 0 24 24"><path d="M8 7V5a4 4 0 0 1 8 0v2"/><rect x="6" y="7" width="12" height="13" rx="6"/><path d="M12 11v9M3 12h3M18 12h3M4 18l2.5-1.5M20 18l-2.5-1.5M4 6l2.5 1.5M20 6l-2.5 1.5"/></svg><span data-i18n>Debug</span></button>
       </nav>
 
       <aside>
@@ -223,6 +227,10 @@
 
           <h3 data-i18n>Timing</h3>
           <div class="form" id="timing-form"></div>
+
+          <!-- Remote Play's stream (PS5 and Xbox in the app): the core's settings schema, section "streaming" -->
+          <h3 data-i18n>Streaming</h3>
+          <div class="form" id="stream-form"></div>
         </div>
 
         <!-- where the translations are shown besides the PC: a TV, other devices, OBS -->
@@ -270,11 +278,43 @@
 
           <h3 data-i18n>Preview</h3>
           <div class="form" id="preview-form"></div>
-          <div id="debug-section" hidden>
-            <h3 data-i18n>Debugging</h3>
-            <p class="muted small" data-i18n>Tools for developing the app.</p>
-            <div class="form" id="debug-form"></div>
+        </div>
+
+        <!-- the tools for developing the app -->
+        <div class="tab hidden" id="tab-debug">
+          <h3 data-i18n>Video as the picture</h3>
+          <p class="muted small" data-i18n>Play a video, or a recording of saved frames, as the picture source: the app reads it as it would the game. Pause on any moment to see its translation; drag the bar to go anywhere in it.</p>
+          <div class="row">
+            <button class="btn grow" id="vid-open-file" data-i18n>Open a video…</button>
+            <button class="btn grow" id="vid-open-folder" data-i18n>Open a recording…</button>
           </div>
+          <div class="row">
+            <select id="vid-recordings" class="grow"></select>
+            <button class="btn" id="vid-play-rec" data-i18n>Play recording</button>
+          </div>
+          <div id="vid-player" class="vid-player" hidden>
+            <div class="vid-name" id="vid-name" dir="ltr"></div>
+            <input type="range" id="vid-seek" min="0" max="1000" step="1" value="0" dir="ltr" />
+            <div class="vid-time" dir="ltr"><span id="vid-pos">0:00.0</span><span id="vid-dur">0:00.0</span></div>
+            <div class="vid-controls" dir="ltr">
+              <button class="btn icon" id="vid-back5" data-i18n-title title="5 s back">−5s</button>
+              <button class="btn icon" id="vid-prev" data-i18n-title title="One picture back">◀|</button>
+              <button class="btn vid-play" id="vid-play" data-i18n-title title="Play / pause">▶</button>
+              <button class="btn icon" id="vid-next" data-i18n-title title="One picture on">|▶</button>
+              <button class="btn icon" id="vid-fwd5" data-i18n-title title="5 s on">+5s</button>
+              <select id="vid-rate" data-i18n-title title="Speed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+              </select>
+            </div>
+            <div class="callout" id="vid-status"></div>
+            <button class="link" id="vid-stop" data-i18n>Stop and go back to the previous source</button>
+          </div>
+
+          <h3 data-i18n>Saving frames</h3>
+          <div class="form" id="debug-form"></div>
+
+          <h3 data-i18n>Developer mode</h3>
+          <p class="muted small" id="dev-mode-note"></p>
         </div>
 
         <div class="tab hidden" id="tab-profile">

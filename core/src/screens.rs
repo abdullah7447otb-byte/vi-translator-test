@@ -103,6 +103,9 @@ pub struct ScreenLayout {
     /// for a followed menu: where its content is, and its button row (frame fractions)
     pub content_rect: Option<Rect>,
     pub buttons_rect: Option<Rect>,
+    /// Read areas (their ids) that go on being read and drawn while this page is up, as they are when it
+    /// isn't: the map leaves the game's instruction at the bottom on screen ("Cut the power").
+    pub keep_areas: Vec<String>,
     /// a fine picture of the whole menu area when it was read (see `content_sig`)
     #[serde(skip)]
     pub content_sig: Vec<u8>,
@@ -140,6 +143,9 @@ pub struct Card {
     /// drawn in the game's box's own place, over it, its English hidden under the Arabic (the "cards in their
     /// place" switch), rather than a copy beside it
     pub in_place: bool,
+    /// where the twin's right edge goes (frame fraction), drawn left of something the game's box belongs to (the
+    /// marker of a place looked for, left of the game's card) at the game's box's height; 0: under the game's box
+    pub twin_right: f64,
     /// the band behind the heading (a CSS colour), darker than the rest of the box
     pub head_bg: String,
     /// a heading over the name (a mission's giver, "DUNK'S ROBBERY TIPS"), and its letter height
@@ -233,6 +239,11 @@ pub struct MenuText {
     pub private: bool,
     /// the game's button icons for this text (PNG data URLs), drawn where the translation says ⟦1⟧, ⟦2⟧ …
     pub icons: Vec<String>,
+    /// who says it (a line of dialogue: "Jason" of "Jason: Thanks."), and the game's colour for the name: only
+    /// the sentence, `en`, is translated — the same line a subtitle is, and found in the memory as one; the
+    /// name is written as the language writes it (the app's) and drawn before the sentence, in its colour
+    pub name: String,
+    pub name_fg: String,
     /// what the game showed under it when read (see `region_sig`)
     #[serde(skip)]
     pub sig: Vec<u8>,
@@ -247,6 +258,13 @@ pub fn limit(l: &mut ScreenLayout) {
     for m in l.menu.iter_mut() {
         m.icons.retain(|i| i.len() <= ICON && i.starts_with("data:image/png;base64,"));
         m.icons.truncate(8);
+        // (a name and a colour: nothing longer, no colour that isn't one)
+        if m.name.chars().count() > 40 {
+            m.name.clear();
+        }
+        if !(m.name_fg.len() == 7 && m.name_fg.starts_with('#') && m.name_fg[1..].bytes().all(|b| b.is_ascii_hexdigit())) {
+            m.name_fg.clear();
+        }
     }
     l.labels.truncate(48);
     l.cards.truncate(8);

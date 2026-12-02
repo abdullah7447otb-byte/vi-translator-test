@@ -87,6 +87,84 @@ fn rank(source: &str) -> u8 {
     }
 }
 
+/// The numbers in a text, in order: "16:24", "4", "1,500", "3.5" (Arabic-Indic digits too), each with
+/// where it is (byte range).
+fn numbers(t: &str) -> Vec<(usize, usize)> {
+    let digit = |c: char| c.is_ascii_digit() || ('\u{660}'..='\u{669}').contains(&c) || ('\u{6f0}'..='\u{6f9}').contains(&c);
+    let cs: Vec<(usize, char)> = t.char_indices().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < cs.len() {
+        if !digit(cs[i].1) {
+            i += 1;
+            continue;
+        }
+        let start = cs[i].0;
+        let mut j = i;
+        // (digits, and a ":" "." "," between two digits: one number)
+        while j < cs.len() && (digit(cs[j].1) || (matches!(cs[j].1, ':' | '.' | ',') && j + 1 < cs.len() && digit(cs[j + 1].1) && j > i)) {
+            j += 1;
+        }
+        let end = cs.get(j).map_or(t.len(), |c| c.0);
+        out.push((start, end));
+        i = j;
+    }
+    out
+}
+
+/// The game's own variable tokens left in a translation ("~1T~", a time; "~1~"), with where they are.
+fn game_tokens(t: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(a) = t[from..].find('~').map(|i| from + i) {
+        let Some(b) = t[a + 1..].find('~').map(|i| a + 1 + i) else { break };
+        let inner = &t[a + 1..b];
+        if !inner.is_empty() && inner.len() <= 4 && inner.chars().next().is_some_and(|c| c.is_ascii_digit()) && inner.chars().all(|c| c.is_ascii_alphanumeric()) {
+            out.push((a, b + 1));
+            from = b + 1;
+        } else {
+            from = a + 1;
+        }
+    }
+    out
+}
+
+/// A near match's Arabic for this line: the line's own number in it. A near match is another line
+/// ("…arrive at 4:07 pm.", or the game's "…arrive at ~1T~." with its time token), and its number isn't
+/// this one's ("…arrive at 16:24."): the line's one number takes the place of the translation's one
+/// number or token. With no numbers on either side, as it is. Otherwise (the same numbers in both, as
+/// they are; different ones that can't be matched one to one): None — no translation with a wrong number.
+fn renumbered(ar: &str, line: &str) -> Option<String> {
+    // (a token's own digit, "1" of "~1T~", isn't a number of its own)
+    let tokens = game_tokens(ar);
+    let mut slots: Vec<(usize, usize)> = numbers(ar).into_iter().filter(|&(a, b)| !tokens.iter().any(|&(ta, tb)| a >= ta && b <= tb)).collect();
+    slots.extend(tokens);
+    slots.sort_unstable();
+    let nums = numbers(line);
+    if slots.is_empty() && nums.is_empty() {
+        return Some(ar.to_string());
+    }
+    let ascii = |t: &str| -> String {
+        t.chars()
+            .map(|c| match c {
+                '\u{660}'..='\u{669}' => char::from(b'0' + (c as u32 - 0x660) as u8),
+                '\u{6f0}'..='\u{6f9}' => char::from(b'0' + (c as u32 - 0x6f0) as u8),
+                _ => c,
+            })
+            .collect()
+    };
+    let theirs: Vec<String> = slots.iter().map(|&(a, b)| ascii(&ar[a..b])).collect();
+    let ours: Vec<String> = nums.iter().map(|&(a, b)| ascii(&line[a..b])).collect();
+    if theirs == ours {
+        return Some(ar.to_string());
+    }
+    if slots.len() == 1 && nums.len() == 1 {
+        let (a, b) = slots[0];
+        return Some(format!("{}{}{}", &ar[..a], ours[0], &ar[b..]));
+    }
+    None
+}
+
 /// An icon "⟦n⟧" or "{n}" stuck to text ("⟦1⟧m", "(⟦1⟧/⟦2⟧)", "⟦1⟧⟦2⟧") as a word of its own: spaces
 /// round each one.
 fn icons_apart(line: &str) -> String {
@@ -169,6 +247,16 @@ const SENSE_WORDS: &[&str] = &[
 /// the same of the words that turn a meaning round; else the line is translated itself. (OCR's slips
 /// in other words — a letter lost, two words joined — still find their line.)
 pub fn same_sense(a: &str, b: &str) -> bool {
+    sense_alike(a, b, true)
+}
+
+/// `same_sense` for the memory's own near matches: the numbers aside — a remembered line found for another
+/// number is given that number (`renumbered`), or is no match when its numbers can't be told one to one.
+fn same_sense_words(a: &str, b: &str) -> bool {
+    sense_alike(a, b, false)
+}
+
+fn sense_alike(a: &str, b: &str, numbers: bool) -> bool {
     let toks = |t: &str| -> Vec<String> {
         t.to_lowercase()
             .replace(['\'', '’'], "")
@@ -181,9 +269,16 @@ pub fn same_sense(a: &str, b: &str) -> bool {
     let (ta, tb) = (toks(a), toks(b));
     // (numbers: "5,000" is "5" and "000" here on both sides, in order; "5pm" counts by its digits too)
     let nums = |t: &[String]| t.iter().filter(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit())).map(|w| w.chars().take_while(char::is_ascii_digit).collect::<String>()).collect::<Vec<_>>();
-    if nums(&ta) != nums(&tb) {
+    if numbers && nums(&ta) != nums(&tb) {
         return false;
     }
+    // (the numbers aside: words that are numbers don't count as words that differ)
+    let (ta, tb) = if numbers {
+        (ta, tb)
+    } else {
+        let no_nums = |t: Vec<String>| t.into_iter().filter(|w| !w.chars().next().is_some_and(|c| c.is_ascii_digit())).collect::<Vec<_>>();
+        (no_nums(ta), no_nums(tb))
+    };
     let only = |x: &[String], y: &[String]| x.iter().filter(|w| !y.contains(w)).cloned().collect::<Vec<_>>();
     let (oa, ob) = (only(&ta, &tb), only(&tb, &ta));
     let sense = |w: &str| SENSE_WORDS.contains(&w);
@@ -440,7 +535,7 @@ impl Memory {
         let need_sim = if key_bare.chars().count() >= 12 { 0.86 } else { 0.92 };
         for (k, _) in cands.into_iter().take(NEAR_TRIES) {
             let s = similarity(&bare(k), &key_bare);
-            if s >= need_sim && best.is_none_or(|(b, _)| s > b) && same_sense(k, key) {
+            if s >= need_sim && best.is_none_or(|(b, _)| s > b) && same_sense_words(k, key) {
                 best = Some((s, k));
             }
         }
@@ -453,12 +548,15 @@ impl Memory {
     }
 
     /// The remembered Arabic for this line (with this frame's icons and colours) and its source.
+    /// A near match (another line, a little different) gets this line's number: see `renumbered`.
     pub fn get(&self, line: &str, icons: &[String], phrases: &[(String, String)]) -> Option<(Segments, String)> {
         let key = key_of(line);
         if key.is_empty() {
             return None;
         }
-        self.find(&key).map(|e| (fill(&e.ar, icons, phrases), e.source.clone()))
+        let e = self.find(&key)?;
+        let ar = if e.en == key { e.ar.clone() } else { renumbered(&e.ar, line)? };
+        Some((fill(&ar, icons, phrases), e.source.clone()))
     }
 
     /// A remembered line that starts with `start`, a line the game cut off ("Me again. Can't wait
@@ -499,6 +597,67 @@ impl Memory {
             }
         }
         best.map(|e| (e.en.clone(), slot_text(&fill(&e.ar, &slots(9), &[])), e.source.clone()))
+    }
+
+    /// A remembered line that `part` is a piece of: GTA VI's phone after a scroll shows a message cut off at the
+    /// screen's top or bottom — its end, its start, or its middle — and the memory has the whole message. Its
+    /// whole English key, its Arabic (filled with no icons) and its source: the closest (its words alike, a
+    /// misread letter or two allowed, as `near`), then the most trusted, then the shortest. Pieces of four
+    /// words and 16 letters at the least: a shorter one is in too many lines.
+    pub fn containing(&self, part: &str) -> Option<(String, String, String)> {
+        let key = key_of(part);
+        let words: Vec<&str> = key.split(' ').filter(|w| !w.is_empty() && !(w.starts_with('{') && w.ends_with('}'))).collect();
+        let bare = |ws: &[&str]| ws.concat();
+        let want = bare(&words);
+        if words.len() < 4 || want.chars().count() < 16 {
+            return None;
+        }
+        // (the lines with the piece's rarest words, most of them in common first: as `near`)
+        let mut known: Vec<&Vec<String>> = {
+            let mut ws = words.clone();
+            ws.sort_unstable();
+            ws.dedup();
+            ws.iter().filter_map(|w| self.index.get(*w)).collect()
+        };
+        known.sort_unstable_by_key(|keys| keys.len());
+        let mut shared: HashMap<&str, usize> = HashMap::new();
+        for keys in known.iter().take(RARE_WORDS) {
+            for k in keys.iter() {
+                *shared.entry(k.as_str()).or_default() += 1;
+            }
+        }
+        let mut cands: Vec<(&str, usize)> = shared.into_iter().filter(|(k, _)| k.len() > key.len()).collect();
+        cands.sort_unstable_by(|a, b| b.1.cmp(&a.1));
+        let need = if want.chars().count() >= 30 { 0.86 } else { 0.9 };
+        let mut best: Option<(f64, &Entry)> = None;
+        // (every line the piece fits about as well as the best: when they're different messages the piece is in
+        // more than one — "Visit the app for additional perks with our business partners." ends several of an
+        // app's — and which one it's a piece of can't be told: none. Taken one reading and another the next,
+        // the second phone went from one message to the other)
+        let mut fits: Vec<(f64, &Entry)> = Vec::new();
+        for (k, _) in cands.into_iter().take(NEAR_TRIES) {
+            let kw: Vec<&str> = k.split(' ').filter(|w| !(w.starts_with('{') && w.ends_with('}'))).collect();
+            if kw.len() <= words.len() {
+                continue;
+            }
+            // (the piece against each run of as many of the line's words: a word misread or split stays in place)
+            let s = (0..=kw.len() - words.len()).map(|i| similarity(&bare(&kw[i..i + words.len()]), &want)).fold(0.0, f64::max);
+            if s < need {
+                continue;
+            }
+            let Some(e) = self.map.get(k) else { continue };
+            fits.push((s, e));
+            let better = |b: &(f64, &Entry)| (s, rank(&e.source), std::cmp::Reverse(e.en.len())) > (b.0, rank(&b.1.source), std::cmp::Reverse(b.1.en.len()));
+            if best.as_ref().is_none_or(better) {
+                best = Some((s, e));
+            }
+        }
+        let (top, e) = best?;
+        // (as well: a letter's difference tells them apart — "$100,000" against "$500,000")
+        if fits.iter().any(|(s, o)| *s >= top - 0.005 && o.en != e.en) {
+            return None;
+        }
+        Some((e.en.clone(), slot_text(&fill(&e.ar, &slots(9), &[])), e.source.clone()))
     }
 
     /// The line the memory takes `line` for (its own text, as kept: a misreading finds the line it's
@@ -862,6 +1021,32 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_of_a_line_finds_the_whole_line() {
+        let path = tmp().with_extension("piece");
+        let _ = std::fs::remove_dir_all(&path);
+        let mut m = Memory::load(path.clone(), "ar");
+        let whole = "Hey Mo, it's Lucia and Jason here, had to get out of PG. Do you know anyone who can handle cars in Vice?";
+        m.put(whole, &vec![("مرحبًا مو، معك لوسيا وجيسون.".into(), None)], "reviewed");
+        m.put("Aside from that, there's a group that races down at Buckskin Swamp.", &vec![("غير ذلك".into(), None)], "reviewed");
+        let found = |m: &Memory, part: &str| m.containing(part).map(|(en, ar, _)| (en, ar));
+        // (its end, cut at the screen's top; its start, cut at the bottom; its middle, both)
+        for part in ["who can handle cars in Vice?", "Hey Mo, it's Lucia and Jason here,", "had to get out of PG. Do you know"] {
+            assert_eq!(found(&m, part).map(|f| f.1), Some("مرحبًا مو، معك لوسيا وجيسون.".to_string()), "{part}");
+        }
+        assert_eq!(found(&m, "who can handel cars in Vice?").map(|f| f.0), Some(key_of(whole)), "a misread letter");
+        // (too short to be sure of; words the line doesn't have; the whole line itself is `get`'s)
+        assert!(found(&m, "cars in Vice?").is_none());
+        assert!(found(&m, "who can fix bikes in Vice?").is_none());
+        assert!(found(&m, whole).is_none());
+        // (a piece two messages end with: which one it's a piece of can't be told)
+        m.put("Your account limit is $100,000. Visit the app for additional perks with our business partners.", &vec![("حدّك 100,000".into(), None)], "reviewed");
+        m.put("You're gold now: your limit is $500,000. Visit the app for additional perks with our business partners.", &vec![("حدّك 500,000".into(), None)], "reviewed");
+        assert!(found(&m, "Visit the app for additional perks with our business partners.").is_none());
+        assert_eq!(found(&m, "limit is $100,000. Visit the app for additional perks").map(|f| f.1), Some("حدّك 100,000".to_string()), "told apart by what's read of it");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+
+    #[test]
     fn small_ocr_slips_hit_but_different_lines_dont() {
         let path = tmp().with_extension("2");
         let _ = std::fs::remove_dir_all(&path);
@@ -908,6 +1093,32 @@ mod tests {
 #[cfg(test)]
 mod perf {
     use super::*;
+
+    #[test]
+    fn a_near_match_gets_the_lines_own_number() {
+        let fresh = |n: &str| {
+            let path = std::env::temp_dir().join(format!("vi-translator-mem-num-{n}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            Memory::load(path, "ar")
+        };
+        let add = |m: &mut Memory, en: &str, ar: &str| m.insert(key_of(en), Entry { en: key_of(en), ar: ar.into(), source: "reviewed".into() });
+        // the game's time token in a reviewed line, and another time: "16:24" read
+        let mut m = fresh("a");
+        add(&mut m, "The next bus is estimated to arrive at ~1T~.", "من المتوقع أن تصل الحافلة التالية في ~1T~.");
+        let (segs, _) = m.get("The next bus is estimated to arrive at 16:24.", &[], &[]).expect("near");
+        assert_eq!(slot_text(&segs), "من المتوقع أن تصل الحافلة التالية في 16:24.");
+        let mut m = fresh("b");
+        add(&mut m, "The next bus is estimated to arrive at 4:07 pm.", "من المتوقع أن تصل الحافلة التالية الساعة 4:07 مساءً.");
+        let (segs, _) = m.get("The next bus is estimated to arrive at 4:09 pm.", &[], &[]).expect("near");
+        assert_eq!(slot_text(&segs), "من المتوقع أن تصل الحافلة التالية الساعة 4:09 مساءً.");
+        // an exact line keeps its own; numbers that can't be matched one to one: none
+        let (segs, _) = m.get("The next bus is estimated to arrive at 4:07 pm.", &[], &[]).expect("exact");
+        assert_eq!(slot_text(&segs), "من المتوقع أن تصل الحافلة التالية الساعة 4:07 مساءً.");
+        assert_eq!(renumbered("بين 3 و 5 دقائق", "between 4 and 6 minutes"), None);
+        assert_eq!(renumbered("بين 3 و 5 دقائق", "between 3 and 5 minutes").as_deref(), Some("بين 3 و 5 دقائق"));
+        assert_eq!(renumbered("اذهب إلى المتجر", "Go to the store").as_deref(), Some("اذهب إلى المتجر"));
+        assert_eq!(renumbered("الحافلة في ١٦:٢٤", "bus at 16:24").as_deref(), Some("الحافلة في ١٦:٢٤"));
+    }
 
     #[test]
     fn lookup_stays_fast_with_thousands_of_lines() {

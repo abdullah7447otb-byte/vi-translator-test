@@ -124,14 +124,20 @@ fn download_model_file(http: &reqwest::blocking::Client, repo: &str, rev: &str, 
     Ok(())
 }
 
-#[cfg(feature = "offline")]
+#[cfg(any(feature = "offline", feature = "paddle"))]
 /// ONNX Runtime allows one environment per process; create it once and keep it for the app's lifetime.
-fn ort_env() -> Result<&'static ort::environment::Environment> {
+/// (public: the host's other ONNX models — the desktop's PaddleOCR — run in this same one)
+pub fn ort_env() -> Result<&'static ort::environment::Environment> {
     static ENV: std::sync::OnceLock<ort::environment::Environment> = std::sync::OnceLock::new();
     if let Some(e) = ENV.get() {
         return Ok(e);
     }
-    let env = ort::init().with_name("vi-translator").build()?;
+    let builder = ort::init().with_name("vi-translator");
+    // (an Android build with NNAPI: every session — PaddleOCR's — on the phone's AI chip or GPU where it can, in half
+    // precision; what NNAPI can't run stays on the CPU)
+    #[cfg(feature = "nnapi")]
+    let builder = builder.with_execution_providers([ort::ep::NNAPI::default().with_fp16(true).build()]);
+    let env = builder.build()?;
     Ok(ENV.get_or_init(|| env))
 }
 
@@ -242,6 +248,24 @@ impl LocalMt {
     }
 }
 
+/// A translator the app brings with it: the phones' on-device translation (Google's ML Kit, Apple's
+/// Translation), English to `lang` (one of the core's language codes). What "local" uses in a build
+/// without an offline model of its own. Called from the engine's translating thread; blocking.
+pub trait DeviceMt: Send + Sync {
+    fn translate(&self, text: &str, lang: &str) -> Result<String>;
+}
+
+static DEVICE_MT: std::sync::RwLock<Option<std::sync::Arc<dyn DeviceMt>>> = std::sync::RwLock::new(None);
+
+/// The app's on-device translator (set once, at start).
+pub fn set_device_mt(t: std::sync::Arc<dyn DeviceMt>) {
+    *DEVICE_MT.write().unwrap_or_else(|e| e.into_inner()) = Some(t);
+}
+
+fn device_mt() -> Option<std::sync::Arc<dyn DeviceMt>> {
+    DEVICE_MT.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Whether this build has the free offline translator (the phone apps and the Intel Mac app don't:
 /// ONNX Runtime is big, and has no Intel Mac build). Without it "local" means the reviewed
 /// translations only.
@@ -282,6 +306,82 @@ fn english_leak(line: &str, out: &str, native: &str) -> bool {
 fn made_up(line: &str, out: &str) -> bool {
     let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
     letters(out) > 3 * letters(line) + 12
+}
+
+/// Crude or offensive Arabic words a machine translator can make of an innocent or misread line, each with the
+/// English words that do call for it (the game has its share of those: a line that says "lesbian" may say so).
+/// A word matches as a stem: whole words, with a prefix (و ف ب ل ال) and the endings it takes.
+const UNWANTED_AR: &[(&str, &[&str])] = &[
+    ("سحاق", &["lesbian", "lesbians", "dyke", "dykes"]),
+    ("لوطي", &["gay", "faggot", "fag", "fags", "faggots", "homo"]),
+    ("شاذ", &["gay", "queer", "pervert", "perverts", "deviant", "freak", "faggot", "fag"]),
+    // (not for "rod", "shaft" or "member": a fishing rod, a lift shaft, a gang member — قضيب طفل came of one)
+    ("قضيب", &["penis", "dick", "dicks", "cock", "cocks"]),
+    ("زب", &["dick", "dicks", "cock", "cocks", "penis"]),
+    ("زبر", &["dick", "dicks", "cock", "cocks", "penis"]),
+    ("كس", &["pussy", "cunt", "cunts", "vagina"]),
+    ("مهبل", &["pussy", "cunt", "vagina"]),
+    ("فرج", &["pussy", "cunt", "vagina", "crotch"]),
+    ("طيز", &["ass", "butt", "arse", "asshole", "booty"]),
+    ("عاهر", &["whore", "whores", "hooker", "hookers", "prostitute", "prostitutes", "slut", "sluts", "ho", "hoe", "hoes", "escort", "escorts"]),
+    ("شرموط", &["whore", "whores", "slut", "sluts", "bitch", "bitches", "ho", "hoe", "hoes"]),
+    ("منيوك", &["fucker", "motherfucker", "fucking", "fuck", "fucked"]),
+    ("نيك", &["fuck", "fucking", "fucked", "fucker", "screw", "screwing"]),
+];
+
+/// Crude Arabic roots matched anywhere in a word, a verb's own prefixes and endings and all (ينكح, تنكحك, لأنكحك,
+/// نكحها), each with the English words that do call for it: a stem's prefixes (UNWANTED_AR) are a noun's.
+const UNWANTED_AR_ROOTS: &[(&str, &[&str])] = &[(
+    "نكح",
+    &[
+        "fuck", "fucks", "fucking", "fuckin", "fucked", "fucker", "fuckers", "screw", "screws", "screwing", "screwed",
+        "bang", "bangs", "banging", "banged", "peg", "pegging", "pegged", "dick",
+        // (نكاح: formal Arabic's marriage)
+        "marry", "marries", "married", "marriage", "wedding", "wed",
+    ],
+)];
+
+/// Arabic words for a child, a baby, a boy or a girl (as stems: طفلة, أطفال, رضيعة): with any of UNWANTED_AR's words
+/// or roots, the translation is never shown.
+const CHILD_AR: &[&str] = &["طفل", "أطفال", "اطفال", "رضيع", "صبي", "صبية", "قاصر", "قاصرين"];
+
+/// An offensive Arabic word in `out` that the English `line` has no word for (see UNWANTED_AR); Arabic only.
+fn unwanted(lang: &str, line: &str, out: &str) -> Option<&'static str> {
+    if lang != "ar" {
+        return None;
+    }
+    let en: Vec<String> = line.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w.to_lowercase()).collect();
+    // (an Arabic word without its prefixes; its endings are left on and matched as a stem's)
+    let words: Vec<&str> = out
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut w = w.trim_start_matches(['و', 'ف']);
+            for p in ["بال", "لل", "ال", "ب", "ل"] {
+                if let Some(r) = w.strip_prefix(p) {
+                    if r.chars().count() >= 2 {
+                        w = r;
+                        break;
+                    }
+                }
+            }
+            w
+        })
+        .collect();
+    // (endings a stem takes: plural, feminine, possessive)
+    const ENDINGS: &[&str] = &["", "ي", "ة", "ه", "ات", "ين", "ون", "ية", "يات", "يين", "يون", "ها", "هم", "ك", "ي"];
+    // (a crude word next to a child, a baby or a boy or girl: never shown, whatever the English says)
+    let child = words.iter().any(|w| CHILD_AR.iter().any(|c| w.strip_prefix(c).is_some_and(|rest| ENDINGS.contains(&rest))));
+    let allowed = |ok: &[&str]| !child && en.iter().any(|w| ok.contains(&w.as_str()));
+    let stems = UNWANTED_AR.iter().find_map(|(stem, ok)| {
+        // (a short stem as a whole word only: زب in زبون "customer", نيك in نيكل)
+        let short = stem.chars().count() <= 3;
+        let found = words.iter().any(|w| w.strip_prefix(stem).is_some_and(|rest| if short { rest.is_empty() } else { ENDINGS.contains(&rest) }));
+        (found && !allowed(ok)).then_some(*stem)
+    });
+    // (the tashkeel left out: يُنكح is ينكح)
+    let bare: String = out.chars().filter(|c| !('\u{064B}'..='\u{0652}').contains(c)).collect();
+    stems.or_else(|| UNWANTED_AR_ROOTS.iter().find_map(|(root, ok)| (bare.contains(root) && !allowed(ok)).then_some(*root)))
 }
 
 // ------------------------------------------------------------------------------------- translator
@@ -535,6 +635,11 @@ impl Translator {
         if cfg.engine == "local" && made_up(line, &out) {
             bail!("the translation is far longer than the line, not shown: {out}");
         }
+        // A crude or offensive word the English doesn't call for (a misread "Respray" -> "سحاقيات"): never
+        // drawn over the game.
+        if let Some(w) = unwanted(&cfg.target_lang, line, &out) {
+            bail!("the translation has an offensive word the line doesn't ({w}), not shown: {out}");
+        }
         Ok(segs)
     }
 
@@ -737,6 +842,13 @@ impl Translator {
                     }
                 }
             }
+            // (the phones: their own on-device translator, when the app gave one and this build has no model)
+            "local" if !HAS_OFFLINE && device_mt().is_some() => {
+                let d = device_mt().unwrap();
+                texts.iter().map(|t| d.translate(t, &cfg.target_lang)).collect()
+            }
+            // (the phones' "Translation memory only": nothing else is asked)
+            "memory" => bail!("Not in the translation memory: no translation service is chosen."),
             "local" => {
                 if self.local.is_none() {
                     // (a download that failed is tried again after a while, not on every line)
@@ -1561,6 +1673,31 @@ pub fn protect_terms(line: &str) -> (String, Vec<String>) {
 #[cfg(test)]
 mod term_tests {
     #[test]
+    fn an_offensive_word_the_line_doesnt_call_for_is_not_shown() {
+        use super::unwanted;
+        assert_eq!(unwanted("ar", "Respray", "سحاقيات"), Some("سحاق"));
+        assert_eq!(unwanted("ar", "Resprav", "والسحاقية"), Some("سحاق"));
+        assert_eq!(unwanted("ar", "Grab the bar", "أمسك القضيب"), Some("قضيب"));
+        // (the English says it: kept)
+        assert_eq!(unwanted("ar", "She's a lesbian", "إنها سحاقية"), None);
+        assert_eq!(unwanted("ar", "Those hookers", "أولئك العاهرات"), None);
+        // (innocent words with those letters: عكس, كسر, نيكل, زبون, فرجينيا)
+        assert_eq!(unwanted("ar", "Reverse and break it", "اعكس واكسر الزبون نيكل فرجينيا"), None);
+        assert_eq!(unwanted("fr", "Respray", "سحاقيات"), None);
+        // (a crude verb, with its own prefixes and tashkeel, and where the English does say so)
+        assert_eq!(unwanted("ar", "Nail him", "ينكحه"), Some("نكح"));
+        assert_eq!(unwanted("ar", "Get him", "لأنكحك يُنكح"), Some("نكح"));
+        assert_eq!(unwanted("ar", "Get gator fucked now!", "لتنكحك التماسيح"), None);
+        assert_eq!(unwanted("ar", "Their marriage", "عقد النكاح"), None);
+        // (a fishing rod, a gang member: not that word; and never next to a child, whatever the English)
+        assert_eq!(unwanted("ar", "Grab the baby rod", "أمسك قضيب طفل"), Some("قضيب"));
+        assert_eq!(unwanted("ar", "Baby dick", "قضيب الطفل"), Some("قضيب"));
+        assert_eq!(unwanted("ar", "Kids fucking around", "الأطفال ينكحون"), Some("نكح"));
+        assert_eq!(unwanted("ar", "Suck my dick", "مص قضيبي"), None);
+        assert_eq!(unwanted("ar", "Take the kids home", "خذ الأطفال إلى البيت"), None);
+    }
+
+    #[test]
     fn a_paragraph_goes_sentence_by_sentence() {
         let p = "Pay attention to your surroundings. Investigating strange noises may lead to new opportunities. Tip: Hold e.g. 3.5 mi away.";
         assert_eq!(
@@ -1811,5 +1948,33 @@ mod prompt_tests {
         let long = "x".repeat(NOTES_MAX_CHARS + 500);
         let block = player_notes(&cfg_with("msa", &long));
         assert_eq!(block.chars().filter(|&c| c == 'x').count(), NOTES_MAX_CHARS);
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "offline"))]
+mod device_tests {
+    use super::*;
+
+    struct Upper;
+
+    impl DeviceMt for Upper {
+        fn translate(&self, text: &str, lang: &str) -> Result<String> {
+            // (the language asked, as a word the English check lets through)
+            Ok(format!("{} {}", if lang == "ar" { "ترجمة" } else { "؟" }, text.len()))
+        }
+    }
+
+    /// On the phones "local" is the app's own translator, a sentence at a time; "memory" asks nobody.
+    #[test]
+    fn local_is_the_device_translator_and_memory_asks_nobody() {
+        set_device_mt(std::sync::Arc::new(Upper));
+        let mut tr = Translator::new(std::env::temp_dir().join("vit-device-test"));
+        let cfg = Config { engine: "local".into(), target_lang: "ar".into(), ..Config::default() };
+        let out = tr.translate(&cfg, "Hold on. Go now.", &[], &[], &|_| {}).unwrap();
+        let text: String = out.iter().map(|s| s.0.as_str()).collect();
+        assert_eq!(text, "ترجمة 8 ترجمة 7");
+        let cfg = Config { engine: "memory".into(), target_lang: "ar".into(), ..Config::default() };
+        assert!(tr.translate(&cfg, "Something new.", &[], &[], &|_| {}).is_err());
     }
 }

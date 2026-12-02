@@ -15,6 +15,179 @@ pub trait TextEngine {
     fn max_dim(&self) -> u32 {
         2600
     }
+    /// The picture's lines of text, each as it lies (see `TextLine`): for text that isn't level — GTA VI's
+    /// phone, held tilted in the hand. The engine's own where it knows a line's corners (Apple Vision); else
+    /// from `read`'s words (`lines_of`).
+    fn read_lines(&self, bgra: &[u8], w: u32, h: u32) -> Result<Vec<TextLine>> {
+        Ok(lines_of(self.read(bgra, w, h)?))
+    }
+    /// Ready to read now (a reader whose model is still downloading isn't: the other reader is used).
+    fn ready(&self) -> bool {
+        true
+    }
+    /// The words of lines whose places are known already (`rows`: x, y, w, h in the picture), read without looking
+    /// for text first: None when the engine can't (only a reader with a recognizer of its own, PaddleOCR's, can).
+    fn read_rows(&self, _bgra: &[u8], _w: u32, _h: u32, _rows: &[(u32, u32, u32, u32)]) -> Option<Result<Vec<RawWord>>> {
+        None
+    }
+}
+
+/// A text line's height as the system's readers give it, from its letters' top to their baseline (`row_letters`).
+const ROW_LINE_HEIGHT: f64 = 1.2;
+
+/// The light letters in a row of the crop (one of `subtitle_rows`): where their top is (crop pixels) and how far
+/// they go down to their baseline — not the tails of a g, p or y, whose few lit pixels go on below it.
+fn row_letters(crop: &Crop, (x0, y0, rw, rh): (u32, u32, u32, u32)) -> Option<(f64, f64)> {
+    let lum = |x: u32, y: u32| {
+        let i = ((y * crop.w + x) * 4) as usize;
+        (crop.rgba[i] as u32 * 299 + crop.rgba[i + 1] as u32 * 587 + crop.rgba[i + 2] as u32 * 114) / 1000
+    };
+    let (x1, y1) = ((x0 + rw).min(crop.w), (y0 + rh).min(crop.h));
+    let counts: Vec<u32> = (y0..y1).map(|y| (x0..x1).filter(|&x| lum(x, y) >= 165).count() as u32).collect();
+    let peak = *counts.iter().max()?;
+    let top = counts.iter().position(|&c| c >= 4)?;
+    let base = counts.iter().rposition(|&c| c * 4 >= peak)?;
+    (base >= top && peak >= 4).then(|| ((y0 as usize + top) as f64, (base + 1 - top) as f64))
+}
+
+/// The rows of light text on a dark ground in a crop (GTA VI's subtitles on their see-through box): rows of pixels
+/// with light ones on them, a line's height (`min_h`..`max_h` px), as wide as their light pixels go (the widest run
+/// of them, a gap of three line heights ending it), on a dark ground. Bottom line first.
+pub fn subtitle_rows(crop: &Crop, min_h: u32, max_h: u32) -> Vec<(u32, u32, u32, u32)> {
+    let (w, h) = (crop.w, crop.h);
+    if w < 16 || h < 8 {
+        return Vec::new();
+    }
+    let lum = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        (crop.rgba[i] as u32 * 299 + crop.rgba[i + 1] as u32 * 587 + crop.rgba[i + 2] as u32 * 114) / 1000
+    };
+    let light = |x: u32, y: u32| lum(x, y) >= 165;
+    let counts: Vec<u32> = (0..h).map(|y| (0..w).step_by(2).filter(|&x| light(x, y)).count() as u32).collect();
+    let mut rows = Vec::new();
+    let mut y = 0;
+    while y < h {
+        if counts[y as usize] < 4 {
+            y += 1;
+            continue;
+        }
+        // (a gap of two rows inside a line: between a letter's dot and its body)
+        let y0 = y;
+        let mut y1 = y;
+        let mut gap = 0;
+        while y < h && gap <= 2 {
+            if counts[y as usize] >= 4 {
+                y1 = y;
+                gap = 0;
+            } else {
+                gap += 1;
+            }
+            y += 1;
+        }
+        let lh = y1 + 1 - y0;
+        if lh < min_h || lh > max_h {
+            continue;
+        }
+        // its light columns, in runs; the widest run (by light pixels) is the line
+        let cols: Vec<u32> = (0..w).map(|x| (y0..=y1).filter(|&yy| light(x, yy)).count() as u32).collect();
+        let mut runs: Vec<(u32, u32, u32)> = Vec::new();
+        let mut x = 0;
+        while x < w {
+            if cols[x as usize] == 0 {
+                x += 1;
+                continue;
+            }
+            let (x0, mut x1, mut n, mut gap) = (x, x, 0u32, 0u32);
+            while x < w && gap <= 3 * lh {
+                if cols[x as usize] > 0 {
+                    x1 = x;
+                    n += cols[x as usize];
+                    gap = 0;
+                } else {
+                    gap += 1;
+                }
+                x += 1;
+            }
+            runs.push((x0, x1, n));
+        }
+        let Some(&(x0, x1, _)) = runs.iter().max_by_key(|r| r.2) else { continue };
+        if x1 - x0 < 2 * lh {
+            continue;
+        }
+        // on a dark ground: the line's box mostly dark
+        let mut ground: Vec<u32> = Vec::new();
+        for yy in (y0..=y1).step_by(2) {
+            for xx in (x0..=x1).step_by(3) {
+                ground.push(lum(xx, yy));
+            }
+        }
+        ground.sort_unstable();
+        if ground[ground.len() / 2] > 100 {
+            continue;
+        }
+        let (px, py) = (lh / 2, lh / 4 + 1);
+        let rx0 = x0.saturating_sub(px);
+        let ry0 = y0.saturating_sub(py);
+        rows.push((rx0, ry0, (x1 + px).min(w - 1) - rx0, (y1 + py).min(h - 1) - ry0));
+    }
+    rows.reverse();
+    rows
+}
+
+/// This build has the phones' reader for the game's pages (`phone_pages`): PaddleOCR, on 64-bit Android
+/// and iOS.
+pub const HAS_PAGES_READER: bool = cfg!(feature = "paddle");
+
+/// A reader for the game's pages the app turns on (getting it ready the first time: downloading its
+/// models, loading them) or off.
+pub trait PagesSwitch: Send + Sync {
+    /// `status` hears what it's doing (downloading, ready, unavailable) when it is got ready.
+    fn set(&self, on: bool, status: Box<dyn Fn(String) + Send>);
+}
+
+/// The phones' accurate reader for the game's pages (PaddleOCR, its models kept under `data_dir`) when
+/// this build has one: its engine (for `Ocr::with_pages`; not ready until it's on and loaded) and its
+/// switch. Off until it's switched on.
+pub fn phone_pages(data_dir: &std::path::Path) -> Option<(Box<dyn TextEngine + Send>, std::sync::Arc<dyn PagesSwitch>)> {
+    #[cfg(feature = "paddle")]
+    {
+        use crate::ocr_paddle::{Engine, PHONE, Reader, models_dir};
+        // (two threads: the stream's decoding and drawing keep the others)
+        let reader = Reader::new(&PHONE, models_dir(data_dir, &PHONE), 2);
+        reader.set_on(false);
+        return Some((Box::new(Engine(reader.clone())), reader));
+    }
+    #[cfg(not(feature = "paddle"))]
+    {
+        let _ = data_dir;
+        None
+    }
+}
+
+/// A reading's words as its lines, each as it lies: a line runs from its first word's middle to its last
+/// one's (Windows' reader and Tesseract give each word its own box: along a tilted line they step down or up),
+/// and its text is as tall as its words' boxes are, most of them (the box round a whole tilted line is twice
+/// as tall as its letters).
+pub fn lines_of(words: Vec<RawWord>) -> Vec<TextLine> {
+    let mut by_line: std::collections::BTreeMap<u32, Vec<RawWord>> = Default::default();
+    for word in words {
+        by_line.entry(word.line).or_default().push(word);
+    }
+    by_line
+        .into_values()
+        .map(|mut ws| {
+            ws.sort_by(|a, b| a.x.total_cmp(&b.x));
+            let (first, last) = (&ws[0], &ws[ws.len() - 1]);
+            let mut hs: Vec<f64> = ws.iter().map(|w| w.h).collect();
+            hs.sort_by(f64::total_cmp);
+            TextLine {
+                t: ws.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "),
+                l: [first.x, first.y + first.h / 2.0],
+                r: [last.x + last.w, last.y + last.h / 2.0],
+                h: hs[hs.len() / 2],
+            }
+        })
+        .collect()
 }
 
 /// A word as the engine reports it, in the (prepared) image's pixels.
@@ -25,6 +198,16 @@ pub struct RawWord {
     pub x: f64,
     pub y: f64,
     pub w: f64,
+    pub h: f64,
+}
+
+/// A line of text as it lies in a picture: its words, the middle of its left and right ends and its text's
+/// height — the picture's pixels, from its top left.
+#[derive(Clone, Debug)]
+pub struct TextLine {
+    pub t: String,
+    pub l: [f64; 2],
+    pub r: [f64; 2],
     pub h: f64,
 }
 
@@ -84,14 +267,157 @@ pub struct Word {
     pub line: u32,
 }
 
+/// The game pages' readers as the player chose them on their switches (`Config::page_readers`; set by the engine
+/// before it reads a frame): None until then (a page read as the host made its `Ocr`).
+static PAGE_READERS: std::sync::RwLock<Option<std::collections::BTreeMap<String, String>>> = std::sync::RwLock::new(None);
+
+thread_local! {
+    /// The page being read now: the reader for the parts its script asks the accurate one for (a map place's box).
+    /// 0: the accurate one (the default), 1: the system's (the page set to it), 2: PaddleOCR.
+    static PART_READER: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+/// The game page switches whose text is read on its own (`f.ocr`'s `part`), not with the rest of its page: GTA VI's
+/// map's objective card and place box (the pause menu is one page of many switches). Their reader is theirs alone.
+pub const OWN_READER_PARTS: [&str; 2] = ["pause_map", "pause_map_box"];
+
+/// The game pages' readers as chosen, by their switch's id.
+/// The iPhone app reads everything with the system's reader unless the player picks PaddleOCR (PaddleOCR there ran
+/// the phones out of memory): its read areas, game pages and their parts alike.
+pub const SYSTEM_BY_DEFAULT: bool = cfg!(target_os = "ios");
+
+pub fn set_page_readers(readers: std::collections::BTreeMap<String, String>) {
+    *PAGE_READERS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(readers);
+}
+
 pub struct Ocr {
     engine: Box<dyn TextEngine>,
+    /// An accurate reader that needs one pass only (PaddleOCR): `recognize` and `read_screen` read once.
+    one_pass: bool,
+    /// The reader for the game's pages, when the host has a more accurate one than for the subtitles
+    /// (see `pages`).
+    pages: Option<Box<Ocr>>,
+    /// The accurate reader only where a page asks for it (`page_script`): the phones', where it takes a
+    /// second or more for a whole page.
+    pages_where_asked: bool,
 }
 
 impl Ocr {
     /// Reading with the host's recognizer.
     pub fn with_engine(engine: Box<dyn TextEngine>) -> Self {
-        Self { engine }
+        Self { engine, one_pass: false, pages: None, pages_where_asked: false }
+    }
+
+    /// And a more accurate reader for the game's pages and snapshots (slower: read only when a page is
+    /// read, not every frame). It reads once, as it is: no second or third pass.
+    pub fn with_pages(mut self, engine: Box<dyn TextEngine>) -> Self {
+        self.pages = Some(Box::new(Ocr { engine, one_pass: true, pages: None, pages_where_asked: false }));
+        self
+    }
+
+    /// The same, but the game's pages read with this reader except the parts that ask for the accurate one
+    /// (a map place's box, the help box, the phone's chats and message bubble): the phones, where the accurate
+    /// one takes a second or more for a whole page.
+    pub fn with_pages_where_asked(self, engine: Box<dyn TextEngine>) -> Self {
+        Self { pages_where_asked: true, ..self.with_pages(engine) }
+    }
+
+    /// The reader a game's pages script reads with: the accurate one (`pages`), or this one where the accurate
+    /// one is kept to the parts that ask for it (`with_pages_where_asked`).
+    pub fn page_script(&self) -> &Ocr {
+        if self.pages_where_asked { self } else { self.pages() }
+    }
+
+    /// The words of the given rows of the crop (see `subtitle_rows`), read by the engine's recognizer alone, the
+    /// rows' places taken as found: None when the engine has no recognizer of its own.
+    pub fn recognize_rows(&self, crop: &Crop, rows: &[(u32, u32, u32, u32)]) -> Option<Vec<Word>> {
+        let mut bgra = crop.rgba.clone();
+        for p in bgra.chunks_exact_mut(4) {
+            p.swap(0, 2);
+        }
+        let got = self.engine.read_rows(&bgra, crop.w, crop.h, rows)?.ok()?;
+        // (each row's letters: from their top to their baseline)
+        let letters: Vec<Option<(f64, f64)>> = rows.iter().map(|&r| row_letters(crop, r)).collect();
+        Some(
+            got.into_iter()
+                // (each word as tall as the system's readers make a line of those letters: its letters' top to baseline
+                // × 1.2, as Windows' words measure on GTA VI's subtitles. The row's whole height — cut with a quarter of a
+                // line above and below — drew the translation a size bigger; its lit rows alone a size smaller, and
+                // smaller still on a line without a g, p or y going down)
+                .map(|r| {
+                    let (h, y) = match letters.get(r.line as usize).copied().flatten() {
+                        Some((top, cap)) => {
+                            let h = cap * ROW_LINE_HEIGHT;
+                            (h, top - (h - cap) / 2.0)
+                        }
+                        None => {
+                            let inner = ((r.h - 2.0) / 1.5).max(1.0);
+                            (inner, r.y + (r.h - inner) / 2.0)
+                        }
+                    };
+                    Word { text: r.text, rect: (r.x.max(0.0) as u32, y.max(0.0) as u32, r.w.max(1.0) as u32, h.round().max(1.0) as u32), line: r.line }
+                })
+                .collect(),
+        )
+    }
+
+    /// The reader a page whose switches are `switches` is read with: PaddleOCR when one of them is set to it, the
+    /// system's otherwise (the parts its script asks the accurate reader for keep PaddleOCR unless the page is set
+    /// to the system's reader). Before the engine set the readers: as `page_script`.
+    pub fn for_page(&self, switches: &[&str]) -> &Ocr {
+        let readers = PAGE_READERS.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(m) = readers.as_ref() else {
+            PART_READER.with(|p| p.set(0));
+            return self.page_script();
+        };
+        let chosen: Vec<&str> = switches.iter().filter(|s| !OWN_READER_PARTS.contains(s)).filter_map(|s| m.get(*s).map(String::as_str)).collect();
+        let (part, ocr) = if chosen.contains(&"paddle") {
+            (2, self.pages())
+        } else if chosen.contains(&"system") {
+            (1, self)
+        } else {
+            (0, self)
+        };
+        PART_READER.with(|p| p.set(part));
+        ocr
+    }
+
+    /// The reader for a part a page script asks the accurate reader for (the map's place box): the accurate one
+    /// unless its page is set to the system's reader.
+    pub fn for_asked_part(&self) -> &Ocr {
+        match PART_READER.with(|p| p.get()) {
+            1 => self,
+            0 if SYSTEM_BY_DEFAULT => self,
+            _ => self.pages(),
+        }
+    }
+
+    /// The reader for a part of a page with a switch of its own (the map's objective card, its place box, the
+    /// card of a place looked for): PaddleOCR unless that switch is set to the system's reader.
+    pub fn for_own_part(&self, part: &str) -> &Ocr {
+        let chosen = PAGE_READERS.read().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(part).cloned());
+        let system = match chosen.as_deref() {
+            Some("system") => true,
+            Some("paddle") => false,
+            _ => SYSTEM_BY_DEFAULT,
+        };
+        if system { self } else { self.pages() }
+    }
+
+    /// Whether this is the accurate reader (PaddleOCR), not the system's.
+    pub fn is_accurate(&self) -> bool {
+        self.one_pass
+    }
+
+    /// The accurate reader (`pages`) when `paddle`, else this one.
+    pub fn reader(&self, paddle: bool) -> &Ocr {
+        if paddle { self.pages() } else { self }
+    }
+
+    /// The reader for the game's pages: the accurate one when the host gave one and it's ready, else
+    /// this one.
+    pub fn pages(&self) -> &Ocr {
+        self.pages.as_deref().filter(|p| p.engine.ready()).unwrap_or(self)
     }
 
     /// Prepare for OCR: take each pixel's brightest channel (so coloured words are as bright as white
@@ -138,6 +464,9 @@ impl Ocr {
     /// the second reading adding the words the first one missed.
     pub fn read_screen(&self, crop: &Crop) -> Result<Vec<Word>> {
         let mut words = drop_junk(self.recognize_with(crop, Prep::Brightest)?);
+        if self.one_pass {
+            return Ok(words);
+        }
         let overlaps = |a: (u32, u32, u32, u32), b: (u32, u32, u32, u32)| {
             let w = (a.0 + a.2).min(b.0 + b.2) as i64 - a.0.max(b.0) as i64;
             let h = (a.1 + a.3).min(b.1 + b.3) as i64 - a.1.max(b.1) as i64;
@@ -162,6 +491,9 @@ impl Ocr {
     /// The reading taken, whether it is sure, and the first pass's reading (see `with_speaker_name`).
     fn recognize_passes(&self, crop: &Crop) -> Result<(Vec<Word>, bool, Vec<Word>)> {
         let first = drop_junk(self.recognize_with(crop, Prep::Brightest)?);
+        if self.one_pass {
+            return Ok((first.clone(), true, first));
+        }
         let second = drop_junk(self.recognize_with(crop, Prep::WhiteOrColour)?);
         let score = |w: &[Word]| {
             let (g, b) = quality(w);
@@ -213,6 +545,13 @@ impl Ocr {
             }
         }
         Ok((best, !unsure, first_kept))
+    }
+
+    /// The crop's lines of text, each as it lies (`TextEngine::read_lines`), in the crop's pixels.
+    pub fn lines_with(&self, crop: &Crop, mode: Prep) -> Result<Vec<TextLine>> {
+        let (bgra, w, h, back) = Self::preprocess(crop, mode, self.engine.max_dim());
+        let scaled = |p: [f64; 2]| [p[0] * back, p[1] * back];
+        Ok(self.engine.read_lines(&bgra, w, h)?.into_iter().map(|l| TextLine { t: l.t, l: scaled(l.l), r: scaled(l.r), h: l.h * back }).collect())
     }
 
     pub fn recognize_with(&self, crop: &Crop, mode: Prep) -> Result<Vec<Word>> {
@@ -493,7 +832,7 @@ fn with_speaker_name(mut words: Vec<Word>, first: &[Word]) -> Vec<Word> {
 }
 
 /// How many words at the start of a line make a speaker name: "Dobbs:" (1) or "Real Dimez:",
-/// "Officer Smith:" (2) — capitalised words, the last ending with a colon.
+/// "Officer Smith:" (2), "Bae - Luxe:" (3, the hyphen read apart) — capitalised words, the last ending with a colon.
 pub fn name_len(tokens: &[&str]) -> Option<usize> {
     let first = tokens.first()?;
     if speaker_name(first).is_some() {
@@ -501,8 +840,43 @@ pub fn name_len(tokens: &[&str]) -> Option<usize> {
     }
     let capital_word = first.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && first.chars().count() >= 2
-        && first.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '-' || c == '.');
-    (capital_word && tokens.get(1).is_some_and(|t| speaker_name(t).is_some())).then_some(2)
+        && first.chars().all(|c| c.is_alphabetic() || is_apostrophe(c) || is_dash(c) || c == '.');
+    if !capital_word {
+        return None;
+    }
+    // (the second word may start with the name's apostrophe or hyphen, read apart: "Dre 'Quan:", "Bae -Luxe:")
+    let mark = |c: char| is_apostrophe(c) || is_dash(c);
+    if tokens.get(1).is_some_and(|t| speaker_name(t.trim_start_matches(mark)).is_some()) {
+        return Some(2);
+    }
+    // (or the hyphen read as a word of its own: "Bae - Luxe:")
+    let lone_dash = tokens.get(1).is_some_and(|t| !t.is_empty() && t.chars().all(is_dash));
+    (lone_dash && tokens.get(2).is_some_and(|t| speaker_name(t).is_some())).then_some(3)
+}
+
+/// A hyphen as the OCR reads one: - ‐ ‑ ‒ – — − (and the small and full-width ones).
+pub fn is_dash(c: char) -> bool {
+    matches!(c, '-' | '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2212}' | '\u{fe63}' | '\u{ff0d}')
+}
+
+/// An apostrophe as the OCR reads one: ' ’ ‘ ʼ ` ´.
+pub fn is_apostrophe(c: char) -> bool {
+    matches!(c, '\'' | '\u{2019}' | '\u{2018}' | '\u{02bc}' | '`' | '\u{00b4}')
+}
+
+/// The OCR's apostrophes and hyphens as the plain ones ("Dre’Quan" -> "Dre'Quan", "Bae–Luxe" -> "Bae-Luxe").
+pub fn plain_marks(s: &str) -> String {
+    s.chars().map(|c| if is_apostrophe(c) { '\'' } else if is_dash(c) { '-' } else { c }).collect()
+}
+
+/// A name with plain marks, joined where the OCR split it at one ("Dre' Quan" -> "Dre'Quan",
+/// "Bae - Luxe" -> "Bae-Luxe").
+pub fn joined_name(s: &str) -> String {
+    let mut name = plain_marks(s);
+    for (from, to) in [(" - ", "-"), ("' ", "'"), (" '", "'"), ("- ", "-"), (" -", "-")] {
+        name = name.replace(from, to);
+    }
+    name
 }
 
 /// A line starting with a speaker name: (the name with its colon, "Real Dimez:"; the rest of the line).
@@ -511,7 +885,9 @@ pub fn split_name(text: &str) -> Option<(String, &str)> {
     let n = name_len(&tokens)?;
     let last = tokens[n - 1];
     let end = text.find(last)? + last.len();
-    Some((tokens[..n].join(" "), text[end..].trim_start()))
+    // (the marks made plain, and a name split at one joined: "Dre' Quan:" -> "Dre'Quan:", "Bae - Luxe:" -> "Bae-Luxe:")
+    let name = joined_name(&tokens[..n].join(" "));
+    Some((name, text[end..].trim_start()))
 }
 
 /// The words of the top line, left to right (by position: the OCR can number two stacked lines alike).
@@ -613,13 +989,13 @@ pub fn box_around(c: &Crop, block: (u32, u32, u32, u32), line_h: u32) -> Option<
     (rx > lx && bottom > top).then_some((lx, top, rx - lx, bottom - top))
 }
 
-/// "Dobbs:" -> "Dobbs": a capitalised name of letters (a ' or - inside) ending with a colon.
+/// "Dobbs:" -> "Dobbs": a capitalised name of letters (an apostrophe or hyphen inside) ending with a colon.
 pub fn speaker_name(word: &str) -> Option<&str> {
     let n = word.strip_suffix(':')?;
     let mut ch = n.chars();
     let ok = ch.next().is_some_and(|c| c.is_ascii_uppercase())
         && n.chars().count() >= 2
-        && n.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '-' || c == '.');
+        && n.chars().all(|c| c.is_alphabetic() || is_apostrophe(c) || is_dash(c) || c == '.');
     ok.then_some(n)
 }
 
@@ -1006,6 +1382,7 @@ pub fn bottom_stack(words: &[Word], crop_h: f64) -> Vec<Word> {
     let centre = |l: &Line| (l.x0 + l.x1) / 2.0;
     let mut kept: Vec<Vec<usize>> = vec![first.idx.clone()];
     let (mut below, c) = (first.mid, centre(first));
+    let first_x = (first.x0, first.x1);
     for l in &lines[1..] {
         let pitch = below - l.mid;
         // (closer than a line: a piece of the same line the OCR read a little higher, a tall misread
@@ -1016,7 +1393,18 @@ pub fn bottom_stack(words: &[Word], crop_h: f64) -> Vec<Word> {
         }
         // (one speaker's wrapped lines are 34 px apart at 1080p, two speakers' blocks 44: a plate or a
         // sign as close is no words, left out above)
-        if !(1.15 * lh..=2.4 * lh).contains(&pitch) || (centre(l) - c).abs() > 3.0 * lh {
+        // (from 0.9 line heights, where "the same line" above ends: the OCR's line boxes are taller than
+        // the letters, 32 px for a line of the game's Small subtitles 35 px over the next — between 0.9
+        // and 1.15 line heights the line above was neither joined nor taken, and a wrapped line's top
+        // half went, now and then or for good: "He'll be alright." under "Jason: Hey, Cal's my guy…")
+        // (centred like it: its centre near the line under it, or the one of them inside the other's width
+        // — the OCR missing a few words of a line pulls its centre off: "get around it." of "I know
+        // you'll get around it." 100 px right of the long line above it, which was dropped)
+        let (lx0, lx1) = (first_x.0.max(l.x0), first_x.1.min(l.x1));
+        // (a quarter of the other's width at least: a shop sign's "COLLECTION" over a long line isn't one)
+        let (narrow, wide) = ((l.x1 - l.x0).min(first_x.1 - first_x.0), (l.x1 - l.x0).max(first_x.1 - first_x.0));
+        let nested = lx1 - lx0 >= narrow - lh && narrow >= wide / 4.0 && (centre(l) - c).abs() <= wide / 4.0;
+        if !(0.9 * lh..=2.4 * lh).contains(&pitch) || ((centre(l) - c).abs() > 3.0 * lh && !nested) {
             break;
         }
         below = l.mid;
@@ -1055,6 +1443,23 @@ pub fn stack_moving(words: &[Word], crop_h: f64) -> bool {
     let base = crop_h - 2.0 * lh;
     let lowest = words.iter().map(|w| w.rect.1 as f64 + w.rect.3 as f64 / 2.0).fold(f64::MIN, f64::max);
     lowest < base && lowest >= base - 2.6 * lh && looks_like_words(&clean(words))
+}
+
+/// A block up to a line's place over line 1, with nothing where line 1 is, read as if line 1 were
+/// there: GTA VI's subtitle box can keep an empty line under the text, two lines tall for a one-line
+/// subtitle ("Mia: of little dogs, and snakes, and shit." over an empty second line), and the line stays
+/// up for as long as it's shown; lines sliding up for a new one are there too for a moment. Empty when
+/// `bottom_stack` reads the area (a line at line 1) or nothing is that low.
+pub fn lifted_stack(words: &[Word], crop_h: f64) -> Vec<Word> {
+    if words.is_empty() || !bottom_stack(words, crop_h).is_empty() {
+        return Vec::new();
+    }
+    let mut hs: Vec<u32> = words.iter().map(|w| w.rect.3).collect();
+    hs.sort_unstable();
+    let lh = hs[(hs.len() * 9 / 10).min(hs.len() - 1)].max(6) as f64;
+    // (a line's place up: GTA VI's lines are 1.9 line heights apart; with bottom_stack's own two line
+    // heights, a bottom line up to four over the area's bottom — a car's lettering 4.5 up isn't one)
+    bottom_stack(words, crop_h - 2.0 * lh)
 }
 
 /// GTA VI stacks subtitle lines: two people's, the one speaking now in white and the other in grey
@@ -1163,7 +1568,7 @@ pub fn speaker_lines(c: &Crop, words: &[Word]) -> Vec<(String, f64)> {
 /// Acronyms ("LSPD", "FIB") and the usual vowel-less words ("Mr", "hmm", "shh") are fine.
 pub fn looks_like_words(text: &str) -> bool {
     let fixes = FIXES_EXTRA.read().unwrap_or_else(std::sync::PoisonError::into_inner);
-    const NO_VOWEL_OK: [&str; 16] = ["mr", "mrs", "ms", "dr", "st", "jr", "hmm", "hm", "mm", "shh", "sh", "psst", "pst", "brr", "grr", "pfft"];
+    const NO_VOWEL_OK: [&str; 23] = ["mr", "mrs", "ms", "dr", "st", "jr", "hmm", "hm", "mm", "shh", "sh", "psst", "pst", "brr", "grr", "pfft", "psh", "pssh", "tsk", "hmph", "pff", "mhm", "zzz"];
     let plausible = |w: &str| {
         let lower = w.to_lowercase();
         // (the game's layout update can name its own words, and junk it knows the OCR makes)
@@ -2450,6 +2855,32 @@ mod centered_tests {
     }
 
     #[test]
+    fn a_line_in_a_box_with_an_empty_line_under_it_is_read() {
+        // GTA VI at 1080p, Windows OCR, in the stacked reading's crop (389 px, from y 602): a one-line
+        // subtitle whose box keeps an empty second line under it sits a line's place up and stays there
+        // (debug frames 2026-11-29 22:59, frame 95), where the line before it sat at line 1 (frame 85)
+        let ws = |line: &[(&str, u32, u32, u32, u32)]| line.iter().map(|&(t, x, y, w, h)| Word { text: t.into(), rect: (x, y - 602, w, h), line: 0 }).collect::<Vec<_>>();
+        let up = ws(&[("Mia:", 741, 931, 39, 18), ("of", 789, 931, 24, 18), ("little", 822, 931, 50, 18), ("dogs,", 881, 931, 59, 23), ("and", 950, 931, 39, 18), ("snakes,", 998, 931, 80, 20), ("and", 1087, 931, 39, 18), ("shit.", 1135, 931, 45, 18)]);
+        let line1 = ws(&[("Mia:", 734, 966, 40, 17), ("He's", 783, 966, 45, 17), ("gonna", 836, 970, 68, 18), ("save", 914, 970, 48, 13), ("lives,", 971, 966, 52, 19), ("you", 1031, 970, 39, 18), ("know,", 1080, 966, 61, 19), ("like", 1150, 966, 37, 17)]);
+        assert_eq!(texts(&bottom_stack(&line1, 389.0)), "Mia: He's gonna save lives, you know, like");
+        assert!(bottom_stack(&up, 389.0).is_empty() && stack_moving(&up, 389.0));
+        assert_eq!(texts(&lifted_stack(&up, 389.0)), "Mia: of little dogs, and snakes, and shit.");
+        // the app's own OCR of it (crop 497 px): words 19 px tall with their middles at 446, "dogs," 24 with
+        // its middle at 449 — right at the edge of both line 1 and a line's place up
+        let app: Vec<Word> = ["Mia:", "of", "little", "dogs,", "and", "snakes,", "and", "shit."]
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let h = if *t == "dogs," { 24 } else { 19 };
+                let mid = if *t == "dogs," { 449 } else { 446 };
+                Word { text: (*t).into(), rect: (741 + 50 * i as u32, mid - h / 2, 45, h), line: 0 }
+            })
+            .collect();
+        assert!(bottom_stack(&app, 497.0).is_empty());
+        assert_eq!(texts(&lifted_stack(&app, 497.0)), "Mia: of little dogs, and snakes, and shit.");
+    }
+
+    #[test]
     fn stacked_lines_count_from_the_bottom_line_up() {
         // GTA VI at 1080p, in a crop ending at the area's bottom (991): lines 24 px tall, 44 apart (in
         // the crop: line 1's middle at 976 - 602), with short words a third smaller ("on", "re")
@@ -2502,12 +2933,81 @@ mod centered_tests {
         let sliding = [line(&[("Local:", 24), ("Go", 24), ("away.", 24)], 286), line(&[("Cops:", 24), ("Stop!", 24)], 330)].concat();
         assert!(bottom_stack(&sliding, 389.0).is_empty() && stack_moving(&sliding, 389.0));
         assert!(!stack_moving(&three, 389.0)); // (line 1 there: not moving)
+        // …and read as if line 1 were there (a box keeping an empty line under the text: the line stays up)
+        assert_eq!(texts(&lifted_stack(&sliding, 389.0)), "Local: Go away. Cops: Stop!");
+        assert!(lifted_stack(&three, 389.0).is_empty() && lifted_stack(&car, 389.0).is_empty());
         // a stray mark before a name goes
         let marked = line(&[("-", 10), ("Local:", 24), ("What", 24), ("the", 24), ("hell?", 24)], 374);
         assert_eq!(texts(&bottom_stack(&marked, 389.0)), "Local: What the hell?");
         // a line off to the side above line 1 isn't joined to it
         let side = [line(&[("Locals:", 24), ("again!", 24)], 374), vec![at("Garage", 100, 330, 24), at("menu", 180, 330, 24)]].concat();
         assert_eq!(texts(&bottom_stack(&side, 389.0)), "Locals: again!");
+    }
+
+    #[test]
+    fn a_wrapped_line_keeps_its_top_half_with_tall_ocr_boxes() {
+        // GTA VI's Small subtitles over a PS5 Remote Play stream (1080p), in the subtitles area's crop (128 px
+        // tall, from y 864): macOS Vision gives every word its line's box, 32 px tall for the top line (a name,
+        // capitals and descenders) and 28 for the bottom one, their middles 35 px apart — a pitch of 1.09 line
+        // heights. The top line was dropped and only "He'll be alright." was translated.
+        let word = |t: &str, x: u32, y: u32, h: u32| Word { text: t.into(), rect: (x, y, 10 * t.len() as u32, h), line: 0 };
+        let mut x = 449;
+        let mut top = Vec::new();
+        for t in ["Jason:", "Hey,", "Cal's", "my", "guy.", "He's", "just-", "he's", "a", "little", "dramatic."] {
+            top.push(word(t, x, 62, 32));
+            x += 10 * t.len() as u32 + 8;
+        }
+        let bottom = vec![word("He'll", 683, 99, 28), word("be", 740, 99, 28), word("alright.", 770, 99, 28)];
+        let both = [top, bottom].concat();
+        assert_eq!(
+            texts(&bottom_stack(&both, 128.0)),
+            "Jason: Hey, Cal's my guy. He's just- he's a little dramatic. He'll be alright."
+        );
+    }
+
+    #[test]
+    fn a_stack_keeps_its_top_line_when_the_ocr_misses_words_of_the_bottom_one() {
+        // GTA VI at 1080p, Windows OCR, in the stacked reading's crop (389 px, from y 602): the bottom line
+        // "I know you'll get around it." read as "get around it.", its centre 100 px right of the long line
+        // above it (3 line heights and a pixel): the top line was dropped.
+        let b = |t: &str, x: u32, y: u32, w: u32, h: u32| Word { text: t.into(), rect: (x, y, w, h), line: 0 };
+        let ws = vec![
+            b("Oh,", 308, 306, 51, 28),
+            b("Jason,", 371, 306, 97, 28),
+            b("it'sjuytailittle", 481, 305, 221, 34),
+            b("favor", 714, 306, 82, 25),
+            b("for", 807, 306, 47, 25),
+            b("your", 867, 312, 67, 26),
+            b("fqvorite", 944, 306, 125, 33),
+            b("neighbor.", 1082, 306, 148, 32),
+            b("get", 738, 355, 54, 31),
+            b("around", 805, 354, 108, 25),
+            b("it.", 972, 350, 27, 29),
+        ];
+        assert_eq!(texts(&bottom_stack(&ws, 389.0)), "Oh, Jason, it'sjuytailittle favor for your fqvorite neighbor. get around it.");
+        // (a shop sign over the long line, inside its width: not a line of it — GTA VI's "COLLECTION", 2.3
+        // line heights over "Fucked up my chance at ORCA school. Failed the eye exam.", 136 px right of its centre)
+        let mut sign = vec![b("COLLECTION", 855, 406, 101, 20)];
+        for (t, x, w) in [("Fucked", 289, 113), ("up", 416, 38), ("my", 467, 45), ("chance", 524, 114), ("at", 650, 31), ("ORCA", 693, 96), ("school.", 800, 110), ("Failed", 923, 90), ("the", 1025, 53), ("eye", 1090, 56), ("exam.", 1158, 91)] {
+            sign.push(b(t, x, 462, w, 26));
+        }
+        assert_eq!(texts(&bottom_stack(&sign, 497.0)), "Fucked up my chance at ORCA school. Failed the eye exam.");
+        // (a short line off to one side above it is still left out)
+        let side = vec![b("Garage", 100, 306, 90, 25), b("menu", 200, 306, 60, 25), b("get", 738, 355, 54, 31), b("around", 805, 354, 108, 25), b("it.", 972, 350, 27, 29)];
+        assert_eq!(texts(&bottom_stack(&side, 389.0)), "get around it.");
+    }
+
+    #[test]
+    fn a_short_sound_at_the_bottom_is_the_stack_s_line_1() {
+        // "psh..." under a long line (Windows OCR, 1080p, crop 389 px from y 602): no vowel, so not words,
+        // and the line above it, too high to be line 1, was nothing: the whole stack went untranslated.
+        let b = |t: &str, x: u32, y: u32, w: u32, h: u32| Word { text: t.into(), rect: (x, y, w, h), line: 0 };
+        let mut ws: Vec<Word> = [("Something", 262, 171), ("you", 445, 56), ("may", 514, 64), ("not", 590, 53), ("know,", 655, 88), ("Andy", 754, 81), ("was", 845, 59), ("an", 915, 35), ("early", 963, 75), ("bad", 1050, 58), ("influence.", 1121, 154)]
+            .iter()
+            .map(|&(t, x, w)| b(t, x, 306, w, 28))
+            .collect();
+        ws.push(b("psh...", 731, 354, 75, 25));
+        assert_eq!(texts(&bottom_stack(&ws, 389.0)), "Something you may not know, Andy was an early bad influence. psh...");
     }
 
     #[test]

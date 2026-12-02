@@ -1,8 +1,8 @@
-// pages-version: 13
+// pages-version: 40
 // requires-app: 1.0.0
 // Grand Theft Auto VI: the game's own pages the app translates (see src/pagescript.rs for the API).
 // The pages' switch names and descriptions in the app's other interface languages (English and Arabic are with each).
-const PAGE_NAMES = {"wasted": {"name": {"bn": "Wasted ও Busted", "cs": "Wasted a Busted", "de": "Wasted und Busted", "el": "Wasted και Busted", "es-ES": "Wasted y Busted", "es-MX": "Wasted y Busted", "fa": "Wasted و Busted", "fil": "Wasted at Busted", "fr": "Wasted et Busted", "hi": "Wasted और Busted", "id": "Wasted dan Busted", "it": "Wasted e Busted", "ja": "Wasted と Busted", "ko": "Wasted와 Busted", "mr": "Wasted आणि Busted", "ms": "Wasted dan Busted", "nl": "Wasted en Busted", "pl": "Wasted i Busted", "pt-BR": "Wasted e Busted", "ro": "Wasted și Busted", "ru": "Wasted и Busted", "sw": "Wasted na Busted", "ta": "Wasted மற்றும் Busted", "te": "Wasted మరియు Busted", "th": "Wasted และ Busted", "tr": "Wasted ve Busted", "uk": "Wasted і Busted", "ur": "Wasted اور Busted", "vi": "Wasted và Busted", "zh-Hans": "Wasted 和 Busted", "zh-Hant": "Wasted 和 Busted"}, "about": {"bn": "মারা গেলে বড় “wasted” এবং গ্রেপ্তার হলে “busted”।", "cs": "Velké „wasted“, když zemřete, a „busted“, když vás zatknou.", "de": "Das große „wasted“, wenn du stirbst, und „busted“, wenn du verhaftet wirst.", "el": "Το μεγάλο «wasted» όταν πεθαίνεις και το «busted» όταν συλλαμβάνεσαι.", "es-ES": "El gran «wasted» al morir y «busted» cuando te arrestan.", "es-MX": "El gran “wasted” al morir y “busted” cuando te arrestan.", "fa": "«wasted» بزرگ هنگام مرگ و «busted» هنگام دستگیری.", "fil": "Ang malaking “wasted” kapag namatay ka at “busted” kapag inaresto ka.", "fr": "Le grand « wasted » quand vous mourez et « busted » quand vous êtes arrêté.", "hi": "मरने पर बड़ा “wasted” और गिरफ़्तार होने पर “busted”।", "id": "“wasted” besar saat Anda mati dan “busted” saat Anda ditangkap.", "it": "Il grande «wasted» quando muori e «busted» quando vieni arrestato.", "ja": "死んだときの大きな「wasted」と、逮捕されたときの「busted」。", "ko": "죽었을 때의 큰 “wasted”와 체포되었을 때의 “busted”.", "mr": "मेल्यावर मोठे “wasted” आणि अटक झाल्यावर “busted”.", "ms": "“wasted” besar apabila anda mati dan “busted” apabila anda ditangkap.", "nl": "Het grote ‘wasted’ als je doodgaat en ‘busted’ als je wordt gearresteerd.", "pl": "Wielkie „wasted”, gdy zginiesz, i „busted”, gdy zostaniesz aresztowany.", "pt-BR": "O grande “wasted” quando você morre e “busted” quando é preso.", "ro": "Marele „wasted” când mori și „busted” când ești arestat.", "ru": "Большое «wasted», когда вы погибаете, и «busted», когда вас арестовывают.", "sw": "“wasted” kubwa unapokufa na “busted” unapokamatwa.", "ta": "இறக்கும்போது பெரிய “wasted”, கைது செய்யப்படும்போது “busted”.", "te": "చనిపోయినప్పుడు పెద్ద “wasted”, అరెస్ట్ అయినప్పుడు “busted”.", "th": "คำว่า “wasted” ตัวใหญ่เมื่อคุณตาย และ “busted” เมื่อคุณถูกจับ", "tr": "Öldüğünüzde büyük “wasted” ve tutuklandığınızda “busted”.", "uk": "Велике «wasted», коли ви гинете, і «busted», коли вас заарештовують.", "ur": "مرنے پر بڑا «wasted» اور گرفتار ہونے پر «busted»۔", "vi": "Chữ “wasted” lớn khi bạn chết và “busted” khi bạn bị bắt.", "zh-Hans": "死亡时的大字“wasted”和被捕时的“busted”。", "zh-Hant": "死亡時的大字「wasted」和被捕時的「busted」。"}}, "game_notices": {"name": {"hi": "गेम की सूचनाएँ", "bn": "গেমের বিজ্ঞপ্তি", "ur": "گیم کی اطلاعات", "id": "Pemberitahuan game", "tr": "Oyun bildirimleri", "vi": "Thông báo của game", "fa": "اعلان‌های بازی", "th": "การแจ้งเตือนของเกม", "ta": "விளையாட்டு அறிவிப்புகள்", "te": "గేమ్ నోటీసులు", "mr": "गेमच्या सूचना", "uk": "Сповіщення гри", "nl": "Gamemeldingen", "fil": "Mga abiso ng laro", "ms": "Notis permainan", "sw": "Arifa za mchezo", "ro": "Notificările jocului", "el": "Ειδοποιήσεις παιχνιδιού", "cs": "Upozornění hry", "fr": "Avis du jeu", "it": "Avvisi del gioco", "de": "Spielhinweise", "ru": "Уведомления игры", "ja": "ゲームのお知らせ", "pl": "Komunikaty gry", "ko": "게임 알림", "zh-Hans": "游戏提示", "zh-Hant": "遊戲提示", "es-MX": "Avisos del juego", "es-ES": "Avisos del juego", "pt-BR": "Avisos do jogo"}, "about": {"hi": "गेम की सूचनाओं का अनुवाद, जैसे “कंट्रोलर डिस्कनेक्ट हो गया”।", "bn": "গেমের বিজ্ঞপ্তির অনুবাদ, যেমন “কন্ট্রোলারের সংযোগ বিচ্ছিন্ন”।", "ur": "گیم کی اطلاعات کا ترجمہ، جیسے “کنٹرولر منقطع ہو گیا”۔", "id": "Menerjemahkan pemberitahuan game, seperti “Kontroler terputus”.", "tr": "Oyunun bildirimlerini çevirir; örneğin “Kumanda bağlantısı kesildi”.", "vi": "Dịch các thông báo của game, như “Tay cầm đã ngắt kết nối”.", "fa": "ترجمهٔ اعلان‌های بازی، مثل «اتصال دسته قطع شد».", "th": "แปลการแจ้งเตือนของเกม เช่น “คอนโทรลเลอร์ถูกตัดการเชื่อมต่อ”", "ta": "“கட்டுப்படுத்தி துண்டிக்கப்பட்டது” போன்ற விளையாட்டு அறிவிப்புகளை மொழிபெயர்க்கிறது.", "te": "“కంట్రోలర్ డిస్‌కనెక్ట్ అయింది” వంటి గేమ్ నోటీసులను అనువదిస్తుంది.", "mr": "गेमच्या सूचनांचे भाषांतर, जसे “कंट्रोलर डिस्कनेक्ट झाला”.", "uk": "Перекладає сповіщення гри, як-от «Контролер від’єднано».", "nl": "Vertaalt de meldingen van de game, zoals ‘Controller losgekoppeld’.", "fil": "Isinasalin ang mga abiso ng laro, gaya ng “Nadiskonekta ang controller”.", "ms": "Menterjemah notis permainan, seperti “Pengawal terputus”.", "sw": "Hutafsiri arifa za mchezo, kama “Kidhibiti kimetenganishwa”.", "ro": "Traduce notificările jocului, cum ar fi „Controler deconectat”.", "el": "Μεταφράζει τις ειδοποιήσεις του παιχνιδιού, όπως «Το χειριστήριο αποσυνδέθηκε».", "cs": "Překládá upozornění hry, například „Ovladač odpojen“.", "fr": "Traduit les avis du jeu, comme « Manette déconnectée ».", "it": "Traduce gli avvisi del gioco, come “Controller scollegato”.", "de": "Übersetzt die Hinweise des Spiels, etwa „Controller getrennt“.", "ru": "Переводит уведомления игры, например «Контроллер отключён».", "ja": "「コントローラーが切断されました」などのゲームのお知らせを翻訳します。", "pl": "Tłumaczy komunikaty gry, np. „Odłączono kontroler”.", "ko": "“컨트롤러 연결이 끊어졌습니다” 같은 게임 알림을 번역합니다.", "zh-Hans": "翻译游戏的提示，例如“控制器已断开连接”。", "zh-Hant": "翻譯遊戲的提示，例如「控制器已中斷連線」。", "es-MX": "Traduce los avisos del juego, como “Control desconectado”.", "es-ES": "Traduce los avisos del juego, como «Mando desconectado».", "pt-BR": "Traduz os avisos do jogo, como “Controle desconectado”."}}, "weapon_wheel": {"name": {"hi": "हथियार चक्र", "bn": "অস্ত্রের চাকা", "ur": "ہتھیاروں کا پہیہ", "id": "Roda senjata", "tr": "Silah çarkı", "vi": "Vòng vũ khí", "fa": "چرخ سلاح‌ها", "th": "วงล้ออาวุธ", "ta": "ஆயுதச் சக்கரம்", "te": "ఆయుధాల చక్రం", "mr": "शस्त्रांचे चक्र", "uk": "Колесо зброї", "nl": "Wapenwiel", "fil": "Weapon wheel", "ms": "Roda senjata", "sw": "Gurudumu la silaha", "ro": "Roata armelor", "el": "Τροχός όπλων", "cs": "Kolo zbraní", "fr": "Roue des armes", "it": "Ruota delle armi", "de": "Waffenrad", "ru": "Колесо оружия", "ja": "武器ホイール", "pl": "Koło broni", "ko": "무기 휠", "zh-Hans": "武器轮盘", "zh-Hant": "武器輪盤", "es-MX": "Rueda de armas", "es-ES": "Rueda de armas", "pt-BR": "Roda de armas"}, "about": {"hi": "हथियार और आइटम चक्र का अनुवाद: उसके टैब, चुना गया आइटम, हथियार के आँकड़े और बटन।", "bn": "অস্ত্র ও আইটেমের চাকার অনুবাদ: এর ট্যাব, বাছাই করা আইটেম, অস্ত্রের পরিসংখ্যান ও বোতাম।", "ur": "ہتھیاروں اور آئٹمز کے پہیے کا ترجمہ: اس کے ٹیبز، منتخب آئٹم، ہتھیار کے اعداد و شمار اور بٹن۔", "id": "Menerjemahkan roda senjata dan item: tab, item yang dipilih, statistik senjata, dan tombol.", "tr": "Silah ve eşya çarkını çevirir: sekmeleri, seçili eşyayı, silahın istatistiklerini ve düğmeleri.", "vi": "Dịch vòng vũ khí và vật phẩm: các tab, vật phẩm đang chọn, chỉ số vũ khí và nút.", "fa": "ترجمهٔ چرخ سلاح‌ها و وسایل: زبانه‌ها، وسیلهٔ انتخاب‌شده، آمار سلاح و دکمه‌ها.", "th": "แปลวงล้ออาวุธและไอเทม: แท็บ ไอเทมที่เลือก ค่าสถานะของอาวุธ และปุ่ม", "ta": "ஆயுதம் மற்றும் பொருள் சக்கரத்தை மொழிபெயர்க்கிறது: அதன் தாவல்கள், தேர்ந்தெடுத்த பொருள், ஆயுதத்தின் புள்ளிவிவரங்கள், பொத்தான்கள்.", "te": "ఆయుధాలు, వస్తువుల చక్రాన్ని అనువదిస్తుంది: దాని ట్యాబ్‌లు, ఎంచుకున్న వస్తువు, ఆయుధ గణాంకాలు, బటన్‌లు.", "mr": "शस्त्रे आणि वस्तूंच्या चक्राचे भाषांतर: त्याचे टॅब, निवडलेली वस्तू, शस्त्राची आकडेवारी आणि बटणे.", "uk": "Перекладає колесо зброї та предметів: вкладки, вибраний предмет, характеристики зброї й кнопки.", "nl": "Vertaalt het wapen- en itemwiel: de tabbladen, het gekozen item, de statistieken van een wapen en de knoppen.", "fil": "Isinasalin ang wheel ng armas at item: ang mga tab nito, ang napiling item, ang stats ng armas at ang mga button.", "ms": "Menterjemah roda senjata dan item: tab, item yang dipilih, statistik senjata dan butang.", "sw": "Hutafsiri gurudumu la silaha na vitu: vichupo vyake, kitu kilichochaguliwa, takwimu za silaha na vitufe.", "ro": "Traduce roata armelor și a obiectelor: filele, obiectul selectat, statisticile unei arme și butoanele.", "el": "Μεταφράζει τον τροχό όπλων και αντικειμένων: τις καρτέλες του, το επιλεγμένο αντικείμενο, τα στατιστικά ενός όπλου και τα κουμπιά.", "cs": "Překládá kolo zbraní a předmětů: jeho karty, vybraný předmět, statistiky zbraně a tlačítka.", "fr": "Traduit la roue des armes et des objets : ses onglets, l’objet sélectionné, les statistiques d’une arme et les boutons.", "it": "Traduce la ruota di armi e oggetti: le schede, l’oggetto selezionato, le statistiche di un’arma e i pulsanti.", "de": "Übersetzt das Waffen- und Gegenstandsrad: seine Tabs, den gewählten Gegenstand, die Werte einer Waffe und die Tasten.", "ru": "Переводит колесо оружия и предметов: его вкладки, выбранный предмет, характеристики оружия и кнопки.", "ja": "武器とアイテムのホイールを翻訳します：タブ、選択中のアイテム、武器の性能、ボタン。", "pl": "Tłumaczy koło broni i przedmiotów: jego karty, wybrany przedmiot, statystyki broni i przyciski.", "ko": "무기 및 아이템 휠을 번역합니다: 탭, 선택한 아이템, 무기 능력치, 버튼.", "zh-Hans": "翻译武器和物品轮盘：其标签页、选中的物品、武器属性和按钮。", "zh-Hant": "翻譯武器和物品輪盤：其分頁、選取的物品、武器屬性和按鈕。", "es-MX": "Traduce la rueda de armas y objetos: sus pestañas, el objeto seleccionado, las estadísticas de un arma y los botones.", "es-ES": "Traduce la rueda de armas y objetos: sus pestañas, el objeto seleccionado, las estadísticas de un arma y los botones.", "pt-BR": "Traduz a roda de armas e itens: suas abas, o item selecionado, as estatísticas de uma arma e os botões."}}, "pause_home": {"name": {"bn": "প্রথম পাতা ও গেম পাতা", "cs": "První stránka a stránka Hra", "de": "Startseite und Spielseite", "el": "Πρώτη σελίδα και σελίδα Παιχνιδιού", "es-ES": "Primera página y página Juego", "es-MX": "Primera página y página Juego", "fa": "صفحهٔ اول و صفحهٔ بازی", "fil": "Unang page at Game page", "fr": "Première page et page Jeu", "hi": "पहला पेज और गेम पेज", "id": "Halaman pertama dan halaman Game", "it": "Prima pagina e pagina Gioco", "ja": "最初のページとゲームページ", "ko": "첫 페이지와 게임 페이지", "mr": "पहिले पान आणि गेम पान", "ms": "Halaman pertama dan halaman Permainan", "nl": "Eerste pagina en Spel-pagina", "pl": "Pierwsza strona i strona Gra", "pt-BR": "Primeira página e página Jogo", "ro": "Prima pagină și pagina Joc", "ru": "Первая страница и страница «Игра»", "sw": "Ukurasa wa kwanza na ukurasa wa Mchezo", "ta": "முதல் பக்கம் மற்றும் கேம் பக்கம்", "te": "మొదటి పేజీ మరియు గేమ్ పేజీ", "th": "หน้าแรกและหน้าเกม", "tr": "İlk sayfa ve Oyun sayfası", "uk": "Перша сторінка і сторінка «Гра»", "ur": "پہلا صفحہ اور گیم صفحہ", "vi": "Trang đầu và trang Trò chơi", "zh-Hans": "首页和游戏页", "zh-Hant": "首頁和遊戲頁"}, "about": {"bn": "মেনুর প্রথম পাতা (ম্যাপ, গেম, স্টোর, সাহায্য…), সেভ ও লোড, এবং সেগুলোর প্রশ্ন।", "cs": "První stránka nabídky (Mapa, Hra, Obchod, Nápověda…), ukládání a načítání a jejich otázky.", "de": "Die erste Seite des Menüs (Karte, Spiel, Store, Hilfe…), Speichern und Laden und deren Fragen.", "el": "Η πρώτη σελίδα του μενού (Χάρτης, Παιχνίδι, Κατάστημα, Βοήθεια…), αποθήκευση και φόρτωση, και οι ερωτήσεις τους.", "es-ES": "La primera página del menú (Mapa, Juego, Tienda, Ayuda…), guardar y cargar, y sus preguntas.", "es-MX": "La primera página del menú (Mapa, Juego, Tienda, Ayuda…), guardar y cargar, y sus preguntas.", "fa": "صفحهٔ اول منو (نقشه، بازی، فروشگاه، راهنما…)، ذخیره و بارگذاری، و پرسش‌هایشان.", "fil": "Ang unang page ng menu (Map, Game, Store, Help…), pag-save at pag-load, at ang mga tanong nila.", "fr": "La première page du menu (Carte, Jeu, Boutique, Aide…), la sauvegarde et le chargement, et leurs questions.", "hi": "मेन्यू का पहला पेज (मैप, गेम, स्टोर, सहायता…), सेव और लोड, और उनके प्रश्न।", "id": "Halaman pertama menu (Peta, Game, Toko, Bantuan…), simpan dan muat, serta pertanyaannya.", "it": "La prima pagina del menu (Mappa, Gioco, Store, Aiuto…), salvataggio e caricamento, e le loro domande.", "ja": "メニューの最初のページ（マップ、ゲーム、ストア、ヘルプ…）、セーブとロード、その確認。", "ko": "메뉴의 첫 페이지(지도, 게임, 스토어, 도움말…), 저장과 불러오기, 그리고 그 질문.", "mr": "मेनूचे पहिले पान (नकाशा, गेम, स्टोअर, मदत…), सेव्ह आणि लोड, आणि त्यांचे प्रश्न.", "ms": "Halaman pertama menu (Peta, Permainan, Kedai, Bantuan…), simpan dan muat, serta soalannya.", "nl": "De eerste pagina van het menu (Kaart, Spel, Winkel, Help…), opslaan en laden, en hun vragen.", "pl": "Pierwsza strona menu (Mapa, Gra, Sklep, Pomoc…), zapis i wczytywanie oraz ich pytania.", "pt-BR": "A primeira página do menu (Mapa, Jogo, Loja, Ajuda…), salvar e carregar, e suas perguntas.", "ro": "Prima pagină a meniului (Hartă, Joc, Magazin, Ajutor…), salvarea și încărcarea, și întrebările lor.", "ru": "Первая страница меню (Карта, Игра, Магазин, Помощь…), сохранение и загрузка и их вопросы.", "sw": "Ukurasa wa kwanza wa menyu (Ramani, Mchezo, Duka, Msaada…), kuhifadhi na kupakia, na maswali yake.", "ta": "மெனுவின் முதல் பக்கம் (வரைபடம், கேம், ஸ்டோர், உதவி…), சேமித்தல் மற்றும் ஏற்றுதல், அவற்றின் கேள்விகள்.", "te": "మెనూ మొదటి పేజీ (మ్యాప్, గేమ్, స్టోర్, సహాయం…), సేవ్ మరియు లోడ్, వాటి ప్రశ్నలు.", "th": "หน้าแรกของเมนู (แผนที่ เกม ร้านค้า ช่วยเหลือ…) การบันทึกและโหลด และคำถามของมัน", "tr": "Menünün ilk sayfası (Harita, Oyun, Mağaza, Yardım…), kaydetme ve yükleme ve bunların soruları.", "uk": "Перша сторінка меню (Мапа, Гра, Магазин, Довідка…), збереження і завантаження та їхні запитання.", "ur": "مینو کا پہلا صفحہ (نقشہ، گیم، اسٹور، مدد…)، محفوظ کرنا اور لوڈ کرنا، اور ان کے سوالات۔", "vi": "Trang đầu của menu (Bản đồ, Trò chơi, Cửa hàng, Trợ giúp…), lưu và tải, cùng các câu hỏi của chúng.", "zh-Hans": "菜单首页（地图、游戏、商店、帮助…）、保存和读取及其确认提问。", "zh-Hant": "選單首頁（地圖、遊戲、商店、說明…）、儲存和讀取及其確認提問。"}}, "pause_map": {"name": {"bn": "ম্যাপ", "cs": "Mapa", "de": "Karte", "el": "Χάρτης", "es-ES": "Mapa", "es-MX": "Mapa", "fa": "نقشه", "fil": "Map", "fr": "Carte", "hi": "मैप", "id": "Peta", "it": "Mappa", "ja": "マップ", "ko": "지도", "mr": "नकाशा", "ms": "Peta", "nl": "Kaart", "pl": "Mapa", "pt-BR": "Mapa", "ro": "Hartă", "ru": "Карта", "sw": "Ramani", "ta": "வரைபடம்", "te": "మ్యాప్", "th": "แผนที่", "tr": "Harita", "uk": "Мапа", "ur": "نقشہ", "vi": "Bản đồ", "zh-Hans": "地图", "zh-Hant": "地圖"}, "about": {"bn": "ম্যাপের বোতাম এবং উপরে বাঁয়ে উদ্দেশ্যের কার্ড।", "cs": "Tlačítka mapy a karta s cílem vlevo nahoře.", "de": "Die Schaltflächen der Karte und die Zielkarte oben links.", "el": "Τα κουμπιά του χάρτη και η κάρτα στόχου πάνω αριστερά.", "es-ES": "Los botones del mapa y la tarjeta del objetivo arriba a la izquierda.", "es-MX": "Los botones del mapa y la tarjeta del objetivo arriba a la izquierda.", "fa": "دکمه‌های نقشه و کارت هدف در بالا سمت چپ.", "fil": "Ang mga button ng map at ang objective card sa kaliwang itaas.", "fr": "Les boutons de la carte et la carte d’objectif en haut à gauche.", "hi": "मैप के बटन और ऊपर बाईं ओर उद्देश्य कार्ड।", "id": "Tombol peta dan kartu tujuan di kiri atas.", "it": "I pulsanti della mappa e la scheda dell’obiettivo in alto a sinistra.", "ja": "マップのボタンと左上の目標カード。", "ko": "지도의 버튼과 왼쪽 위의 목표 카드.", "mr": "नकाशाची बटणे आणि वर डावीकडील उद्दिष्ट कार्ड.", "ms": "Butang peta dan kad objektif di kiri atas.", "nl": "De knoppen van de kaart en de doelkaart linksboven.", "pl": "Przyciski mapy i karta celu w lewym górnym rogu.", "pt-BR": "Os botões do mapa e o cartão do objetivo no canto superior esquerdo.", "ro": "Butoanele hărții și cardul obiectivului din stânga sus.", "ru": "Кнопки карты и карточка задания слева вверху.", "sw": "Vitufe vya ramani na kadi ya lengo juu kushoto.", "ta": "வரைபடத்தின் பொத்தான்கள் மற்றும் மேல் இடதில் உள்ள இலக்கு அட்டை.", "te": "మ్యాప్ బటన్‌లు మరియు పైన ఎడమవైపు లక్ష్య కార్డ్.", "th": "ปุ่มของแผนที่และการ์ดภารกิจที่มุมซ้ายบน", "tr": "Haritanın düğmeleri ve sol üstteki hedef kartı.", "uk": "Кнопки мапи та картка завдання ліворуч угорі.", "ur": "نقشے کے بٹن اور اوپر بائیں ہدف کا کارڈ۔", "vi": "Các nút của bản đồ và thẻ mục tiêu ở góc trên bên trái.", "zh-Hans": "地图的按钮和左上角的目标卡片。", "zh-Hant": "地圖的按鈕和左上角的目標卡片。"}}, "pause_brief": {"name": {"bn": "ব্রিফ (Brief)", "cs": "Přehled (Brief)", "de": "Briefing (Brief)", "el": "Ενημέρωση (Brief)", "es-ES": "Resumen (Brief)", "es-MX": "Resumen (Brief)", "fa": "خلاصه (Brief)", "fil": "Brief", "fr": "Résumé (Brief)", "hi": "ब्रीफ़ (Brief)", "id": "Ringkasan (Brief)", "it": "Riepilogo (Brief)", "ja": "ブリーフ（Brief）", "ko": "브리프(Brief)", "mr": "ब्रीफ (Brief)", "ms": "Ringkasan (Brief)", "nl": "Briefing (Brief)", "pl": "Odprawa (Brief)", "pt-BR": "Resumo (Brief)", "ro": "Rezumat (Brief)", "ru": "Сводка (Brief)", "sw": "Muhtasari (Brief)", "ta": "சுருக்கம் (Brief)", "te": "బ్రీఫ్ (Brief)", "th": "สรุป (Brief)", "tr": "Özet (Brief)", "uk": "Зведення (Brief)", "ur": "خلاصہ (Brief)", "vi": "Tóm tắt (Brief)", "zh-Hans": "简报（Brief）", "zh-Hant": "簡報（Brief）"}, "about": {"bn": "ব্রিফ ট্যাব: এ পর্যন্ত যা বলা হয়েছে, সাহায্যের লেখা ও উদ্দেশ্য।", "cs": "Karta Přehled: co zaznělo, texty nápovědy a dosavadní cíle.", "de": "Der Brief-Tab: was gesagt wurde, Hilfetexte und bisherige Ziele.", "el": "Η καρτέλα Brief: τι ειπώθηκε, κείμενα βοήθειας και στόχοι μέχρι τώρα.", "es-ES": "La pestaña Brief: lo que se ha dicho, los textos de ayuda y los objetivos hasta ahora.", "es-MX": "La pestaña Brief: lo que se dijo, los textos de ayuda y los objetivos hasta ahora.", "fa": "زبانهٔ Brief: آنچه گفته شد، متن‌های راهنما و هدف‌ها تا اینجا.", "fil": "Ang Brief tab: ang mga sinabi, mga help text at mga objective hanggang ngayon.", "fr": "L’onglet Brief : ce qui a été dit, les textes d’aide et les objectifs jusqu’ici.", "hi": "ब्रीफ़ टैब: अब तक जो कहा गया, सहायता पाठ और उद्देश्य।", "id": "Tab Brief: apa yang dikatakan, teks bantuan, dan tujuan sejauh ini.", "it": "La scheda Brief: ciò che è stato detto, i testi di aiuto e gli obiettivi finora.", "ja": "ブリーフタブ：これまでの会話、ヘルプテキスト、目標。", "ko": "브리프 탭: 지금까지의 대화, 도움말 텍스트, 목표.", "mr": "ब्रीफ टॅब: आतापर्यंत जे बोलले गेले, मदत मजकूर आणि उद्दिष्टे.", "ms": "Tab Brief: apa yang dikatakan, teks bantuan dan objektif setakat ini.", "nl": "Het tabblad Brief: wat er gezegd is, helpteksten en doelen tot nu toe.", "pl": "Karta Brief: co zostało powiedziane, teksty pomocy i dotychczasowe cele.", "pt-BR": "A aba Brief: o que foi dito, textos de ajuda e objetivos até agora.", "ro": "Fila Brief: ce s-a spus, textele de ajutor și obiectivele de până acum.", "ru": "Вкладка Brief: что было сказано, тексты подсказок и задания на данный момент.", "sw": "Kichupo cha Brief: yaliyosemwa, maandishi ya msaada na malengo hadi sasa.", "ta": "Brief தாவல்: இதுவரை சொல்லப்பட்டவை, உதவி உரைகள் மற்றும் இலக்குகள்.", "te": "బ్రీఫ్ ట్యాబ్: ఇప్పటివరకు చెప్పినవి, సహాయ పాఠ్యాలు మరియు లక్ష్యాలు.", "th": "แท็บ Brief: สิ่งที่พูดไป ข้อความช่วยเหลือ และเป้าหมายจนถึงตอนนี้", "tr": "Brief sekmesi: şimdiye kadar söylenenler, yardım metinleri ve hedefler.", "uk": "Вкладка Brief: що було сказано, тексти підказок і завдання дотепер.", "ur": "Brief ٹیب: اب تک جو کہا گیا، مدد کی تحریریں اور اہداف۔", "vi": "Thẻ Brief: những gì đã nói, văn bản trợ giúp và mục tiêu cho đến nay.", "zh-Hans": "简报标签页：到目前为止的对话、帮助文本和目标。", "zh-Hant": "簡報分頁：到目前為止的對話、說明文字和目標。"}}, "pause_jason_lucia": {"name": {"bn": "জেসন ও লুসিয়া", "cs": "Jason & Lucia", "de": "Jason & Lucia", "el": "Jason & Lucia", "es-ES": "Jason & Lucia", "es-MX": "Jason & Lucia", "fa": "جیسون و لوسیا", "fil": "Jason & Lucia", "fr": "Jason & Lucia", "hi": "जेसन और लूसिया", "id": "Jason & Lucia", "it": "Jason & Lucia", "ja": "ジェイソン＆ルシア", "ko": "제이슨 & 루시아", "mr": "जेसन आणि लुसिया", "ms": "Jason & Lucia", "nl": "Jason & Lucia", "pl": "Jason & Lucia", "pt-BR": "Jason & Lucia", "ro": "Jason & Lucia", "ru": "Джейсон и Лусия", "sw": "Jason & Lucia", "ta": "ஜேசன் & லூசியா", "te": "జేసన్ & లూసియా", "th": "เจสัน & ลูเซีย", "tr": "Jason & Lucia", "uk": "Джейсон і Лусія", "ur": "جیسن اور لوسیا", "vi": "Jason & Lucia", "zh-Hans": "杰森与露西娅", "zh-Hant": "傑森與露西亞"}, "about": {"bn": "জেসন ও লুসিয়া ট্যাব।", "cs": "Karta Jason & Lucia.", "de": "Der Tab Jason & Lucia.", "el": "Η καρτέλα Jason & Lucia.", "es-ES": "La pestaña Jason & Lucia.", "es-MX": "La pestaña Jason & Lucia.", "fa": "زبانهٔ جیسون و لوسیا.", "fil": "Ang Jason & Lucia tab.", "fr": "L’onglet Jason & Lucia.", "hi": "जेसन और लूसिया टैब।", "id": "Tab Jason & Lucia.", "it": "La scheda Jason & Lucia.", "ja": "ジェイソン＆ルシアのタブ。", "ko": "제이슨 & 루시아 탭.", "mr": "जेसन आणि लुसिया टॅब.", "ms": "Tab Jason & Lucia.", "nl": "Het tabblad Jason & Lucia.", "pl": "Karta Jason & Lucia.", "pt-BR": "A aba Jason & Lucia.", "ro": "Fila Jason & Lucia.", "ru": "Вкладка «Джейсон и Лусия».", "sw": "Kichupo cha Jason & Lucia.", "ta": "ஜேசன் & லூசியா தாவல்.", "te": "జేసన్ & లూసియా ట్యాబ్.", "th": "แท็บเจสัน & ลูเซีย", "tr": "Jason & Lucia sekmesi.", "uk": "Вкладка «Джейсон і Лусія».", "ur": "جیسن اور لوسیا ٹیب۔", "vi": "Thẻ Jason & Lucia.", "zh-Hans": "杰森与露西娅标签页。", "zh-Hant": "傑森與露西亞分頁。"}}, "pause_progress": {"name": {"bn": "অগ্রগতি ও পরিসংখ্যান", "cs": "Postup a statistiky", "de": "Fortschritt und Statistiken", "el": "Πρόοδος και στατιστικά", "es-ES": "Progreso y estadísticas", "es-MX": "Progreso y estadísticas", "fa": "پیشرفت و آمار", "fil": "Progress at stats", "fr": "Progression et statistiques", "hi": "प्रगति और आँकड़े", "id": "Kemajuan dan statistik", "it": "Progressi e statistiche", "ja": "進行状況と統計", "ko": "진행 상황과 통계", "mr": "प्रगती आणि आकडेवारी", "ms": "Kemajuan dan statistik", "nl": "Voortgang en statistieken", "pl": "Postęp i statystyki", "pt-BR": "Progresso e estatísticas", "ro": "Progres și statistici", "ru": "Прогресс и статистика", "sw": "Maendeleo na takwimu", "ta": "முன்னேற்றம் மற்றும் புள்ளிவிவரங்கள்", "te": "పురోగతి మరియు గణాంకాలు", "th": "ความคืบหน้าและสถิติ", "tr": "İlerleme ve istatistikler", "uk": "Прогрес і статистика", "ur": "پیش رفت اور اعداد و شمار", "vi": "Tiến độ và thống kê", "zh-Hans": "进度和统计", "zh-Hant": "進度和統計"}, "about": {"bn": "অগ্রগতি ট্যাবের কার্ড এবং পরিসংখ্যানের পাতা।", "cs": "Karty na kartě Postup a stránky statistik.", "de": "Die Karten im Fortschritt-Tab und die Statistikseiten.", "el": "Οι κάρτες της καρτέλας Πρόοδος και οι σελίδες στατιστικών.", "es-ES": "Las tarjetas de la pestaña Progreso y las páginas de estadísticas.", "es-MX": "Las tarjetas de la pestaña Progreso y las páginas de estadísticas.", "fa": "کارت‌های زبانهٔ پیشرفت و صفحه‌های آمار.", "fil": "Ang mga card ng Progress tab at ang mga page ng stats.", "fr": "Les cartes de l’onglet Progression et les pages de statistiques.", "hi": "प्रगति टैब के कार्ड और आँकड़ों के पेज।", "id": "Kartu tab Kemajuan dan halaman statistik.", "it": "Le schede della sezione Progressi e le pagine delle statistiche.", "ja": "進行状況タブのカードと統計ページ。", "ko": "진행 상황 탭의 카드와 통계 페이지.", "mr": "प्रगती टॅबमधील कार्ड आणि आकडेवारीची पाने.", "ms": "Kad tab Kemajuan dan halaman statistik.", "nl": "De kaarten van het tabblad Voortgang en de statistiekpagina’s.", "pl": "Karty zakładki Postęp i strony statystyk.", "pt-BR": "Os cartões da aba Progresso e as páginas de estatísticas.", "ro": "Cardurile filei Progres și paginile de statistici.", "ru": "Карточки вкладки «Прогресс» и страницы статистики.", "sw": "Kadi za kichupo cha Maendeleo na kurasa za takwimu.", "ta": "முன்னேற்றம் தாவலின் அட்டைகள் மற்றும் புள்ளிவிவரப் பக்கங்கள்.", "te": "పురోగతి ట్యాబ్ కార్డ్‌లు మరియు గణాంకాల పేజీలు.", "th": "การ์ดในแท็บความคืบหน้าและหน้าสถิติ", "tr": "İlerleme sekmesinin kartları ve istatistik sayfaları.", "uk": "Картки вкладки «Прогрес» і сторінки статистики.", "ur": "پیش رفت ٹیب کے کارڈ اور اعداد و شمار کے صفحات۔", "vi": "Các thẻ của mục Tiến độ và các trang thống kê.", "zh-Hans": "进度标签页的卡片和统计页面。", "zh-Hant": "進度分頁的卡片和統計頁面。"}}, "pause_help": {"name": {"bn": "সাহায্যের পাতা", "cs": "Stránky nápovědy", "de": "Hilfeseiten", "el": "Σελίδες βοήθειας", "es-ES": "Páginas de ayuda", "es-MX": "Páginas de ayuda", "fa": "صفحه‌های راهنما", "fil": "Mga help page", "fr": "Pages d’aide", "hi": "सहायता पेज", "id": "Halaman bantuan", "it": "Pagine di aiuto", "ja": "ヘルプページ", "ko": "도움말 페이지", "mr": "मदतीची पाने", "ms": "Halaman bantuan", "nl": "Helppagina’s", "pl": "Strony pomocy", "pt-BR": "Páginas de ajuda", "ro": "Pagini de ajutor", "ru": "Страницы помощи", "sw": "Kurasa za msaada", "ta": "உதவிப் பக்கங்கள்", "te": "సహాయ పేజీలు", "th": "หน้าช่วยเหลือ", "tr": "Yardım sayfaları", "uk": "Сторінки довідки", "ur": "مدد کے صفحات", "vi": "Trang trợ giúp", "zh-Hans": "帮助页面", "zh-Hant": "說明頁面"}, "about": {"bn": "সাহায্য মেনুর পাতা: বেসিকস, ইনভেন্টরি, যানবাহন এবং বাকিগুলো।", "cs": "Stránky nabídky Nápověda: Základy, Inventář, Vozidla a ostatní.", "de": "Die Seiten des Hilfemenüs: Grundlagen, Inventar, Fahrzeuge und der Rest.", "el": "Οι σελίδες του μενού Βοήθειας: Βασικά, Απόθεμα, Οχήματα και τα υπόλοιπα.", "es-ES": "Las páginas del menú Ayuda: Conceptos básicos, Inventario, Vehículos y el resto.", "es-MX": "Las páginas del menú Ayuda: Conceptos básicos, Inventario, Vehículos y lo demás.", "fa": "صفحه‌های منوی راهنما: مبانی، موجودی، وسایل نقلیه و بقیه.", "fil": "Ang mga page ng Help menu: Basics, Inventory, Vehicles at iba pa.", "fr": "Les pages du menu Aide : Bases, Inventaire, Véhicules et le reste.", "hi": "सहायता मेन्यू के पेज: बेसिक्स, इन्वेंटरी, वाहन और बाकी।", "id": "Halaman menu Bantuan: Dasar, Inventaris, Kendaraan, dan lainnya.", "it": "Le pagine del menu Aiuto: Nozioni di base, Inventario, Veicoli e il resto.", "ja": "ヘルプメニューのページ：基本、インベントリ、乗り物など。", "ko": "도움말 메뉴의 페이지: 기본, 인벤토리, 차량 등.", "mr": "मदत मेनूची पाने: मूलभूत, इन्व्हेंटरी, वाहने आणि बाकी.", "ms": "Halaman menu Bantuan: Asas, Inventori, Kenderaan dan selebihnya.", "nl": "De pagina’s van het Help-menu: Basis, Inventaris, Voertuigen en de rest.", "pl": "Strony menu Pomoc: Podstawy, Ekwipunek, Pojazdy i reszta.", "pt-BR": "As páginas do menu Ajuda: Básico, Inventário, Veículos e o resto.", "ro": "Paginile meniului Ajutor: Elemente de bază, Inventar, Vehicule și restul.", "ru": "Страницы меню «Помощь»: Основы, Инвентарь, Транспорт и остальное.", "sw": "Kurasa za menyu ya Msaada: Misingi, Vitu, Magari na vinginevyo.", "ta": "உதவி மெனுவின் பக்கங்கள்: அடிப்படைகள், இருப்பு, வாகனங்கள் மற்றும் பிற.", "te": "సహాయ మెనూ పేజీలు: ప్రాథమికాలు, ఇన్వెంటరీ, వాహనాలు మరియు మిగతావి.", "th": "หน้าของเมนูช่วยเหลือ: พื้นฐาน คลังของ ยานพาหนะ และอื่น ๆ", "tr": "Yardım menüsünün sayfaları: Temel Bilgiler, Envanter, Araçlar ve diğerleri.", "uk": "Сторінки меню «Довідка»: Основи, Інвентар, Транспорт та інше.", "ur": "مدد مینو کے صفحات: بنیادی باتیں، سامان، گاڑیاں اور باقی۔", "vi": "Các trang của menu Trợ giúp: Cơ bản, Túi đồ, Phương tiện và phần còn lại.", "zh-Hans": "帮助菜单的页面：基础、物品栏、载具等。", "zh-Hant": "說明選單的頁面：基礎、物品欄、載具等。"}}, "pause_settings": {"name": {"bn": "সেটিংসের পাতা", "cs": "Stránky nastavení", "de": "Einstellungsseiten", "el": "Σελίδες ρυθμίσεων", "es-ES": "Páginas de ajustes", "es-MX": "Páginas de configuración", "fa": "صفحه‌های تنظیمات", "fil": "Mga settings page", "fr": "Pages des paramètres", "hi": "सेटिंग्स पेज", "id": "Halaman pengaturan", "it": "Pagine delle impostazioni", "ja": "設定ページ", "ko": "설정 페이지", "mr": "सेटिंग्जची पाने", "ms": "Halaman tetapan", "nl": "Instellingenpagina’s", "pl": "Strony ustawień", "pt-BR": "Páginas de configurações", "ro": "Pagini de setări", "ru": "Страницы настроек", "sw": "Kurasa za mipangilio", "ta": "அமைப்புப் பக்கங்கள்", "te": "సెట్టింగ్‌ల పేజీలు", "th": "หน้าการตั้งค่า", "tr": "Ayar sayfaları", "uk": "Сторінки налаштувань", "ur": "ترتیبات کے صفحات", "vi": "Trang cài đặt", "zh-Hans": "设置页面", "zh-Hant": "設定頁面"}, "about": {"bn": "সেটিংস: কন্ট্রোল, ডিসপ্লে, অডিও এবং বাকিগুলো।", "cs": "Nastavení: ovládání, zobrazení, zvuk a ostatní.", "de": "Die Einstellungen: Steuerung, Anzeige, Audio und der Rest.", "el": "Οι ρυθμίσεις: χειρισμός, οθόνη, ήχος και τα υπόλοιπα.", "es-ES": "Los ajustes: controles, pantalla, audio y el resto.", "es-MX": "La configuración: controles, pantalla, audio y lo demás.", "fa": "تنظیمات: کنترل‌ها، نمایش، صدا و بقیه.", "fil": "Ang settings: controls, display, audio at iba pa.", "fr": "Les paramètres : commandes, affichage, audio et le reste.", "hi": "सेटिंग्स: कंट्रोल, डिस्प्ले, ऑडियो और बाकी।", "id": "Pengaturan: kontrol, tampilan, audio, dan lainnya.", "it": "Le impostazioni: comandi, schermo, audio e il resto.", "ja": "設定：操作、画面、オーディオなど。", "ko": "설정: 조작, 화면, 오디오 등.", "mr": "सेटिंग्ज: नियंत्रणे, डिस्प्ले, ऑडिओ आणि बाकी.", "ms": "Tetapan: kawalan, paparan, audio dan selebihnya.", "nl": "De instellingen: besturing, beeld, audio en de rest.", "pl": "Ustawienia: sterowanie, obraz, dźwięk i reszta.", "pt-BR": "As configurações: controles, tela, áudio e o resto.", "ro": "Setările: comenzi, afișaj, audio și restul.", "ru": "Настройки: управление, экран, звук и остальное.", "sw": "Mipangilio: vidhibiti, onyesho, sauti na vinginevyo.", "ta": "அமைப்புகள்: கட்டுப்பாடுகள், காட்சி, ஆடியோ மற்றும் பிற.", "te": "సెట్టింగ్‌లు: నియంత్రణలు, డిస్‌ప్లే, ఆడియో మరియు మిగతావి.", "th": "การตั้งค่า: การควบคุม การแสดงผล เสียง และอื่น ๆ", "tr": "Ayarlar: kontroller, ekran, ses ve diğerleri.", "uk": "Налаштування: керування, екран, звук та інше.", "ur": "ترتیبات: کنٹرول، ڈسپلے، آڈیو اور باقی۔", "vi": "Cài đặt: điều khiển, hiển thị, âm thanh và phần còn lại.", "zh-Hans": "设置：操作、显示、音频等。", "zh-Hant": "設定：操作、顯示、音訊等。"}}, "pause_tabs": {"name": {"bn": "ট্যাবের নাম ও বোতাম", "cs": "Názvy karet a tlačítka", "de": "Tab-Namen und Schaltflächen", "el": "Ονόματα καρτελών και κουμπιά", "es-ES": "Nombres de pestañas y botones", "es-MX": "Nombres de pestañas y botones", "fa": "نام زبانه‌ها و دکمه‌ها", "fil": "Mga pangalan ng tab at button", "fr": "Noms des onglets et boutons", "hi": "टैब के नाम और बटन", "id": "Nama tab dan tombol", "it": "Nomi delle schede e pulsanti", "ja": "タブ名とボタン", "ko": "탭 이름과 버튼", "mr": "टॅबची नावे आणि बटणे", "ms": "Nama tab dan butang", "nl": "Tabnamen en knoppen", "pl": "Nazwy kart i przyciski", "pt-BR": "Nomes das abas e botões", "ro": "Numele filelor și butoanele", "ru": "Названия вкладок и кнопки", "sw": "Majina ya vichupo na vitufe", "ta": "தாவல் பெயர்கள் மற்றும் பொத்தான்கள்", "te": "ట్యాబ్ పేర్లు మరియు బటన్‌లు", "th": "ชื่อแท็บและปุ่ม", "tr": "Sekme adları ve düğmeler", "uk": "Назви вкладок і кнопки", "ur": "ٹیب کے نام اور بٹن", "vi": "Tên thẻ và nút", "zh-Hans": "标签页名称和按钮", "zh-Hant": "分頁名稱和按鈕"}, "about": {"bn": "প্রতিটি পাতার উপরে ট্যাবের সারি এবং নিচে ডানে বোতাম।", "cs": "Řada karet nahoře a tlačítka vpravo dole na každé stránce.", "de": "Die Tab-Leiste oben und die Schaltflächen unten rechts auf jeder Seite.", "el": "Η σειρά καρτελών επάνω και τα κουμπιά κάτω δεξιά σε κάθε σελίδα.", "es-ES": "La fila de pestañas de arriba y los botones de abajo a la derecha en cada página.", "es-MX": "La fila de pestañas de arriba y los botones de abajo a la derecha en cada página.", "fa": "ردیف زبانه‌ها در بالا و دکمه‌های پایین سمت راست در هر صفحه.", "fil": "Ang hanay ng mga tab sa itaas at ang mga button sa kanang ibaba ng bawat page.", "fr": "La rangée d’onglets en haut et les boutons en bas à droite de chaque page.", "hi": "हर पेज के ऊपर टैब की पंक्ति और नीचे दाईं ओर बटन।", "id": "Deretan tab di atas dan tombol di kanan bawah setiap halaman.", "it": "La fila di schede in alto e i pulsanti in basso a destra in ogni pagina.", "ja": "各ページ上部のタブの列と右下のボタン。", "ko": "모든 페이지 위쪽의 탭 줄과 오른쪽 아래의 버튼.", "mr": "प्रत्येक पानावर वरची टॅबची ओळ आणि खाली उजवीकडील बटणे.", "ms": "Barisan tab di atas dan butang di kanan bawah setiap halaman.", "nl": "De rij tabbladen bovenaan en de knoppen rechtsonder op elke pagina.", "pl": "Rząd kart u góry i przyciski w prawym dolnym rogu każdej strony.", "pt-BR": "A fileira de abas no topo e os botões no canto inferior direito de cada página.", "ro": "Rândul de file de sus și butoanele din dreapta jos ale fiecărei pagini.", "ru": "Ряд вкладок вверху и кнопки справа внизу на каждой странице.", "sw": "Safu ya vichupo juu na vitufe chini kulia katika kila ukurasa.", "ta": "ஒவ்வொரு பக்கத்திலும் மேலே உள்ள தாவல் வரிசை மற்றும் கீழ் வலதில் உள்ள பொத்தான்கள்.", "te": "ప్రతి పేజీలో పైన ట్యాబ్‌ల వరుస మరియు కింద కుడివైపు బటన్‌లు.", "th": "แถวแท็บด้านบนและปุ่มที่มุมขวาล่างของทุกหน้า", "tr": "Her sayfanın üstündeki sekme sırası ve sağ alttaki düğmeler.", "uk": "Ряд вкладок угорі та кнопки праворуч унизу на кожній сторінці.", "ur": "ہر صفحے پر اوپر ٹیبز کی قطار اور نیچے دائیں بٹن۔", "vi": "Hàng thẻ ở trên cùng và các nút ở góc dưới bên phải của mỗi trang.", "zh-Hans": "每个页面顶部的标签栏和右下角的按钮。", "zh-Hant": "每個頁面頂端的分頁列和右下角的按鈕。"}}, "mission_failed": {"name": {"bn": "মিশন ব্যর্থ", "cs": "Mise selhala", "de": "Mission gescheitert", "el": "Αποτυχία αποστολής", "es-ES": "Misión fallida", "es-MX": "Misión fallida", "fa": "شکست مأموریت", "fil": "Bigong misyon", "fr": "Mission échouée", "hi": "मिशन विफल", "id": "Misi gagal", "it": "Missione fallita", "ja": "ミッション失敗", "ko": "미션 실패", "mr": "मोहीम अयशस्वी", "ms": "Misi gagal", "nl": "Missie mislukt", "pl": "Misja nieudana", "pt-BR": "Missão fracassada", "ro": "Misiune eșuată", "ru": "Задание провалено", "sw": "Misheni imeshindwa", "ta": "மிஷன் தோல்வி", "te": "మిషన్ విఫలం", "th": "ภารกิจล้มเหลว", "tr": "Görev başarısız", "uk": "Місію провалено", "ur": "مشن ناکام", "vi": "Nhiệm vụ thất bại", "zh-Hans": "任务失败", "zh-Hant": "任務失敗"}, "about": {"bn": "মিশন হারালে “failed” পাতা: তার কারণ ও বোতাম।", "cs": "Stránka „failed“ při prohrané misi: její důvod a tlačítka.", "de": "Die „failed“-Seite, wenn eine Mission verloren ist: ihr Grund und ihre Schaltflächen.", "el": "Η σελίδα «failed» όταν χάνεται μια αποστολή: ο λόγος και τα κουμπιά της.", "es-ES": "La página «failed» al perder una misión: su motivo y sus botones.", "es-MX": "La página “failed” al perder una misión: su motivo y sus botones.", "fa": "صفحهٔ «failed» هنگام باختن مأموریت: دلیل و دکمه‌هایش.", "fil": "Ang “failed” page kapag natalo ang isang misyon: ang dahilan at mga button nito.", "fr": "La page « failed » quand une mission est perdue : sa raison et ses boutons.", "hi": "मिशन हारने पर “failed” पेज: उसका कारण और बटन।", "id": "Halaman “failed” saat misi gagal: alasan dan tombolnya.", "it": "La pagina «failed» quando una missione è persa: il motivo e i pulsanti.", "ja": "ミッション失敗時の「failed」ページ：その理由とボタン。", "ko": "미션에 실패했을 때의 “failed” 페이지: 그 이유와 버튼.", "mr": "मोहीम हरल्यावर “failed” पान: त्याचे कारण आणि बटणे.", "ms": "Halaman “failed” apabila misi gagal: sebab dan butangnya.", "nl": "De ‘failed’-pagina als een missie verloren is: de reden en de knoppen.", "pl": "Strona „failed” po przegranej misji: jej powód i przyciski.", "pt-BR": "A página “failed” quando uma missão é perdida: o motivo e os botões.", "ro": "Pagina „failed” când o misiune e pierdută: motivul și butoanele ei.", "ru": "Страница «failed» при проваленном задании: причина и кнопки.", "sw": "Ukurasa wa “failed” misheni inaposhindwa: sababu yake na vitufe vyake.", "ta": "மிஷன் தோற்கும்போது “failed” பக்கம்: அதன் காரணம் மற்றும் பொத்தான்கள்.", "te": "మిషన్ ఓడిపోయినప్పుడు “failed” పేజీ: దాని కారణం మరియు బటన్‌లు.", "th": "หน้า “failed” เมื่อภารกิจล้มเหลว: เหตุผลและปุ่มของมัน", "tr": "Bir görev kaybedildiğinde “failed” sayfası: nedeni ve düğmeleri.", "uk": "Сторінка «failed», коли місію програно: її причина та кнопки.", "ur": "مشن ہارنے پر «failed» صفحہ: اس کی وجہ اور بٹن۔", "vi": "Trang “failed” khi thua một nhiệm vụ: lý do và các nút của nó.", "zh-Hans": "任务失败时的“failed”页面：失败原因和按钮。", "zh-Hant": "任務失敗時的「failed」頁面：失敗原因和按鈕。"}}};
+const PAGE_NAMES = {"photo_mode": {"name": {"bn": "ফটো মোড", "cs": "Fotorežim", "de": "Fotomodus", "el": "Λειτουργία φωτογραφίας", "es-ES": "Modo foto", "es-MX": "Modo foto", "fa": "حالت عکاسی", "fil": "Photo mode", "fr": "Mode photo", "hi": "फ़ोटो मोड", "id": "Mode foto", "it": "Modalità foto", "ja": "フォトモード", "ko": "사진 모드", "mr": "फोटो मोड", "ms": "Mod foto", "nl": "Fotomodus", "pl": "Tryb fotograficzny", "pt-BR": "Modo foto", "ro": "Modul foto", "ru": "Фоторежим", "sw": "Hali ya picha", "ta": "புகைப்பட முறை", "te": "ఫోటో మోడ్", "th": "โหมดถ่ายภาพ", "tr": "Fotoğraf modu", "uk": "Фоторежим", "ur": "فوٹو موڈ", "vi": "Chế độ chụp ảnh", "zh-Hans": "拍照模式", "zh-Hant": "拍照模式"}, "about": {"bn": "ফটো মোডের প্যানেল: এর সেটিংস ও বিবরণ।", "cs": "Panel fotorežimu: jeho nastavení a jejich popisy.", "de": "Das Feld des Fotomodus: seine Einstellungen und ihre Beschreibungen.", "el": "Ο πίνακας της λειτουργίας φωτογραφίας: οι ρυθμίσεις του και οι περιγραφές τους.", "es-ES": "El panel del modo foto: sus ajustes y sus descripciones.", "es-MX": "El panel del modo foto: sus ajustes y sus descripciones.", "fa": "پنل حالت عکاسی: تنظیمات و توضیحات آن‌ها.", "fil": "Ang panel ng photo mode: ang mga setting nito at ang mga paliwanag nila.", "fr": "Le panneau du mode photo : ses réglages et leurs descriptions.", "hi": "फ़ोटो मोड का पैनल: उसकी सेटिंग्स और उनके विवरण।", "id": "Panel mode foto: pengaturannya dan penjelasannya.", "it": "Il pannello della modalità foto: le sue impostazioni e le loro descrizioni.", "ja": "フォトモードのパネル:設定とその説明。", "ko": "사진 모드 패널: 설정과 그 설명.", "mr": "फोटो मोडचे पॅनेल: त्याची सेटिंग्ज आणि त्यांची वर्णने.", "ms": "Panel mod foto: tetapannya dan keterangannya.", "nl": "Het paneel van de fotomodus: de instellingen en hun uitleg.", "pl": "Panel trybu fotograficznego: jego ustawienia i ich opisy.", "pt-BR": "O painel do modo foto: suas configurações e descrições.", "ro": "Panoul modului foto: setările lui și descrierile lor.", "ru": "Панель фоторежима: её настройки и их описания.", "sw": "Paneli ya hali ya picha: mipangilio yake na maelezo yake.", "ta": "புகைப்பட முறையின் பலகம்: அதன் அமைப்புகளும் அவற்றின் விளக்கங்களும்.", "te": "ఫోటో మోడ్ ప్యానెల్: దాని సెట్టింగ్‌లు మరియు వాటి వివరణలు.", "th": "แผงของโหมดถ่ายภาพ: การตั้งค่าและคำอธิบาย", "tr": "Fotoğraf modunun paneli: ayarları ve açıklamaları.", "uk": "Панель фоторежиму: її налаштування та їхні описи.", "ur": "فوٹو موڈ کا پینل: اس کی ترتیبات اور ان کی وضاحتیں۔", "vi": "Bảng của chế độ chụp ảnh: các cài đặt và mô tả của chúng.", "zh-Hans": "拍照模式的面板:各项设置及其说明。", "zh-Hant": "拍照模式的面板:各項設定及其說明。"}}, "buttons": {"name": {"bn": "বোতাম", "cs": "Tlačítka", "de": "Tasten", "el": "Κουμπιά", "es-ES": "Botones", "es-MX": "Botones", "fa": "دکمه‌ها", "fil": "Mga button", "fr": "Boutons", "hi": "बटन", "id": "Tombol", "it": "Pulsanti", "ja": "ボタン", "ko": "버튼", "mr": "बटणे", "ms": "Butang", "nl": "Knoppen", "pl": "Przyciski", "pt-BR": "Botões", "ro": "Butoane", "ru": "Кнопки", "sw": "Vitufe", "ta": "பொத்தான்கள்", "te": "బటన్లు", "th": "ปุ่ม", "tr": "Düğmeler", "uk": "Кнопки", "ur": "بٹن", "vi": "Nút", "zh-Hans": "按钮", "zh-Hant": "按鈕"}, "about": {"bn": "নিচে ডানদিকের বোতামগুলো, যেখানেই দেখা যাক: প্রতিটির আইকনের পাশে তার শব্দ।", "cs": "Tlačítka vpravo dole, ať se objeví kdekoli: u každé ikony její slovo.", "de": "Die Tasten unten rechts, wo immer sie erscheinen: jedes Symbol mit seinem Wort.", "el": "Τα κουμπιά κάτω δεξιά, όπου κι αν εμφανίζονται: κάθε εικονίδιο με τη λέξη του.", "es-ES": "Los botones de abajo a la derecha, dondequiera que aparezcan: cada icono con su palabra.", "es-MX": "Los botones de abajo a la derecha, dondequiera que aparezcan: cada ícono con su palabra.", "fa": "دکمه‌های پایین سمت راست، هر جا که ظاهر شوند: هر نماد با کلمه‌اش.", "fil": "Ang mga button sa kanang ibaba, saanman lumabas: bawat icon kasama ang salita nito.", "fr": "Les boutons en bas à droite, où qu'ils apparaissent : chaque icône avec son mot.", "hi": "नीचे दाईं ओर के बटन, जहाँ भी दिखें: हर आइकन के साथ उसका शब्द।", "id": "Tombol di kanan bawah, di mana pun muncul: setiap ikon dengan katanya.", "it": "I pulsanti in basso a destra, ovunque compaiano: ogni icona con la sua parola.", "ja": "右下のボタン(どこに表示されても):各アイコンとその言葉。", "ko": "오른쪽 아래의 버튼(어디에 나타나든): 각 아이콘과 그 단어.", "mr": "खाली उजवीकडील बटणे, जिथे दिसतील तिथे: प्रत्येक चिन्हासोबत त्याचा शब्द.", "ms": "Butang di kanan bawah, di mana sahaja ia muncul: setiap ikon dengan perkataannya.", "nl": "De knoppen rechtsonder, waar ze ook verschijnen: elk pictogram met zijn woord.", "pl": "Przyciski w prawym dolnym rogu, gdziekolwiek się pojawią: każda ikona ze swoim słowem.", "pt-BR": "Os botões no canto inferior direito, onde quer que apareçam: cada ícone com sua palavra.", "ro": "Butoanele din dreapta jos, oriunde apar: fiecare pictogramă cu cuvântul ei.", "ru": "Кнопки внизу справа, где бы они ни появились: каждый значок со своим словом.", "sw": "Vitufe vilivyo chini kulia, popote vinapoonekana: kila ikoni na neno lake.", "ta": "கீழ் வலதுபுறப் பொத்தான்கள், எங்கு தோன்றினாலும்: ஒவ்வொரு ஐகானுடனும் அதன் சொல்.", "te": "కింద కుడివైపు బటన్లు, ఎక్కడ కనిపించినా: ప్రతి చిహ్నంతో దాని పదం.", "th": "ปุ่มที่มุมขวาล่าง ไม่ว่าจะปรากฏที่ใด: แต่ละไอคอนพร้อมคำของมัน", "tr": "Sağ alttaki düğmeler, nerede görünürlerse: her simge kendi kelimesiyle.", "uk": "Кнопки внизу праворуч, де б вони не з'явилися: кожен значок зі своїм словом.", "ur": "نیچے دائیں جانب کے بٹن، جہاں بھی نظر آئیں: ہر آئیکن کے ساتھ اس کا لفظ۔", "vi": "Các nút ở góc dưới bên phải, ở bất cứ đâu chúng xuất hiện: mỗi biểu tượng kèm từ của nó.", "zh-Hans": "右下角的按钮,无论出现在哪里:每个图标及其文字。", "zh-Hant": "右下角的按鈕,無論出現在哪裡:每個圖示及其文字。"}}, "wasted": {"name": {"bn": "Wasted ও Busted", "cs": "Wasted a Busted", "de": "Wasted und Busted", "el": "Wasted και Busted", "es-ES": "Wasted y Busted", "es-MX": "Wasted y Busted", "fa": "Wasted و Busted", "fil": "Wasted at Busted", "fr": "Wasted et Busted", "hi": "Wasted और Busted", "id": "Wasted dan Busted", "it": "Wasted e Busted", "ja": "Wasted と Busted", "ko": "Wasted와 Busted", "mr": "Wasted आणि Busted", "ms": "Wasted dan Busted", "nl": "Wasted en Busted", "pl": "Wasted i Busted", "pt-BR": "Wasted e Busted", "ro": "Wasted și Busted", "ru": "Wasted и Busted", "sw": "Wasted na Busted", "ta": "Wasted மற்றும் Busted", "te": "Wasted మరియు Busted", "th": "Wasted และ Busted", "tr": "Wasted ve Busted", "uk": "Wasted і Busted", "ur": "Wasted اور Busted", "vi": "Wasted và Busted", "zh-Hans": "Wasted 和 Busted", "zh-Hant": "Wasted 和 Busted"}, "about": {"bn": "মারা গেলে বড় “wasted” এবং গ্রেপ্তার হলে “busted”।", "cs": "Velké „wasted“, když zemřete, a „busted“, když vás zatknou.", "de": "Das große „wasted“, wenn du stirbst, und „busted“, wenn du verhaftet wirst.", "el": "Το μεγάλο «wasted» όταν πεθαίνεις και το «busted» όταν συλλαμβάνεσαι.", "es-ES": "El gran «wasted» al morir y «busted» cuando te arrestan.", "es-MX": "El gran “wasted” al morir y “busted” cuando te arrestan.", "fa": "«wasted» بزرگ هنگام مرگ و «busted» هنگام دستگیری.", "fil": "Ang malaking “wasted” kapag namatay ka at “busted” kapag inaresto ka.", "fr": "Le grand « wasted » quand vous mourez et « busted » quand vous êtes arrêté.", "hi": "मरने पर बड़ा “wasted” और गिरफ़्तार होने पर “busted”।", "id": "“wasted” besar saat Anda mati dan “busted” saat Anda ditangkap.", "it": "Il grande «wasted» quando muori e «busted» quando vieni arrestato.", "ja": "死んだときの大きな「wasted」と、逮捕されたときの「busted」。", "ko": "죽었을 때의 큰 “wasted”와 체포되었을 때의 “busted”.", "mr": "मेल्यावर मोठे “wasted” आणि अटक झाल्यावर “busted”.", "ms": "“wasted” besar apabila anda mati dan “busted” apabila anda ditangkap.", "nl": "Het grote ‘wasted’ als je doodgaat en ‘busted’ als je wordt gearresteerd.", "pl": "Wielkie „wasted”, gdy zginiesz, i „busted”, gdy zostaniesz aresztowany.", "pt-BR": "O grande “wasted” quando você morre e “busted” quando é preso.", "ro": "Marele „wasted” când mori și „busted” când ești arestat.", "ru": "Большое «wasted», когда вы погибаете, и «busted», когда вас арестовывают.", "sw": "“wasted” kubwa unapokufa na “busted” unapokamatwa.", "ta": "இறக்கும்போது பெரிய “wasted”, கைது செய்யப்படும்போது “busted”.", "te": "చనిపోయినప్పుడు పెద్ద “wasted”, అరెస్ట్ అయినప్పుడు “busted”.", "th": "คำว่า “wasted” ตัวใหญ่เมื่อคุณตาย และ “busted” เมื่อคุณถูกจับ", "tr": "Öldüğünüzde büyük “wasted” ve tutuklandığınızda “busted”.", "uk": "Велике «wasted», коли ви гинете, і «busted», коли вас заарештовують.", "ur": "مرنے پر بڑا «wasted» اور گرفتار ہونے پر «busted»۔", "vi": "Chữ “wasted” lớn khi bạn chết và “busted” khi bạn bị bắt.", "zh-Hans": "死亡时的大字“wasted”和被捕时的“busted”。", "zh-Hant": "死亡時的大字「wasted」和被捕時的「busted」。"}}, "game_notices": {"name": {"hi": "गेम की सूचनाएँ", "bn": "গেমের বিজ্ঞপ্তি", "ur": "گیم کی اطلاعات", "id": "Pemberitahuan game", "tr": "Oyun bildirimleri", "vi": "Thông báo của game", "fa": "اعلان‌های بازی", "th": "การแจ้งเตือนของเกม", "ta": "விளையாட்டு அறிவிப்புகள்", "te": "గేమ్ నోటీసులు", "mr": "गेमच्या सूचना", "uk": "Сповіщення гри", "nl": "Gamemeldingen", "fil": "Mga abiso ng laro", "ms": "Notis permainan", "sw": "Arifa za mchezo", "ro": "Notificările jocului", "el": "Ειδοποιήσεις παιχνιδιού", "cs": "Upozornění hry", "fr": "Avis du jeu", "it": "Avvisi del gioco", "de": "Spielhinweise", "ru": "Уведомления игры", "ja": "ゲームのお知らせ", "pl": "Komunikaty gry", "ko": "게임 알림", "zh-Hans": "游戏提示", "zh-Hant": "遊戲提示", "es-MX": "Avisos del juego", "es-ES": "Avisos del juego", "pt-BR": "Avisos do jogo"}, "about": {"hi": "गेम की सूचनाओं का अनुवाद, जैसे “कंट्रोलर डिस्कनेक्ट हो गया”।", "bn": "গেমের বিজ্ঞপ্তির অনুবাদ, যেমন “কন্ট্রোলারের সংযোগ বিচ্ছিন্ন”।", "ur": "گیم کی اطلاعات کا ترجمہ، جیسے “کنٹرولر منقطع ہو گیا”۔", "id": "Menerjemahkan pemberitahuan game, seperti “Kontroler terputus”.", "tr": "Oyunun bildirimlerini çevirir; örneğin “Kumanda bağlantısı kesildi”.", "vi": "Dịch các thông báo của game, như “Tay cầm đã ngắt kết nối”.", "fa": "ترجمهٔ اعلان‌های بازی، مثل «اتصال دسته قطع شد».", "th": "แปลการแจ้งเตือนของเกม เช่น “คอนโทรลเลอร์ถูกตัดการเชื่อมต่อ”", "ta": "“கட்டுப்படுத்தி துண்டிக்கப்பட்டது” போன்ற விளையாட்டு அறிவிப்புகளை மொழிபெயர்க்கிறது.", "te": "“కంట్రోలర్ డిస్‌కనెక్ట్ అయింది” వంటి గేమ్ నోటీసులను అనువదిస్తుంది.", "mr": "गेमच्या सूचनांचे भाषांतर, जसे “कंट्रोलर डिस्कनेक्ट झाला”.", "uk": "Перекладає сповіщення гри, як-от «Контролер від’єднано».", "nl": "Vertaalt de meldingen van de game, zoals ‘Controller losgekoppeld’.", "fil": "Isinasalin ang mga abiso ng laro, gaya ng “Nadiskonekta ang controller”.", "ms": "Menterjemah notis permainan, seperti “Pengawal terputus”.", "sw": "Hutafsiri arifa za mchezo, kama “Kidhibiti kimetenganishwa”.", "ro": "Traduce notificările jocului, cum ar fi „Controler deconectat”.", "el": "Μεταφράζει τις ειδοποιήσεις του παιχνιδιού, όπως «Το χειριστήριο αποσυνδέθηκε».", "cs": "Překládá upozornění hry, například „Ovladač odpojen“.", "fr": "Traduit les avis du jeu, comme « Manette déconnectée ».", "it": "Traduce gli avvisi del gioco, come “Controller scollegato”.", "de": "Übersetzt die Hinweise des Spiels, etwa „Controller getrennt“.", "ru": "Переводит уведомления игры, например «Контроллер отключён».", "ja": "「コントローラーが切断されました」などのゲームのお知らせを翻訳します。", "pl": "Tłumaczy komunikaty gry, np. „Odłączono kontroler”.", "ko": "“컨트롤러 연결이 끊어졌습니다” 같은 게임 알림을 번역합니다.", "zh-Hans": "翻译游戏的提示，例如“控制器已断开连接”。", "zh-Hant": "翻譯遊戲的提示，例如「控制器已中斷連線」。", "es-MX": "Traduce los avisos del juego, como “Control desconectado”.", "es-ES": "Traduce los avisos del juego, como «Mando desconectado».", "pt-BR": "Traduz os avisos do jogo, como “Controle desconectado”."}}, "weapon_wheel": {"name": {"hi": "हथियार चक्र", "bn": "অস্ত্রের চাকা", "ur": "ہتھیاروں کا پہیہ", "id": "Roda senjata", "tr": "Silah çarkı", "vi": "Vòng vũ khí", "fa": "چرخ سلاح‌ها", "th": "วงล้ออาวุธ", "ta": "ஆயுதச் சக்கரம்", "te": "ఆయుధాల చక్రం", "mr": "शस्त्रांचे चक्र", "uk": "Колесо зброї", "nl": "Wapenwiel", "fil": "Weapon wheel", "ms": "Roda senjata", "sw": "Gurudumu la silaha", "ro": "Roata armelor", "el": "Τροχός όπλων", "cs": "Kolo zbraní", "fr": "Roue des armes", "it": "Ruota delle armi", "de": "Waffenrad", "ru": "Колесо оружия", "ja": "武器ホイール", "pl": "Koło broni", "ko": "무기 휠", "zh-Hans": "武器轮盘", "zh-Hant": "武器輪盤", "es-MX": "Rueda de armas", "es-ES": "Rueda de armas", "pt-BR": "Roda de armas"}, "about": {"hi": "हथियार और आइटम चक्र का अनुवाद: उसके टैब, चुना गया आइटम, हथियार के आँकड़े और बटन।", "bn": "অস্ত্র ও আইটেমের চাকার অনুবাদ: এর ট্যাব, বাছাই করা আইটেম, অস্ত্রের পরিসংখ্যান ও বোতাম।", "ur": "ہتھیاروں اور آئٹمز کے پہیے کا ترجمہ: اس کے ٹیبز، منتخب آئٹم، ہتھیار کے اعداد و شمار اور بٹن۔", "id": "Menerjemahkan roda senjata dan item: tab, item yang dipilih, statistik senjata, dan tombol.", "tr": "Silah ve eşya çarkını çevirir: sekmeleri, seçili eşyayı, silahın istatistiklerini ve düğmeleri.", "vi": "Dịch vòng vũ khí và vật phẩm: các tab, vật phẩm đang chọn, chỉ số vũ khí và nút.", "fa": "ترجمهٔ چرخ سلاح‌ها و وسایل: زبانه‌ها، وسیلهٔ انتخاب‌شده، آمار سلاح و دکمه‌ها.", "th": "แปลวงล้ออาวุธและไอเทม: แท็บ ไอเทมที่เลือก ค่าสถานะของอาวุธ และปุ่ม", "ta": "ஆயுதம் மற்றும் பொருள் சக்கரத்தை மொழிபெயர்க்கிறது: அதன் தாவல்கள், தேர்ந்தெடுத்த பொருள், ஆயுதத்தின் புள்ளிவிவரங்கள், பொத்தான்கள்.", "te": "ఆయుధాలు, వస్తువుల చక్రాన్ని అనువదిస్తుంది: దాని ట్యాబ్‌లు, ఎంచుకున్న వస్తువు, ఆయుధ గణాంకాలు, బటన్‌లు.", "mr": "शस्त्रे आणि वस्तूंच्या चक्राचे भाषांतर: त्याचे टॅब, निवडलेली वस्तू, शस्त्राची आकडेवारी आणि बटणे.", "uk": "Перекладає колесо зброї та предметів: вкладки, вибраний предмет, характеристики зброї й кнопки.", "nl": "Vertaalt het wapen- en itemwiel: de tabbladen, het gekozen item, de statistieken van een wapen en de knoppen.", "fil": "Isinasalin ang wheel ng armas at item: ang mga tab nito, ang napiling item, ang stats ng armas at ang mga button.", "ms": "Menterjemah roda senjata dan item: tab, item yang dipilih, statistik senjata dan butang.", "sw": "Hutafsiri gurudumu la silaha na vitu: vichupo vyake, kitu kilichochaguliwa, takwimu za silaha na vitufe.", "ro": "Traduce roata armelor și a obiectelor: filele, obiectul selectat, statisticile unei arme și butoanele.", "el": "Μεταφράζει τον τροχό όπλων και αντικειμένων: τις καρτέλες του, το επιλεγμένο αντικείμενο, τα στατιστικά ενός όπλου και τα κουμπιά.", "cs": "Překládá kolo zbraní a předmětů: jeho karty, vybraný předmět, statistiky zbraně a tlačítka.", "fr": "Traduit la roue des armes et des objets : ses onglets, l’objet sélectionné, les statistiques d’une arme et les boutons.", "it": "Traduce la ruota di armi e oggetti: le schede, l’oggetto selezionato, le statistiche di un’arma e i pulsanti.", "de": "Übersetzt das Waffen- und Gegenstandsrad: seine Tabs, den gewählten Gegenstand, die Werte einer Waffe und die Tasten.", "ru": "Переводит колесо оружия и предметов: его вкладки, выбранный предмет, характеристики оружия и кнопки.", "ja": "武器とアイテムのホイールを翻訳します：タブ、選択中のアイテム、武器の性能、ボタン。", "pl": "Tłumaczy koło broni i przedmiotów: jego karty, wybrany przedmiot, statystyki broni i przyciski.", "ko": "무기 및 아이템 휠을 번역합니다: 탭, 선택한 아이템, 무기 능력치, 버튼.", "zh-Hans": "翻译武器和物品轮盘：其标签页、选中的物品、武器属性和按钮。", "zh-Hant": "翻譯武器和物品輪盤：其分頁、選取的物品、武器屬性和按鈕。", "es-MX": "Traduce la rueda de armas y objetos: sus pestañas, el objeto seleccionado, las estadísticas de un arma y los botones.", "es-ES": "Traduce la rueda de armas y objetos: sus pestañas, el objeto seleccionado, las estadísticas de un arma y los botones.", "pt-BR": "Traduz a roda de armas e itens: suas abas, o item selecionado, as estatísticas de uma arma e os botões."}}, "pause_home": {"name": {"bn": "প্রথম পাতা ও গেম পাতা", "cs": "První stránka a stránka Hra", "de": "Startseite und Spielseite", "el": "Πρώτη σελίδα και σελίδα Παιχνιδιού", "es-ES": "Primera página y página Juego", "es-MX": "Primera página y página Juego", "fa": "صفحهٔ اول و صفحهٔ بازی", "fil": "Unang page at Game page", "fr": "Première page et page Jeu", "hi": "पहला पेज और गेम पेज", "id": "Halaman pertama dan halaman Game", "it": "Prima pagina e pagina Gioco", "ja": "最初のページとゲームページ", "ko": "첫 페이지와 게임 페이지", "mr": "पहिले पान आणि गेम पान", "ms": "Halaman pertama dan halaman Permainan", "nl": "Eerste pagina en Spel-pagina", "pl": "Pierwsza strona i strona Gra", "pt-BR": "Primeira página e página Jogo", "ro": "Prima pagină și pagina Joc", "ru": "Первая страница и страница «Игра»", "sw": "Ukurasa wa kwanza na ukurasa wa Mchezo", "ta": "முதல் பக்கம் மற்றும் கேம் பக்கம்", "te": "మొదటి పేజీ మరియు గేమ్ పేజీ", "th": "หน้าแรกและหน้าเกม", "tr": "İlk sayfa ve Oyun sayfası", "uk": "Перша сторінка і сторінка «Гра»", "ur": "پہلا صفحہ اور گیم صفحہ", "vi": "Trang đầu và trang Trò chơi", "zh-Hans": "首页和游戏页", "zh-Hant": "首頁和遊戲頁"}, "about": {"bn": "মেনুর প্রথম পাতা (ম্যাপ, গেম, স্টোর, সাহায্য…), সেভ ও লোড, এবং সেগুলোর প্রশ্ন।", "cs": "První stránka nabídky (Mapa, Hra, Obchod, Nápověda…), ukládání a načítání a jejich otázky.", "de": "Die erste Seite des Menüs (Karte, Spiel, Store, Hilfe…), Speichern und Laden und deren Fragen.", "el": "Η πρώτη σελίδα του μενού (Χάρτης, Παιχνίδι, Κατάστημα, Βοήθεια…), αποθήκευση και φόρτωση, και οι ερωτήσεις τους.", "es-ES": "La primera página del menú (Mapa, Juego, Tienda, Ayuda…), guardar y cargar, y sus preguntas.", "es-MX": "La primera página del menú (Mapa, Juego, Tienda, Ayuda…), guardar y cargar, y sus preguntas.", "fa": "صفحهٔ اول منو (نقشه، بازی، فروشگاه، راهنما…)، ذخیره و بارگذاری، و پرسش‌هایشان.", "fil": "Ang unang page ng menu (Map, Game, Store, Help…), pag-save at pag-load, at ang mga tanong nila.", "fr": "La première page du menu (Carte, Jeu, Boutique, Aide…), la sauvegarde et le chargement, et leurs questions.", "hi": "मेन्यू का पहला पेज (मैप, गेम, स्टोर, सहायता…), सेव और लोड, और उनके प्रश्न।", "id": "Halaman pertama menu (Peta, Game, Toko, Bantuan…), simpan dan muat, serta pertanyaannya.", "it": "La prima pagina del menu (Mappa, Gioco, Store, Aiuto…), salvataggio e caricamento, e le loro domande.", "ja": "メニューの最初のページ（マップ、ゲーム、ストア、ヘルプ…）、セーブとロード、その確認。", "ko": "메뉴의 첫 페이지(지도, 게임, 스토어, 도움말…), 저장과 불러오기, 그리고 그 질문.", "mr": "मेनूचे पहिले पान (नकाशा, गेम, स्टोअर, मदत…), सेव्ह आणि लोड, आणि त्यांचे प्रश्न.", "ms": "Halaman pertama menu (Peta, Permainan, Kedai, Bantuan…), simpan dan muat, serta soalannya.", "nl": "De eerste pagina van het menu (Kaart, Spel, Winkel, Help…), opslaan en laden, en hun vragen.", "pl": "Pierwsza strona menu (Mapa, Gra, Sklep, Pomoc…), zapis i wczytywanie oraz ich pytania.", "pt-BR": "A primeira página do menu (Mapa, Jogo, Loja, Ajuda…), salvar e carregar, e suas perguntas.", "ro": "Prima pagină a meniului (Hartă, Joc, Magazin, Ajutor…), salvarea și încărcarea, și întrebările lor.", "ru": "Первая страница меню (Карта, Игра, Магазин, Помощь…), сохранение и загрузка и их вопросы.", "sw": "Ukurasa wa kwanza wa menyu (Ramani, Mchezo, Duka, Msaada…), kuhifadhi na kupakia, na maswali yake.", "ta": "மெனுவின் முதல் பக்கம் (வரைபடம், கேம், ஸ்டோர், உதவி…), சேமித்தல் மற்றும் ஏற்றுதல், அவற்றின் கேள்விகள்.", "te": "మెనూ మొదటి పేజీ (మ్యాప్, గేమ్, స్టోర్, సహాయం…), సేవ్ మరియు లోడ్, వాటి ప్రశ్నలు.", "th": "หน้าแรกของเมนู (แผนที่ เกม ร้านค้า ช่วยเหลือ…) การบันทึกและโหลด และคำถามของมัน", "tr": "Menünün ilk sayfası (Harita, Oyun, Mağaza, Yardım…), kaydetme ve yükleme ve bunların soruları.", "uk": "Перша сторінка меню (Мапа, Гра, Магазин, Довідка…), збереження і завантаження та їхні запитання.", "ur": "مینو کا پہلا صفحہ (نقشہ، گیم، اسٹور، مدد…)، محفوظ کرنا اور لوڈ کرنا، اور ان کے سوالات۔", "vi": "Trang đầu của menu (Bản đồ, Trò chơi, Cửa hàng, Trợ giúp…), lưu và tải, cùng các câu hỏi của chúng.", "zh-Hans": "菜单首页（地图、游戏、商店、帮助…）、保存和读取及其确认提问。", "zh-Hant": "選單首頁（地圖、遊戲、商店、說明…）、儲存和讀取及其確認提問。"}}, "pause_map": {"name": {"bn": "ম্যাপ", "cs": "Mapa", "de": "Karte", "el": "Χάρτης", "es-ES": "Mapa", "es-MX": "Mapa", "fa": "نقشه", "fil": "Map", "fr": "Carte", "hi": "मैप", "id": "Peta", "it": "Mappa", "ja": "マップ", "ko": "지도", "mr": "नकाशा", "ms": "Peta", "nl": "Kaart", "pl": "Mapa", "pt-BR": "Mapa", "ro": "Hartă", "ru": "Карта", "sw": "Ramani", "ta": "வரைபடம்", "te": "మ్యాప్", "th": "แผนที่", "tr": "Harita", "uk": "Мапа", "ur": "نقشہ", "vi": "Bản đồ", "zh-Hans": "地图", "zh-Hant": "地圖"}, "about": {"bn": "ম্যাপের বোতাম এবং উপরে বাঁয়ে উদ্দেশ্যের কার্ড।", "cs": "Tlačítka mapy a karta s cílem vlevo nahoře.", "de": "Die Schaltflächen der Karte und die Zielkarte oben links.", "el": "Τα κουμπιά του χάρτη και η κάρτα στόχου πάνω αριστερά.", "es-ES": "Los botones del mapa y la tarjeta del objetivo arriba a la izquierda.", "es-MX": "Los botones del mapa y la tarjeta del objetivo arriba a la izquierda.", "fa": "دکمه‌های نقشه و کارت هدف در بالا سمت چپ.", "fil": "Ang mga button ng map at ang objective card sa kaliwang itaas.", "fr": "Les boutons de la carte et la carte d’objectif en haut à gauche.", "hi": "मैप के बटन और ऊपर बाईं ओर उद्देश्य कार्ड।", "id": "Tombol peta dan kartu tujuan di kiri atas.", "it": "I pulsanti della mappa e la scheda dell’obiettivo in alto a sinistra.", "ja": "マップのボタンと左上の目標カード。", "ko": "지도의 버튼과 왼쪽 위의 목표 카드.", "mr": "नकाशाची बटणे आणि वर डावीकडील उद्दिष्ट कार्ड.", "ms": "Butang peta dan kad objektif di kiri atas.", "nl": "De knoppen van de kaart en de doelkaart linksboven.", "pl": "Przyciski mapy i karta celu w lewym górnym rogu.", "pt-BR": "Os botões do mapa e o cartão do objetivo no canto superior esquerdo.", "ro": "Butoanele hărții și cardul obiectivului din stânga sus.", "ru": "Кнопки карты и карточка задания слева вверху.", "sw": "Vitufe vya ramani na kadi ya lengo juu kushoto.", "ta": "வரைபடத்தின் பொத்தான்கள் மற்றும் மேல் இடதில் உள்ள இலக்கு அட்டை.", "te": "మ్యాప్ బటన్‌లు మరియు పైన ఎడమవైపు లక్ష్య కార్డ్.", "th": "ปุ่มของแผนที่และการ์ดภารกิจที่มุมซ้ายบน", "tr": "Haritanın düğmeleri ve sol üstteki hedef kartı.", "uk": "Кнопки мапи та картка завдання ліворуч угорі.", "ur": "نقشے کے بٹن اور اوپر بائیں ہدف کا کارڈ۔", "vi": "Các nút của bản đồ và thẻ mục tiêu ở góc trên bên trái.", "zh-Hans": "地图的按钮和左上角的目标卡片。", "zh-Hant": "地圖的按鈕和左上角的目標卡片。"}}, "pause_brief": {"name": {"bn": "ব্রিফ (Brief)", "cs": "Přehled (Brief)", "de": "Briefing (Brief)", "el": "Ενημέρωση (Brief)", "es-ES": "Resumen (Brief)", "es-MX": "Resumen (Brief)", "fa": "خلاصه (Brief)", "fil": "Brief", "fr": "Résumé (Brief)", "hi": "ब्रीफ़ (Brief)", "id": "Ringkasan (Brief)", "it": "Riepilogo (Brief)", "ja": "ブリーフ（Brief）", "ko": "브리프(Brief)", "mr": "ब्रीफ (Brief)", "ms": "Ringkasan (Brief)", "nl": "Briefing (Brief)", "pl": "Odprawa (Brief)", "pt-BR": "Resumo (Brief)", "ro": "Rezumat (Brief)", "ru": "Сводка (Brief)", "sw": "Muhtasari (Brief)", "ta": "சுருக்கம் (Brief)", "te": "బ్రీఫ్ (Brief)", "th": "สรุป (Brief)", "tr": "Özet (Brief)", "uk": "Зведення (Brief)", "ur": "خلاصہ (Brief)", "vi": "Tóm tắt (Brief)", "zh-Hans": "简报（Brief）", "zh-Hant": "簡報（Brief）"}, "about": {"bn": "ব্রিফ ট্যাব: এ পর্যন্ত যা বলা হয়েছে, সাহায্যের লেখা ও উদ্দেশ্য।", "cs": "Karta Přehled: co zaznělo, texty nápovědy a dosavadní cíle.", "de": "Der Brief-Tab: was gesagt wurde, Hilfetexte und bisherige Ziele.", "el": "Η καρτέλα Brief: τι ειπώθηκε, κείμενα βοήθειας και στόχοι μέχρι τώρα.", "es-ES": "La pestaña Brief: lo que se ha dicho, los textos de ayuda y los objetivos hasta ahora.", "es-MX": "La pestaña Brief: lo que se dijo, los textos de ayuda y los objetivos hasta ahora.", "fa": "زبانهٔ Brief: آنچه گفته شد، متن‌های راهنما و هدف‌ها تا اینجا.", "fil": "Ang Brief tab: ang mga sinabi, mga help text at mga objective hanggang ngayon.", "fr": "L’onglet Brief : ce qui a été dit, les textes d’aide et les objectifs jusqu’ici.", "hi": "ब्रीफ़ टैब: अब तक जो कहा गया, सहायता पाठ और उद्देश्य।", "id": "Tab Brief: apa yang dikatakan, teks bantuan, dan tujuan sejauh ini.", "it": "La scheda Brief: ciò che è stato detto, i testi di aiuto e gli obiettivi finora.", "ja": "ブリーフタブ：これまでの会話、ヘルプテキスト、目標。", "ko": "브리프 탭: 지금까지의 대화, 도움말 텍스트, 목표.", "mr": "ब्रीफ टॅब: आतापर्यंत जे बोलले गेले, मदत मजकूर आणि उद्दिष्टे.", "ms": "Tab Brief: apa yang dikatakan, teks bantuan dan objektif setakat ini.", "nl": "Het tabblad Brief: wat er gezegd is, helpteksten en doelen tot nu toe.", "pl": "Karta Brief: co zostało powiedziane, teksty pomocy i dotychczasowe cele.", "pt-BR": "A aba Brief: o que foi dito, textos de ajuda e objetivos até agora.", "ro": "Fila Brief: ce s-a spus, textele de ajutor și obiectivele de până acum.", "ru": "Вкладка Brief: что было сказано, тексты подсказок и задания на данный момент.", "sw": "Kichupo cha Brief: yaliyosemwa, maandishi ya msaada na malengo hadi sasa.", "ta": "Brief தாவல்: இதுவரை சொல்லப்பட்டவை, உதவி உரைகள் மற்றும் இலக்குகள்.", "te": "బ్రీఫ్ ట్యాబ్: ఇప్పటివరకు చెప్పినవి, సహాయ పాఠ్యాలు మరియు లక్ష్యాలు.", "th": "แท็บ Brief: สิ่งที่พูดไป ข้อความช่วยเหลือ และเป้าหมายจนถึงตอนนี้", "tr": "Brief sekmesi: şimdiye kadar söylenenler, yardım metinleri ve hedefler.", "uk": "Вкладка Brief: що було сказано, тексти підказок і завдання дотепер.", "ur": "Brief ٹیب: اب تک جو کہا گیا، مدد کی تحریریں اور اہداف۔", "vi": "Thẻ Brief: những gì đã nói, văn bản trợ giúp và mục tiêu cho đến nay.", "zh-Hans": "简报标签页：到目前为止的对话、帮助文本和目标。", "zh-Hant": "簡報分頁：到目前為止的對話、說明文字和目標。"}}, "pause_jason_lucia": {"name": {"bn": "জেসন ও লুসিয়া", "cs": "Jason & Lucia", "de": "Jason & Lucia", "el": "Jason & Lucia", "es-ES": "Jason & Lucia", "es-MX": "Jason & Lucia", "fa": "جیسون و لوسیا", "fil": "Jason & Lucia", "fr": "Jason & Lucia", "hi": "जेसन और लूसिया", "id": "Jason & Lucia", "it": "Jason & Lucia", "ja": "ジェイソン＆ルシア", "ko": "제이슨 & 루시아", "mr": "जेसन आणि लुसिया", "ms": "Jason & Lucia", "nl": "Jason & Lucia", "pl": "Jason & Lucia", "pt-BR": "Jason & Lucia", "ro": "Jason & Lucia", "ru": "Джейсон и Лусия", "sw": "Jason & Lucia", "ta": "ஜேசன் & லூசியா", "te": "జేసన్ & లూసియా", "th": "เจสัน & ลูเซีย", "tr": "Jason & Lucia", "uk": "Джейсон і Лусія", "ur": "جیسن اور لوسیا", "vi": "Jason & Lucia", "zh-Hans": "杰森与露西娅", "zh-Hant": "傑森與露西亞"}, "about": {"bn": "জেসন ও লুসিয়া ট্যাব।", "cs": "Karta Jason & Lucia.", "de": "Der Tab Jason & Lucia.", "el": "Η καρτέλα Jason & Lucia.", "es-ES": "La pestaña Jason & Lucia.", "es-MX": "La pestaña Jason & Lucia.", "fa": "زبانهٔ جیسون و لوسیا.", "fil": "Ang Jason & Lucia tab.", "fr": "L’onglet Jason & Lucia.", "hi": "जेसन और लूसिया टैब।", "id": "Tab Jason & Lucia.", "it": "La scheda Jason & Lucia.", "ja": "ジェイソン＆ルシアのタブ。", "ko": "제이슨 & 루시아 탭.", "mr": "जेसन आणि लुसिया टॅब.", "ms": "Tab Jason & Lucia.", "nl": "Het tabblad Jason & Lucia.", "pl": "Karta Jason & Lucia.", "pt-BR": "A aba Jason & Lucia.", "ro": "Fila Jason & Lucia.", "ru": "Вкладка «Джейсон и Лусия».", "sw": "Kichupo cha Jason & Lucia.", "ta": "ஜேசன் & லூசியா தாவல்.", "te": "జేసన్ & లూసియా ట్యాబ్.", "th": "แท็บเจสัน & ลูเซีย", "tr": "Jason & Lucia sekmesi.", "uk": "Вкладка «Джейсон і Лусія».", "ur": "جیسن اور لوسیا ٹیب۔", "vi": "Thẻ Jason & Lucia.", "zh-Hans": "杰森与露西娅标签页。", "zh-Hant": "傑森與露西亞分頁。"}}, "pause_progress": {"name": {"bn": "অগ্রগতি ও পরিসংখ্যান", "cs": "Postup a statistiky", "de": "Fortschritt und Statistiken", "el": "Πρόοδος και στατιστικά", "es-ES": "Progreso y estadísticas", "es-MX": "Progreso y estadísticas", "fa": "پیشرفت و آمار", "fil": "Progress at stats", "fr": "Progression et statistiques", "hi": "प्रगति और आँकड़े", "id": "Kemajuan dan statistik", "it": "Progressi e statistiche", "ja": "進行状況と統計", "ko": "진행 상황과 통계", "mr": "प्रगती आणि आकडेवारी", "ms": "Kemajuan dan statistik", "nl": "Voortgang en statistieken", "pl": "Postęp i statystyki", "pt-BR": "Progresso e estatísticas", "ro": "Progres și statistici", "ru": "Прогресс и статистика", "sw": "Maendeleo na takwimu", "ta": "முன்னேற்றம் மற்றும் புள்ளிவிவரங்கள்", "te": "పురోగతి మరియు గణాంకాలు", "th": "ความคืบหน้าและสถิติ", "tr": "İlerleme ve istatistikler", "uk": "Прогрес і статистика", "ur": "پیش رفت اور اعداد و شمار", "vi": "Tiến độ và thống kê", "zh-Hans": "进度和统计", "zh-Hant": "進度和統計"}, "about": {"bn": "অগ্রগতি ট্যাবের কার্ড এবং পরিসংখ্যানের পাতা।", "cs": "Karty na kartě Postup a stránky statistik.", "de": "Die Karten im Fortschritt-Tab und die Statistikseiten.", "el": "Οι κάρτες της καρτέλας Πρόοδος και οι σελίδες στατιστικών.", "es-ES": "Las tarjetas de la pestaña Progreso y las páginas de estadísticas.", "es-MX": "Las tarjetas de la pestaña Progreso y las páginas de estadísticas.", "fa": "کارت‌های زبانهٔ پیشرفت و صفحه‌های آمار.", "fil": "Ang mga card ng Progress tab at ang mga page ng stats.", "fr": "Les cartes de l’onglet Progression et les pages de statistiques.", "hi": "प्रगति टैब के कार्ड और आँकड़ों के पेज।", "id": "Kartu tab Kemajuan dan halaman statistik.", "it": "Le schede della sezione Progressi e le pagine delle statistiche.", "ja": "進行状況タブのカードと統計ページ。", "ko": "진행 상황 탭의 카드와 통계 페이지.", "mr": "प्रगती टॅबमधील कार्ड आणि आकडेवारीची पाने.", "ms": "Kad tab Kemajuan dan halaman statistik.", "nl": "De kaarten van het tabblad Voortgang en de statistiekpagina’s.", "pl": "Karty zakładki Postęp i strony statystyk.", "pt-BR": "Os cartões da aba Progresso e as páginas de estatísticas.", "ro": "Cardurile filei Progres și paginile de statistici.", "ru": "Карточки вкладки «Прогресс» и страницы статистики.", "sw": "Kadi za kichupo cha Maendeleo na kurasa za takwimu.", "ta": "முன்னேற்றம் தாவலின் அட்டைகள் மற்றும் புள்ளிவிவரப் பக்கங்கள்.", "te": "పురోగతి ట్యాబ్ కార్డ్‌లు మరియు గణాంకాల పేజీలు.", "th": "การ์ดในแท็บความคืบหน้าและหน้าสถิติ", "tr": "İlerleme sekmesinin kartları ve istatistik sayfaları.", "uk": "Картки вкладки «Прогрес» і сторінки статистики.", "ur": "پیش رفت ٹیب کے کارڈ اور اعداد و شمار کے صفحات۔", "vi": "Các thẻ của mục Tiến độ và các trang thống kê.", "zh-Hans": "进度标签页的卡片和统计页面。", "zh-Hant": "進度分頁的卡片和統計頁面。"}}, "pause_help": {"name": {"bn": "সাহায্যের পাতা", "cs": "Stránky nápovědy", "de": "Hilfeseiten", "el": "Σελίδες βοήθειας", "es-ES": "Páginas de ayuda", "es-MX": "Páginas de ayuda", "fa": "صفحه‌های راهنما", "fil": "Mga help page", "fr": "Pages d’aide", "hi": "सहायता पेज", "id": "Halaman bantuan", "it": "Pagine di aiuto", "ja": "ヘルプページ", "ko": "도움말 페이지", "mr": "मदतीची पाने", "ms": "Halaman bantuan", "nl": "Helppagina’s", "pl": "Strony pomocy", "pt-BR": "Páginas de ajuda", "ro": "Pagini de ajutor", "ru": "Страницы помощи", "sw": "Kurasa za msaada", "ta": "உதவிப் பக்கங்கள்", "te": "సహాయ పేజీలు", "th": "หน้าช่วยเหลือ", "tr": "Yardım sayfaları", "uk": "Сторінки довідки", "ur": "مدد کے صفحات", "vi": "Trang trợ giúp", "zh-Hans": "帮助页面", "zh-Hant": "說明頁面"}, "about": {"bn": "সাহায্য মেনুর পাতা: বেসিকস, ইনভেন্টরি, যানবাহন এবং বাকিগুলো।", "cs": "Stránky nabídky Nápověda: Základy, Inventář, Vozidla a ostatní.", "de": "Die Seiten des Hilfemenüs: Grundlagen, Inventar, Fahrzeuge und der Rest.", "el": "Οι σελίδες του μενού Βοήθειας: Βασικά, Απόθεμα, Οχήματα και τα υπόλοιπα.", "es-ES": "Las páginas del menú Ayuda: Conceptos básicos, Inventario, Vehículos y el resto.", "es-MX": "Las páginas del menú Ayuda: Conceptos básicos, Inventario, Vehículos y lo demás.", "fa": "صفحه‌های منوی راهنما: مبانی، موجودی، وسایل نقلیه و بقیه.", "fil": "Ang mga page ng Help menu: Basics, Inventory, Vehicles at iba pa.", "fr": "Les pages du menu Aide : Bases, Inventaire, Véhicules et le reste.", "hi": "सहायता मेन्यू के पेज: बेसिक्स, इन्वेंटरी, वाहन और बाकी।", "id": "Halaman menu Bantuan: Dasar, Inventaris, Kendaraan, dan lainnya.", "it": "Le pagine del menu Aiuto: Nozioni di base, Inventario, Veicoli e il resto.", "ja": "ヘルプメニューのページ：基本、インベントリ、乗り物など。", "ko": "도움말 메뉴의 페이지: 기본, 인벤토리, 차량 등.", "mr": "मदत मेनूची पाने: मूलभूत, इन्व्हेंटरी, वाहने आणि बाकी.", "ms": "Halaman menu Bantuan: Asas, Inventori, Kenderaan dan selebihnya.", "nl": "De pagina’s van het Help-menu: Basis, Inventaris, Voertuigen en de rest.", "pl": "Strony menu Pomoc: Podstawy, Ekwipunek, Pojazdy i reszta.", "pt-BR": "As páginas do menu Ajuda: Básico, Inventário, Veículos e o resto.", "ro": "Paginile meniului Ajutor: Elemente de bază, Inventar, Vehicule și restul.", "ru": "Страницы меню «Помощь»: Основы, Инвентарь, Транспорт и остальное.", "sw": "Kurasa za menyu ya Msaada: Misingi, Vitu, Magari na vinginevyo.", "ta": "உதவி மெனுவின் பக்கங்கள்: அடிப்படைகள், இருப்பு, வாகனங்கள் மற்றும் பிற.", "te": "సహాయ మెనూ పేజీలు: ప్రాథమికాలు, ఇన్వెంటరీ, వాహనాలు మరియు మిగతావి.", "th": "หน้าของเมนูช่วยเหลือ: พื้นฐาน คลังของ ยานพาหนะ และอื่น ๆ", "tr": "Yardım menüsünün sayfaları: Temel Bilgiler, Envanter, Araçlar ve diğerleri.", "uk": "Сторінки меню «Довідка»: Основи, Інвентар, Транспорт та інше.", "ur": "مدد مینو کے صفحات: بنیادی باتیں، سامان، گاڑیاں اور باقی۔", "vi": "Các trang của menu Trợ giúp: Cơ bản, Túi đồ, Phương tiện và phần còn lại.", "zh-Hans": "帮助菜单的页面：基础、物品栏、载具等。", "zh-Hant": "說明選單的頁面：基礎、物品欄、載具等。"}}, "pause_settings": {"name": {"bn": "সেটিংসের পাতা", "cs": "Stránky nastavení", "de": "Einstellungsseiten", "el": "Σελίδες ρυθμίσεων", "es-ES": "Páginas de ajustes", "es-MX": "Páginas de configuración", "fa": "صفحه‌های تنظیمات", "fil": "Mga settings page", "fr": "Pages des paramètres", "hi": "सेटिंग्स पेज", "id": "Halaman pengaturan", "it": "Pagine delle impostazioni", "ja": "設定ページ", "ko": "설정 페이지", "mr": "सेटिंग्जची पाने", "ms": "Halaman tetapan", "nl": "Instellingenpagina’s", "pl": "Strony ustawień", "pt-BR": "Páginas de configurações", "ro": "Pagini de setări", "ru": "Страницы настроек", "sw": "Kurasa za mipangilio", "ta": "அமைப்புப் பக்கங்கள்", "te": "సెట్టింగ్‌ల పేజీలు", "th": "หน้าการตั้งค่า", "tr": "Ayar sayfaları", "uk": "Сторінки налаштувань", "ur": "ترتیبات کے صفحات", "vi": "Trang cài đặt", "zh-Hans": "设置页面", "zh-Hant": "設定頁面"}, "about": {"bn": "সেটিংস: কন্ট্রোল, ডিসপ্লে, অডিও এবং বাকিগুলো।", "cs": "Nastavení: ovládání, zobrazení, zvuk a ostatní.", "de": "Die Einstellungen: Steuerung, Anzeige, Audio und der Rest.", "el": "Οι ρυθμίσεις: χειρισμός, οθόνη, ήχος και τα υπόλοιπα.", "es-ES": "Los ajustes: controles, pantalla, audio y el resto.", "es-MX": "La configuración: controles, pantalla, audio y lo demás.", "fa": "تنظیمات: کنترل‌ها، نمایش، صدا و بقیه.", "fil": "Ang settings: controls, display, audio at iba pa.", "fr": "Les paramètres : commandes, affichage, audio et le reste.", "hi": "सेटिंग्स: कंट्रोल, डिस्प्ले, ऑडियो और बाकी।", "id": "Pengaturan: kontrol, tampilan, audio, dan lainnya.", "it": "Le impostazioni: comandi, schermo, audio e il resto.", "ja": "設定：操作、画面、オーディオなど。", "ko": "설정: 조작, 화면, 오디오 등.", "mr": "सेटिंग्ज: नियंत्रणे, डिस्प्ले, ऑडिओ आणि बाकी.", "ms": "Tetapan: kawalan, paparan, audio dan selebihnya.", "nl": "De instellingen: besturing, beeld, audio en de rest.", "pl": "Ustawienia: sterowanie, obraz, dźwięk i reszta.", "pt-BR": "As configurações: controles, tela, áudio e o resto.", "ro": "Setările: comenzi, afișaj, audio și restul.", "ru": "Настройки: управление, экран, звук и остальное.", "sw": "Mipangilio: vidhibiti, onyesho, sauti na vinginevyo.", "ta": "அமைப்புகள்: கட்டுப்பாடுகள், காட்சி, ஆடியோ மற்றும் பிற.", "te": "సెట్టింగ్‌లు: నియంత్రణలు, డిస్‌ప్లే, ఆడియో మరియు మిగతావి.", "th": "การตั้งค่า: การควบคุม การแสดงผล เสียง และอื่น ๆ", "tr": "Ayarlar: kontroller, ekran, ses ve diğerleri.", "uk": "Налаштування: керування, екран, звук та інше.", "ur": "ترتیبات: کنٹرول، ڈسپلے، آڈیو اور باقی۔", "vi": "Cài đặt: điều khiển, hiển thị, âm thanh và phần còn lại.", "zh-Hans": "设置：操作、显示、音频等。", "zh-Hant": "設定：操作、顯示、音訊等。"}}, "pause_tabs": {"name": {"bn": "ট্যাবের নাম", "cs": "Názvy karet", "de": "Registerkarten", "el": "Ονόματα καρτελών", "es-ES": "Nombres de pestañas", "es-MX": "Nombres de pestañas", "fa": "نام زبانه‌ها", "fil": "Mga pangalan ng tab", "fr": "Noms des onglets", "hi": "टैब के नाम", "id": "Nama tab", "it": "Nomi delle schede", "ja": "タブ名", "ko": "탭 이름", "mr": "टॅबची नावे", "ms": "Nama tab", "nl": "Tabbladnamen", "pl": "Nazwy kart", "pt-BR": "Nomes das abas", "ro": "Numele filelor", "ru": "Названия вкладок", "sw": "Majina ya vichupo", "ta": "தாவல் பெயர்கள்", "te": "ట్యాబ్ పేర్లు", "th": "ชื่อแท็บ", "tr": "Sekme adları", "uk": "Назви вкладок", "ur": "ٹیب کے نام", "vi": "Tên thẻ", "zh-Hans": "标签名称", "zh-Hant": "分頁名稱"}, "about": {"bn": "প্রতিটি পৃষ্ঠার উপরের ট্যাবের সারি।", "cs": "Řada karet nahoře na každé stránce.", "de": "Die Reihe der Registerkarten oben auf jeder Seite.", "el": "Η σειρά καρτελών στο πάνω μέρος κάθε σελίδας.", "es-ES": "La fila de pestañas en la parte superior de cada página.", "es-MX": "La fila de pestañas en la parte superior de cada página.", "fa": "ردیف زبانه‌ها در بالای هر صفحه.", "fil": "Ang hanay ng mga tab sa itaas ng bawat pahina.", "fr": "La rangée d’onglets en haut de chaque page.", "hi": "हर पेज के ऊपर टैब की पंक्ति।", "id": "Deretan tab di bagian atas setiap halaman.", "it": "La fila di schede in cima a ogni pagina.", "ja": "各ページ上部のタブの列。", "ko": "각 페이지 위쪽의 탭 줄.", "mr": "प्रत्येक पानाच्या वरची टॅबची रांग.", "ms": "Barisan tab di bahagian atas setiap halaman.", "nl": "De rij tabbladen bovenaan elke pagina.", "pl": "Rząd kart u góry każdej strony.", "pt-BR": "A fileira de abas no topo de cada página.", "ro": "Rândul de file din partea de sus a fiecărei pagini.", "ru": "Ряд вкладок вверху каждой страницы.", "sw": "Safu ya vichupo juu ya kila ukurasa.", "ta": "ஒவ்வொரு பக்கத்தின் மேலே உள்ள தாவல் வரிசை.", "te": "ప్రతి పేజీ పైభాగంలో ఉన్న ట్యాబ్‌ల వరుస.", "th": "แถวแท็บที่ด้านบนของทุกหน้า", "tr": "Her sayfanın üstündeki sekme sırası.", "uk": "Ряд вкладок угорі кожної сторінки.", "ur": "ہر صفحے کے اوپر ٹیبز کی قطار۔", "vi": "Hàng thẻ ở đầu mỗi trang.", "zh-Hans": "每页顶部的一排标签。", "zh-Hant": "每頁頂端的一排分頁。"}}, "mission_failed": {"name": {"bn": "মিশন ব্যর্থ", "cs": "Mise selhala", "de": "Mission gescheitert", "el": "Αποτυχία αποστολής", "es-ES": "Misión fallida", "es-MX": "Misión fallida", "fa": "شکست مأموریت", "fil": "Bigong misyon", "fr": "Mission échouée", "hi": "मिशन विफल", "id": "Misi gagal", "it": "Missione fallita", "ja": "ミッション失敗", "ko": "미션 실패", "mr": "मोहीम अयशस्वी", "ms": "Misi gagal", "nl": "Missie mislukt", "pl": "Misja nieudana", "pt-BR": "Missão fracassada", "ro": "Misiune eșuată", "ru": "Задание провалено", "sw": "Misheni imeshindwa", "ta": "மிஷன் தோல்வி", "te": "మిషన్ విఫలం", "th": "ภารกิจล้มเหลว", "tr": "Görev başarısız", "uk": "Місію провалено", "ur": "مشن ناکام", "vi": "Nhiệm vụ thất bại", "zh-Hans": "任务失败", "zh-Hant": "任務失敗"}, "about": {"bn": "মিশন হারালে “failed” পাতা: তার কারণ ও বোতাম।", "cs": "Stránka „failed“ při prohrané misi: její důvod a tlačítka.", "de": "Die „failed“-Seite, wenn eine Mission verloren ist: ihr Grund und ihre Schaltflächen.", "el": "Η σελίδα «failed» όταν χάνεται μια αποστολή: ο λόγος και τα κουμπιά της.", "es-ES": "La página «failed» al perder una misión: su motivo y sus botones.", "es-MX": "La página “failed” al perder una misión: su motivo y sus botones.", "fa": "صفحهٔ «failed» هنگام باختن مأموریت: دلیل و دکمه‌هایش.", "fil": "Ang “failed” page kapag natalo ang isang misyon: ang dahilan at mga button nito.", "fr": "La page « failed » quand une mission est perdue : sa raison et ses boutons.", "hi": "मिशन हारने पर “failed” पेज: उसका कारण और बटन।", "id": "Halaman “failed” saat misi gagal: alasan dan tombolnya.", "it": "La pagina «failed» quando una missione è persa: il motivo e i pulsanti.", "ja": "ミッション失敗時の「failed」ページ：その理由とボタン。", "ko": "미션에 실패했을 때의 “failed” 페이지: 그 이유와 버튼.", "mr": "मोहीम हरल्यावर “failed” पान: त्याचे कारण आणि बटणे.", "ms": "Halaman “failed” apabila misi gagal: sebab dan butangnya.", "nl": "De ‘failed’-pagina als een missie verloren is: de reden en de knoppen.", "pl": "Strona „failed” po przegranej misji: jej powód i przyciski.", "pt-BR": "A página “failed” quando uma missão é perdida: o motivo e os botões.", "ro": "Pagina „failed” când o misiune e pierdută: motivul și butoanele ei.", "ru": "Страница «failed» при проваленном задании: причина и кнопки.", "sw": "Ukurasa wa “failed” misheni inaposhindwa: sababu yake na vitufe vyake.", "ta": "மிஷன் தோற்கும்போது “failed” பக்கம்: அதன் காரணம் மற்றும் பொத்தான்கள்.", "te": "మిషన్ ఓడిపోయినప్పుడు “failed” పేజీ: దాని కారణం మరియు బటన్‌లు.", "th": "หน้า “failed” เมื่อภารกิจล้มเหลว: เหตุผลและปุ่มของมัน", "tr": "Bir görev kaybedildiğinde “failed” sayfası: nedeni ve düğmeleri.", "uk": "Сторінка «failed», коли місію програно: її причина та кнопки.", "ur": "مشن ہارنے پر «failed» صفحہ: اس کی وجہ اور بٹن۔", "vi": "Trang “failed” khi thua một nhiệm vụ: lý do và các nút của nó.", "zh-Hans": "任务失败时的“failed”页面：失败原因和按钮。", "zh-Hant": "任務失敗時的「failed」頁面：失敗原因和按鈕。"}}, "place_lookup": {"name": {"bn": "জায়গা খোঁজা", "cs": "Hledání místa", "de": "Ort suchen", "el": "Αναζήτηση τοποθεσίας", "es-ES": "Buscar un lugar", "es-MX": "Buscar un lugar", "fa": "جست‌وجوی مکان", "fil": "Paghahanap ng lugar", "fr": "Chercher un lieu", "hi": "जगह ढूँढना", "id": "Mencari tempat", "it": "Cercare un luogo", "ja": "場所を探す", "ko": "장소 찾기", "mr": "ठिकाण शोधणे", "ms": "Mencari tempat", "nl": "Een plek zoeken", "pl": "Szukanie miejsca", "pt-BR": "Procurar um lugar", "ro": "Căutarea unui loc", "ru": "Поиск места", "sw": "Kutafuta mahali", "ta": "இடத்தைத் தேடுதல்", "te": "స్థలం వెతకడం", "th": "ค้นหาสถานที่", "tr": "Yer arama", "uk": "Пошук місця", "ur": "جگہ تلاش کرنا", "vi": "Tìm một địa điểm", "zh-Hans": "寻找地点", "zh-Hant": "尋找地點"}, "about": {"bn": "গাড়ি চালানো বা হাঁটার সময় চারপাশে জায়গা খোঁজা: দেখানো জায়গার কার্ড, তার কাজগুলো আর বোতামের তালিকা।", "cs": "Rozhlížení po místech při jízdě nebo chůzi: karta zobrazeného místa, její akce a legenda.", "de": "Beim Fahren oder Gehen nach Orten umsehen: die Karte des angezeigten Orts, ihre Aktionen und die Legende.", "el": "Ψάχνοντας γύρω για τοποθεσίες ενώ οδηγείτε ή περπατάτε: η κάρτα της τοποθεσίας που φαίνεται, οι ενέργειές της και το υπόμνημα.", "es-ES": "Mirar alrededor en busca de lugares mientras conduces o caminas: la tarjeta del lugar a la vista, sus acciones y la leyenda.", "es-MX": "Mirar alrededor en busca de lugares mientras manejas o caminas: la tarjeta del lugar a la vista, sus acciones y la leyenda.", "fa": "نگاه کردن به اطراف برای یافتن مکان‌ها هنگام رانندگی یا پیاده‌روی: کارت مکانِ در دید، کارهای آن و راهنمای دکمه‌ها.", "fil": "Pagtingin-tingin sa paligid para sa mga lugar habang nagmamaneho o naglalakad: ang card ng lugar na nakikita, ang mga aksyon nito at ang legend.", "fr": "Regarder autour de soi pour trouver des lieux en conduisant ou en marchant : la carte du lieu visé, ses actions et la légende.", "hi": "गाड़ी चलाते या पैदल चलते समय आसपास जगहें ढूँढना: दिख रही जगह का कार्ड, उसके काम और बटनों की सूची।", "id": "Melihat sekeliling untuk mencari tempat saat berkendara atau berjalan: kartu tempat yang terlihat, aksinya, dan legendanya.", "it": "Guardarsi intorno in cerca di luoghi mentre guidi o cammini: la scheda del luogo inquadrato, le sue azioni e la legenda.", "ja": "運転中や徒歩中に周りを見回して場所を探す画面:表示中の場所のカード、その操作、凡例。", "ko": "운전하거나 걷는 중 주변을 둘러보며 장소 찾기: 보이는 장소의 카드, 그 동작, 범례.", "mr": "गाडी चालवताना किंवा चालताना आजूबाजूला ठिकाणे शोधणे: दिसणाऱ्या ठिकाणाचे कार्ड, त्याच्या क्रिया आणि बटणांची यादी.", "ms": "Melihat sekeliling untuk mencari tempat semasa memandu atau berjalan: kad tempat yang dilihat, tindakannya dan petunjuknya.", "nl": "Rondkijken naar plekken tijdens het rijden of lopen: de kaart van de plek in beeld, de acties ervan en de legenda.", "pl": "Rozglądanie się za miejscami podczas jazdy lub chodzenia: karta widocznego miejsca, jej akcje i legenda.", "pt-BR": "Olhar ao redor em busca de lugares enquanto dirige ou anda: o cartão do lugar à vista, suas ações e a legenda.", "ro": "Privitul în jur după locuri în timp ce conduci sau mergi: cardul locului vizat, acțiunile lui și legenda.", "ru": "Осмотр в поисках мест во время езды или ходьбы: карточка места в поле зрения, её действия и легенда.", "sw": "Kutazama huku na huku kutafuta maeneo unapoendesha au kutembea: kadi ya mahali panapoonekana, vitendo vyake na ufunguo wa vitufe.", "ta": "ஓட்டும்போதோ நடக்கும்போதோ சுற்றிப் பார்த்து இடங்களைத் தேடுதல்: தெரியும் இடத்தின் அட்டை, அதன் செயல்கள் மற்றும் விளக்கக் குறிப்பு.", "te": "డ్రైవ్ చేస్తూ లేదా నడుస్తూ చుట్టూ చూసి స్థలాలు వెతకడం: కనిపిస్తున్న స్థలం కార్డు, దాని చర్యలు మరియు బటన్ల జాబితా.", "th": "มองหาสถานที่รอบตัวขณะขับรถหรือเดิน: การ์ดของสถานที่ที่มองอยู่ การกระทำของมัน และคำอธิบายปุ่ม", "tr": "Araç sürerken ya da yürürken çevrede yer arama: görünen yerin kartı, eylemleri ve açıklama.", "uk": "Огляд у пошуках місць під час їзди чи ходьби: картка місця в полі зору, її дії та легенда.", "ur": "گاڑی چلاتے یا پیدل چلتے وقت اردگرد جگہیں تلاش کرنا: نظر آنے والی جگہ کا کارڈ، اس کے کام اور بٹنوں کی فہرست۔", "vi": "Nhìn quanh tìm địa điểm khi lái xe hoặc đi bộ: thẻ của địa điểm đang nhìn, các thao tác của nó và chú giải.", "zh-Hans": "驾驶或步行时环顾四周寻找地点:所见地点的卡片、其操作和图例。", "zh-Hant": "駕駛或步行時環顧四周尋找地點:所見地點的卡片、其操作和圖例。"}}};
 
 // ------------------------------------------------------------------ Wasted, Failed
 // The big "wasted" in the middle of the picture: first white over the scene (which turns red), then
@@ -241,7 +241,7 @@ const PAUSE_PARTS = {
   pause_progress: { en: ["Progress and stats", "The Progress tab's cards and the stats pages."], ar: ["التقدّم والإحصاءات", "بطاقات تبويب التقدّم وصفحات الإحصاءات."] },
   pause_help: { en: ["Help pages", "The Help menu's pages: Basics, Inventory, Vehicles and the rest."], ar: ["صفحات المساعدة", "صفحات قائمة المساعدة: الأساسيات، والمخزون، والمركبات وغيرها."] },
   pause_settings: { en: ["Settings pages", "The settings: controls, display, audio and the rest."], ar: ["صفحات الإعدادات", "الإعدادات: التحكم والعرض والصوت وغيرها."] },
-  pause_tabs: { en: ["Tab names and buttons", "The row of tabs at the top and the buttons at the bottom right of every page."], ar: ["أسماء التبويبات والأزرار", "صف التبويبات في الأعلى والأزرار أسفل اليمين في كل صفحة."] },
+  pause_tabs: { en: ["Tab names", "The row of tabs at the top of every page."], ar: ["أسماء التبويبات", "صف التبويبات في أعلى كل صفحة."] },
 };
 // The map's own parts, each with its switch too (from "pause_map": each as it was set, until set itself).
 const MAP_PARTS = {
@@ -287,7 +287,7 @@ const WORDS = {
     "BACK": "رجوع", "EXIT": "خروج", "SELECT": "اختيار", "SCROLL": "تمرير", "PHOTO STUDIO": "استوديو الصور",
     "RESTORE ALL": "استعادة الكل", "RESTORE DEFAULT": "استعادة الافتراضي", "PAUSE PREVIEW": "إيقاف المعاينة",
     "RECENTER": "توسيط", "2D VIEW": "عرض ثنائي الأبعاد", "3D VIEW": "عرض ثلاثي الأبعاد", "ADD MARKER": "إضافة علامة",
-    "REMOVE MARKER": "إزالة العلامة", "SET DESTINATION": "تحديد الوجهة", "CLOSE MENU": "إغلاق القائمة", "LEGEND": "دليل الرموز", "YES": "نعم", "NO": "لا",
+    "REMOVE MARKER": "إزالة العلامة", "VIEW ON MAP": "عرض على الخريطة", "CINEMATIC": "سينمائي", "MARKERS": "العلامات", "SET DESTINATION": "تحديد الوجهة", "CLOSE MENU": "إغلاق القائمة", "LEGEND": "دليل الرموز", "YES": "نعم", "NO": "لا",
     // the map's index: its sections, headings and kinds of place (places' own names go to the translator)
     "PERSONAL": "شخصي", "STORY": "القصة", "AMMU-NATIONS": "متاجر Ammu-Nation", "STYLE": "الأزياء", "FOOD & DRINK": "الطعام والشراب",
     "GARAGES": "المرائب", "CASH DEPOSITS": "إيداعات النقود", "OPTIONAL": "اختيارية", "TARGETS": "الأهداف",
@@ -5437,9 +5437,10 @@ function ownWord(en, exact) {
     }
   }
   // "CHAPTER 2"
-  const ch = /^CHAPTER\s+(\d+)$/i.exec(en.trim());
+  // (as it's read too: "CHAPTER3", "CHAPTER 3.", "CHAPTER I" — a digit read as a letter)
+  const ch = /^CHAP\w*?\s*([\dIlO]+)\W*$/i.exec(en.trim());
   const chapter = (SCRIPT_WORDS[lang] || {}).chapter;
-  if (ch && chapter) return chapter + " " + ch[1];
+  if (ch && chapter) return chapter + " " + ch[1].replace(/[Il]/g, "1").replace(/O/g, "0");
   return "";
 }
 
@@ -5447,6 +5448,8 @@ pages.image("circle", "iVBORw0KGgoAAAANSUhEUgAAACUAAAAkCAAAAAArqax6AAADJElEQVR42
 pages.image("vilogo", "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");
 
 const P_WHITE = { low: [226, 255], spread: [0, 24] };
+/** the selected row's white bar: as bright as GTA VI's whites are, streamed or over HDMI */
+const P_BAR = { low: [205, 255], spread: [0, 24] };
 const hex = (c) => "#" + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
 /** A rectangle given as fractions → frame pixels. */
@@ -5469,6 +5472,10 @@ const BUTTON_NAMES = [
   "BACK", "EXIT", "SELECT", "SCROLL", "PHOTO STUDIO", "RESTORE ALL", "RESTORE DEFAULT", "PAUSE PREVIEW",
   "RECENTER", "2D VIEW", "3D VIEW", "ADD MARKER", "REMOVE MARKER", "SET DESTINATION", "CLOSE MENU", "LEGEND",
   "YES", "NO", "LOAD", "DELETE", "SAVE", "OVERWRITE",
+  // (the phone's)
+  "SEND", "OPTIONS", "VIEW COMMENTS", "VIEW VIDEO", "TAB",
+  // (photo mode's)
+  "ZOOM", "MOVE", "ANGLE", "HIDE UI", "SHOW UI", "RESET CAMERA", "SAVE PHOTO",
 ];
 const HOME_ITEMS = ["Map", "Game", "Store", "Help", "Photo Studio", "Settings"];
 // Rows of tabs and short lists in the game's order: OCR can't read a very short word on the white of the
@@ -5525,7 +5532,9 @@ function backIcon(f) {
 function selectionBar(f, rule, starts) {
   // (`starts`: where the bar may start, fractions of the width; the map's index starts further right)
   const R = pxRect(f, { x: 0, y: 0.12, w: 0.45, h: 0.83 });
-  const runs = f.runs(R, rule || P_WHITE);
+  // (the bar's white as Remote Play streams it is dimmer than over HDMI: 205 to 230 where HDMI gives 240 and more,
+  // and with the first row selected most of it was under 226, the page not recognised at all)
+  const runs = f.runs(R, rule || P_BAR);
   const [a, b] = starts || [0.012, 0.022];
   const s0 = f.w * a, s1 = f.w * b, minLen = f.w * 0.05, gap = f.h * 0.035;
   const groups = [];
@@ -5555,15 +5564,20 @@ function pillTab(f) {
 
 const PINK = [244, 130, 187];
 /** The dark bar on top with the selected tab in pink: the pink's box, or null. */
+// (the bar is see-through: over the map's light streets, through a capture card, it measured 65-78, not under 70)
+const BAR_DARK = [0, 90];
 function hubBar(f) {
   const band = pxRect(f, { x: 0, y: 0.005, w: 1, h: 0.07 });
   const step = 6;
-  const dark = f.pixels(band, { step, bright: [0, 70] });
+  const dark = f.pixels(band, { step, bright: BAR_DARK });
   if (dark.count < Math.floor(band.w / step) * Math.floor(band.h / step) * 0.85) return null;
   const mid = pxRect(f, { x: 0.2, y: 0.02, w: 0.6, h: 0.045 });
   const pink = f.pixels(mid, { step: 2, near: PINK, tol: 45 });
   const white = f.pixels(mid, { step: 2, bright: [210, 255], spread: [0, 30] });
-  return pink.count >= 12 && white.count >= 30 && pink.box ? pink.box : null;
+  // (the selected tab: a pink pill as wide as a tab's name — not the compass's pink waypoint dot over a dark night sky,
+  // with its white W and N, which a phone held up — its own BACK ◎ at the bottom right — made a pause menu)
+  const tab = pink.box && pink.box.w >= f.w * 0.015 && pink.box.w >= 1.5 * pink.box.h;
+  return pink.count >= 12 && white.count >= 30 && tab ? pink.box : null;
 }
 
 /** The same dark bar with its white tab names, its pink hidden: PS Remote Play's "Remote Play connected" sits
@@ -5571,7 +5585,7 @@ function hubBar(f) {
 function hubBarHidden(f) {
   const band = pxRect(f, { x: 0, y: 0.005, w: 1, h: 0.07 });
   const step = 6;
-  const dark = f.pixels(band, { step, bright: [0, 70] });
+  const dark = f.pixels(band, { step, bright: BAR_DARK });
   if (dark.count < Math.floor(band.w / step) * Math.floor(band.h / step) * 0.85) return false;
   // (the tab names either side of the notice: its own white words don't count)
   const rule = { step: 2, bright: [210, 255], spread: [0, 30] };
@@ -5591,6 +5605,7 @@ function homeLogo(f) {
 
 /** Which page of the menu is up: {kind, ...} or null. */
 function pauseKind(f) {
+  if (photoTabs(f)) return null;
   // the hub: its dark bar on top, with the Back ◎ — or, on the map (its Exit ◎ over the light map doesn't
   // match), the map's column of icons on the left (a cutscene's black band on top has neither)
   const back = backIcon(f);
@@ -5614,12 +5629,32 @@ function pauseKind(f) {
   return null;
 }
 
+/** The pause menu's own words where `k` says they are: the tab names in its bar on top (one is enough: "Remote
+ *  Play connected" can cover the middle one), the map's index's title. The first page has the VI logo, the others
+ *  their own checks. A look-alike that fails isn't read again for two seconds. */
+function pauseWords(f, k, page) {
+  if (!["hub", "mapindex"].includes(k.kind)) return true;
+  const was = page.words;
+  if (was && was.kind === k.kind && Date.now() - was.at < (was.ok ? 1000 : 2000)) return was.ok;
+  let ok;
+  if (k.kind === "hub") {
+    const names = TAB_ROWS[0];
+    ok = segments(f, pxRect(f, { x: 0.15, y: 0.01, w: 0.7, h: 0.06 }), { scale: 2 }, 0.9)
+      .some((s) => s.words.some((w, i) => known(w.text, names) || known(s.words.slice(i, i + 3).map((x) => x.text).join(" "), names)));
+  } else {
+    ok = segments(f, pxRect(f, { x: 0.012, y: 0.01, w: 0.3, h: 0.09 }), { scale: 2 }, 0.9)
+      .some((s) => !!known(s.words.map((w) => w.text).join(" "), INDEX_TITLES));
+  }
+  page.words = { kind: k.kind, at: Date.now(), ok: !!ok };
+  return !!ok;
+}
+
 /** The map's column of icons on the left (filters: places, shops, food …): a dark strip with white icons. */
 function mapStrip(f) {
   const r = pxRect(f, { x: 0.009, y: 0.1, w: 0.037, h: 0.37 });
   const step = 3;
   const all = Math.floor(r.w / step) * Math.floor(r.h / step);
-  const dark = f.pixels(r, { step, bright: [0, 70] });
+  const dark = f.pixels(r, { step, bright: BAR_DARK });
   const icons = f.pixels(r, { step, bright: [200, 255], spread: [0, 30] });
   return dark.count > all * 0.55 && icons.count > all * 0.04 && icons.count < all * 0.4;
 }
@@ -5630,12 +5665,15 @@ function rightListBar(f) {
   const R = pxRect(f, { x: 0.72, y: 0.2, w: 0.27, h: 0.25 });
   // (it fades in from the left: its white end is the right one, a few hundredths of the width)
   const runs = f.runs(R, { low: [205, 255], spread: [0, 24] });
-  let top = -1, best = 0;
+  // (the selected row's dark words cut the bar's rows in two: its rows above and under them, up to a word's
+  // height apart, are one bar)
+  const gap = f.h * 0.035;
+  let g = null, best = 0;
   runs.forEach(([s, n], i) => {
-    if (n >= f.w * 0.05 && s + n >= R.w * 0.85) {
-      if (top < 0) top = i;
-      best = Math.max(best, i - top + 1);
-    } else top = -1;
+    if (n < f.w * 0.05 || s + n < R.w * 0.85) return;
+    if (g && i - g.y1 <= gap) Object.assign(g, { y1: i, n: g.n + 1 });
+    else g = { y0: i, y1: i, n: 1 };
+    if (g.n >= 6) best = Math.max(best, g.y1 - g.y0 + 1);
   });
   return best >= f.h * 0.025 && best <= f.h * 0.07;
 }
@@ -6107,10 +6145,32 @@ function readTabs(f, area, tabBox, selected, names, minH, own, fades) {
     segs.push(...segments(f, own, { scale: 2, isolate: 8 }, 0.9));
   }
   const labels = [];
+  // (two tabs read as one — the selected one's light pill run into the next: "CONTROL SCHEME CONTROLLER",
+  // "CAMERA AUDIO" — are two: split where both halves are tab names)
+  const groups = [];
   for (const s of segs) {
     // "JASON & LUCIA" is one tab; L1 / R1 read as letters are not tabs
     const words = s.words.filter((w) => !/^[LR][1Il|]$/i.test(w.text));
     if (!words.length) continue;
+    // (the row's first and last may be cut short where it scrolls, "TROL SCHEME", "ACCO" of "ACCOUNT": still tabs of
+    // their own, left as they are)
+    const split = (ws, first = true) => {
+      if (ws.length < 2 || known(ws.map((w) => w.text).join(" "), names)) return [ws];
+      for (let k = 1; k < ws.length; k++) {
+        const a = ws.slice(0, k), b = ws.slice(k);
+        const ha = known(a.map((w) => w.text).join(" "), names), hb = known(b.map((w) => w.text).join(" "), names);
+        const aOk = ha && (!ha.cut || first);
+        if (aOk && hb) return [a, b];
+        if (aOk && b.length > 1) {
+          const rest = split(b, false);
+          if (rest.length > 1 || known(b.map((w) => w.text).join(" "), names)) return [a, ...rest];
+        }
+      }
+      return [ws];
+    };
+    groups.push(...split(words));
+  }
+  for (const words of groups) {
     const read = words.map((w) => w.text).join(" ");
     const hit = known(read, names);
     if (hit && hit.cut) continue; // half under the fade: left as it is
@@ -6144,6 +6204,18 @@ function readTabs(f, area, tabBox, selected, names, minH, own, fades) {
       labels.splice(i, 0, { en, ar: ownWord(en), rect: f.box(own.x, own.y, own.w, own.h), bg: hex(bg), fg: hex(fg), selected: true });
     }
   }
+  // (the first tab's box never over the L1 icon beside it: read with a little of the icon, it covered half of it)
+  if (typeof f.gameIconAt === "function" && labels.length) {
+    const l1 = f.blobs(area, { gap: 2, bright: [150, 255], spread: [0, 40] })
+      .find((o) => o.h >= f.h * 0.012 && o.w <= o.h * 1.8 && f.gameIconAt(o) === "L1");
+    if (l1) {
+      const edge = l1.x + l1.w + 2;
+      for (const l of labels) {
+        const box = l.px || { x: l.rect.x * f.w, w: l.rect.w * f.w, y: l.rect.y * f.h, h: l.rect.h * f.h };
+        if (box.x < edge && box.x + box.w > edge) l.rect = f.box(edge, box.y, box.x + box.w - edge, box.h);
+      }
+    }
+  }
   for (const l of labels) delete l.px;
   return labels;
 }
@@ -6153,23 +6225,52 @@ function readTabs(f, area, tabBox, selected, names, minH, own, fades) {
  *  its icon just above the game's. Right to left. */
 const BUTTON_AT = {};
 function readButtons(f) {
-  const row = pxRect(f, { x: 0.45, y: 0.935, w: 0.535, h: 0.05 });
+  const base = pxRect(f, { x: 0.45, y: 0.935, w: 0.535, h: 0.05 });
+  // (more rows over it: a column of buttons at the right edge, the phone's "SEND ✕" over "BACK ◎", each row found
+  // by its icon)
+  const rows = [base];
+  for (const o of columnIcons(f)) {
+    const cy = o.y + o.h / 2;
+    if (rows.some((r) => cy > r.y && cy < r.y + r.h)) continue;
+    rows.push({ x: base.x, y: Math.round(cy - base.h / 2), w: base.w, h: base.h });
+  }
   const parts = [];
   // (a greyed-out button is faint: a second read, brightened, finds it)
+  // (a column read in one go, from its top row down, each word given to its row)
+  const top = Math.min(...rows.map((r) => r.y));
+  const area = { x: base.x, y: top, w: base.w, h: base.y + base.h - top };
+  const mid = (r) => r.y + r.h / 2;
   for (const opts of [{ scale: 2 }, { scale: 2, boost: 2 }]) {
-    for (const s of segments(f, row, opts, 1.2)) {
+    for (const s of segments(f, area, opts, 1.2)) {
       for (const part of splitButtons(s)) {
+        const cy = (part.y0 + part.y1) / 2;
+        part.row = rows.reduce((a, r) => (Math.abs(mid(r) - cy) < Math.abs(mid(a) - cy) ? r : a));
         const count = /\s*\(\s*(\d+?)\s*[\/|1Il]\s*(\d+)\s*\)?\s*$/.exec(part.text);
-        const hit = known(count ? part.text.slice(0, count.index) : part.text, BUTTON_NAMES);
+        // (a capital O read as a zero: "ZO0M")
+        const word = (count ? part.text.slice(0, count.index) : part.text).trim().replace(/(?<=[A-Z])0|0(?=[A-Z])/g, "O");
+        const hit = known(word, BUTTON_NAMES);
+        if (Math.abs(mid(part.row) - cy) > part.row.h * 0.6) {
+          // (a button whose icon the column's search missed — a ringed one, "SAVE PHOTO ⊗", bigger than the
+          // others — but a word of the game's: a row of its own)
+          if (!hit || hit.cut || rows.length < 2) continue;
+          part.row = { x: base.x, y: Math.round(cy - base.h / 2), w: base.w, h: base.h };
+          rows.push(part.row);
+        }
+        // (a word the script doesn't know, in capitals: kept if one of the game's icons is beside it — see below)
+        const caps = (word.match(/[A-Z]/g) || []).length, small = (word.match(/[a-z]/g) || []).length;
+        const other = !hit && caps >= 3 && small <= caps / 4 && /^[A-Za-z0-9 &'\-]+$/.test(word);
         const box = { x: part.x0, y: part.y0, w: part.x1 - part.x0, h: part.y1 - part.y0 };
-        if (hit && !hit.cut && !parts.some((o) => o.en === hit.en || overlaps(box, { x: o.x0, y: o.y0, w: o.x1 - o.x0, h: o.y1 - o.y0 }))) parts.push(Object.assign(part, { en: hit.en, count: count ? `(${count[1]}/${count[2]})` : "" }));
+        const en = hit ? hit.en : word;
+        if (((hit && !hit.cut) || other) && !parts.some((o) => o.en === en || overlaps(box, { x: o.x0, y: o.y0, w: o.x1 - o.x0, h: o.y1 - o.y0 }))) parts.push(Object.assign(part, { en, other, count: count ? `(${count[1]}/${count[2]})` : "" }));
       }
     }
   }
   parts.sort((a, b) => a.x0 - b.x0);
   const out = [];
-  let left = row.x; // the previous button's icon ends here
+  // (buttons one under the other: each one's translation beside its word, not over it — over it is the next)
+  const column = rows.length > 1;
   for (const part of parts) {
+    const row = part.row;
     // the letters' own rows (OCR's box can sit a dozen pixels off): white or grey pixels, not the purple
     // (and its ends: OCR's can be a few pixels off either way; a little wider than OCR's box, short of the icon)
     const m = Math.round(f.h * 0.005);
@@ -6181,8 +6282,10 @@ function readButtons(f) {
     // (a ringed one, "YES ⊗", is about two and a half letters wide)
     const zone = { x: part.x1 + 2, y: Math.max(part.y0 - h, 0), w: Math.round(h * 3), h: h * 3 };
     const ic = f.blobs(zone, { gap: 2, bright: [90, 255], spread: [0, 28] }).find((o) => o.h >= h * 0.8 && o.w >= h * 0.6 && o.w <= h * 2.8);
+    // (a word the script doesn't know: a button only with one of the game's own icons right after it)
+    if (part.other && !(ic && typeof f.gameIconAt === "function" && f.gameIconAt(ic))) continue;
     const t = vi.buttonWord(part.en);
-    const word = (t && t[1]) || ownWord(part.en);
+    const word = (t && t[1]) || ownWord(part.en) || "";
     const ar = word && part.count ? word + " " + part.count : word;
     const back = f.median({ x: part.x0, y: part.y0 - 2, w: part.x1 - part.x0, h: h + 4 }, { step_x: 2, step_y: 1, exclude: [part.x0, part.y0, part.x1, part.y1] }) || { r: 0, g: 0, b: 0 };
     // the letters' colour (white, or grey on a button that can't be used now)
@@ -6215,9 +6318,8 @@ function readButtons(f) {
     const icon = ic && ((known && vi.gameIcon(known)) || f.icon(ic, dim || ringed ? 0 : 140));
     b.icon_rect = f.box(part.x1 + gap, Math.round(ty + th / 2 - is / 2), is, is);
     if (icon) b.icon = icon;
+    if (column) b.beside = true;
     out.push(b);
-    // (no icon found, a faint one: leave room for it)
-    left = ic ? ic.x + ic.w : part.x1 + Math.round(h * 2.2);
   }
   return out.reverse();
 }
@@ -6242,6 +6344,80 @@ function splitButtons(s) {
   return parts;
 }
 
+/** The game's button icons in the bottom-right row (pixels only, every frame): their places and names, as a key
+ *  that changes when a button comes or goes; null when there are none. */
+function buttonIcons(f) {
+  const row = pxRect(f, { x: 0.45, y: 0.925, w: 0.545, h: 0.07 });
+  const step = Math.max(f.w * 0.01, 4);
+  const keys = [];
+  // (each icon with where the word before it starts: the chat list's "SELECT ✕" and a chat's "SET DESTINATION ✕"
+  // have the same icon in the same place)
+  const wide = Math.max(f.w * 0.015, 6);
+  const word = (o) => Math.round(wordStart(f, o) / wide);
+  // (an icon the carried ones don't tell — △ over the settings' purple — counts too, by its place: with only the
+  // Back ◎ known, the row's key stayed "BACK" whatever else it showed, and its words weren't read again when a
+  // button went)
+  const unknown = [];
+  for (const o of iconBlobs(f, row).slice(0, 8)) {
+    const name = typeof f.gameIconAt === "function" ? f.gameIconAt(o) : "";
+    if (name) keys.push(name + "@" + Math.round(o.x / step) + "/" + word(o));
+    else unknown.push("icon@" + Math.round(o.x / step) + "/" + word(o));
+  }
+  // (the Back / Exit ◎ the carried icons can't tell from ▢ over some backgrounds: found by its own picture)
+  if (!keys.length && backIcon(f)) keys.push("BACK");
+  if (!keys.length) return null;
+  keys.push(...unknown);
+  for (const o of columnIcons(f)) keys.push("icon@" + Math.round(o.y / step) + "/" + word(o));
+  return keys.join(" ");
+}
+
+/** Where the word before an icon starts (pixels): its letters, white shapes each close to the next, leftwards
+ *  from the icon. */
+function wordStart(f, o) {
+  const x0 = Math.max(Math.round(o.x - f.w * 0.3), 0);
+  const parts = f.blobs({ x: x0, y: o.y, w: Math.max(o.x - 2 - x0, 1), h: o.h }, { gap: 2, bright: [150, 255], spread: [0, 40] })
+    .filter((b) => b.h >= o.h * 0.4)
+    .sort((a, b) => b.x - a.x);
+  let at = o.x;
+  for (const b of parts) {
+    if (at - (b.x + b.w) > o.h * 0.9) break;
+    at = b.x;
+  }
+  return at;
+}
+
+/** Icon-sized white shapes in `r` (pixels), rightmost first. */
+function iconBlobs(f, r, dim) {
+  const lo = f.h * 0.016, hi = f.h * 0.045;
+  // (`dim`: greyed-out buttons' icons too, photo mode's "RESET CAMERA ⓛ")
+  return f.blobs(r, { gap: 2, bright: [dim ? 95 : 150, 255], spread: [0, 28] })
+    .filter((o) => o.h >= lo && o.h <= hi && o.w >= o.h * 0.75 && o.w <= o.h * 1.4)
+    .sort((a, b) => b.x - a.x);
+}
+
+/** The game's icons at the right edge over the bottom row: a column of buttons (the phone's "SEND ✕" over
+ *  "BACK ◎"), lowest first. */
+function columnIcons(f) {
+  if (typeof f.gameIconAt !== "function") return [];
+  // (in bands a little taller than an icon: f.blobs joins what's in the same columns, icons one over another too)
+  // (one of the game's icons, or a shape the size of the bottom row's rightmost icon right over it: the right
+  // stick's SCROLL the carried icons don't always tell)
+  const bottom = iconBlobs(f, pxRect(f, { x: 0.9, y: 0.925, w: 0.095, h: 0.07 }))[0];
+  const over = (o) => bottom && Math.abs(o.x + o.w / 2 - (bottom.x + bottom.w / 2)) < bottom.w * 0.6 && o.h > bottom.h * 0.7 && o.h < bottom.h * 1.7;
+  const out = [];
+  for (let y = 0.935 - 0.045; y >= 0.5; y -= 0.02) {
+    for (const o of iconBlobs(f, pxRect(f, { x: 0.9, y, w: 0.095, h: 0.045 }), true)) {
+      // (the rows are two icons' height apart or more: a round shape between two of them — the map's "H"
+      // helicopter marker — is not one, and made a row of its own, a translation drawn twice)
+      if (out.some((p) => Math.abs(p.y - o.y) < o.h * 1.5)) continue;
+      if (bottom && Math.abs(o.y - bottom.y) < bottom.h * 1.5) continue;
+      if (over(o) || f.gameIconAt(o)) out.push(o);
+    }
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 function buttonsRow(buttons) {
   if (!buttons.length) return null;
   const rs = buttons.map((b) => b.text_rect);
@@ -6249,6 +6425,10 @@ function buttonsRow(buttons) {
   const y0 = Math.min(...rs.map((r) => r.y)), y1 = Math.max(...rs.map((r) => r.y + r.h));
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
+
+// where the first page's sidebar words start, right of their icons (a fraction of the width: 86 px of 1920, the
+// icons end at 78)
+const HOME_TEXT_X = 86 / 1920;
 
 function readHome(f) {
   const menu = [];
@@ -6258,25 +6438,62 @@ function readHome(f) {
     if (!hit || hit.cut) continue;
     // (its words by the name it really has: "Gamc" is Game)
     const ar = ownWord(hit.en);
+    // (its box from its word, right of its icon: read with the icon — PaddleOCR takes the map's icon for a letter —
+    // the box started at the bar's edge, and the Arabic covered the icon)
+    const iconEnd = HOME_TEXT_X;
+    if (b.rect.x < iconEnd) b.rect = Object.assign({}, b.rect, { x: iconEnd, w: Math.max(b.rect.x + b.rect.w - iconEnd, 0.01) });
     menu.push(Object.assign(b, { en: hit.en, ar, fixed: !!ar, item: true, right: false, weight: 0 }));
   }
   // the chapter, top right: "CHAPTER 1" over the mission's name (pink)
+  // (only those two: the PS5's own notice — "Connected with Remote Play" under the player's name — shows over
+  // this corner, and its lines were read as the menu's)
+  const pinkish = (hex) => {
+    const v = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    if (!v) return false;
+    const n = parseInt(v[1], 16), r = n >> 16, g = (n >> 8) & 255;
+    return r > 140 && r - g > 50;
+  };
   for (const b of textBoxes(f, segments(f, pxRect(f, { x: 0.7, y: 0.1, w: 0.29, h: 0.1 }), { scale: 2 }), 0)) {
-    menu.push(Object.assign(b, { item: false, right: true, align: "right" }));
+    // ("CHAPTER 3" as it's read: "CHAPTER3", "CHAPTER 3.", "CHAPTERS" — a stricter match left it in English)
+    if (!/^chap\w*\s*[\dIlSO]*\W*$/i.test(b.en.trim()) && !pinkish(b.fg)) continue;
+    menu.push(Object.assign(b, { item: false, right: true, align: "right", chapter: true }));
   }
   // during a mission, under it: Retry Checkpoint, Restart Mission … (known words only: the game is behind)
   const list = [];
   for (const b of textBoxes(f, segments(f, pxRect(f, { x: 0.7, y: 0.21, w: 0.29, h: 0.22 }), { scale: 2 }), 0)) {
     const ar = ownWord(b.en, true);
     if (!ar) continue;
-    list.push(Object.assign(b, { ar, fixed: true, item: false, right: true, align: "right" }));
+    // (a row read twice — two boxes of the same words — is one row: the second was drawn over the first)
+    if (list.some((o) => o.en === b.en && Math.abs(o.rect.y - b.rect.y) < 0.02)) continue;
+    // (all the list's rows the same weight, as the game draws them: measured, the first came out bold)
+    list.push(Object.assign(b, { ar, fixed: true, item: false, right: true, align: "right", weight: 500 }));
   }
   // (all on the list's one right edge, as the game's: a mark at the picture's edge read with a row ran its
   // box out to the edge, and its translation with it)
+  // (the list's rows all on its one right edge, as the game's: the narrowest reading's — a mark at the picture's
+  // edge read with a row ran its box out to the edge. And all from where its widest row starts: the Arabic,
+  // often longer than the English, then has room in its box — set from its own left, a longer one ran out past
+  // the list's edge. The chapter and its mission keep their own edge: clipped to the list's, a letter of their
+  // English showed past them)
   if (list.length) {
     const edge = Math.min(...list.map((b) => b.rect.x + b.rect.w));
-    for (const b of list) b.rect = Object.assign({}, b.rect, { w: edge - b.rect.x });
+    const left = Math.min(...list.map((b) => b.rect.x));
+    for (const b of list) b.rect = Object.assign({}, b.rect, { x: left, w: Math.max(edge - left, 0.01) });
   }
+  // (the chapter's boxes a little wider on the left: the reader's box starts inside the English's first letter,
+  // and its "C" showed past the shorter Arabic's cover)
+  for (const m of menu) {
+    if (m.chapter) m.rect = Object.assign({}, m.rect, { x: m.rect.x - 0.006, w: m.rect.w + 0.006 });
+    delete m.chapter;
+  }
+  // (each list's rows one size, as the game's: measured one by one, a row came out a size smaller than the
+  // others — its Arabic with it)
+  const even = (rows) => {
+    const hs = rows.map((b) => b.line_h).filter((h) => h > 0).sort((a, b) => a - b);
+    if (hs.length >= 2) for (const b of rows) b.line_h = hs[hs.length >> 1];
+  };
+  even(list);
+  even(menu.filter((m) => m.item));
   menu.push(...list);
   return { tabs: [], menu };
 }
@@ -6484,7 +6701,9 @@ function objectiveCard(f) {
   const line = f.pixels({ x: zone.x, y: any.box.y, w: zone.w, h: Math.ceil(f.h * 0.008) }, { step: 1, near: [253, 135, 176], tol: 55, median: true });
   if (!line.box || line.box.w < f.w * 0.15) return null;
   const x0 = line.box.x, x1 = line.box.x + line.box.w, top = line.box.y + line.box.h;
-  const segs = segments(f, { x: x0 + 2, y: top + 2, w: x1 - x0 - 4, h: Math.floor(f.h * 0.2) }, { scale: 2 }, 3)
+  // (with the accurate reader, as the info box: its small text, misread by the system's readers; the system's when the
+  // map is set to it)
+  const segs = segments(f, { x: x0 + 2, y: top + 2, w: x1 - x0 - 4, h: Math.floor(f.h * 0.2) }, { scale: 2, accurate: true, part: "pause_map" }, 3)
     .filter((s) => s.words.some((w) => /\p{L}{2}/u.test(w.text)));
   if (!segs.length) return null;
   // the lines that belong to it: each a line's pitch under the one before (the map's own names further down don't)
@@ -6530,7 +6749,9 @@ function objectiveCard(f) {
 function infoBox(f) {
   const R = pxRect(f, { x: 0.3, y: 0.085, w: 0.69, h: 0.84 });
   // (over the fog, as dark as the box, the box is told by its colour: bluish grey, the fog a deeper blue)
-  const rules = [{ bright: [0, 100] }, { bright: [0, 100], rb: [-24, 4] }];
+  // (over a map that's black — not drawn yet, or zoomed out at night — darker than the box: the box by its own shade,
+  // a dark grey-blue, (33, 31, 45): its darkest channel 20 at the least, the dark map's about 10)
+  const rules = [{ bright: [0, 100] }, { bright: [0, 100], rb: [-24, 4] }, { low: [20, 60], spread: [0, 25] }];
   const runsOf = rules.map((rule) => f.runs(R, rule));
   const mode = (vals) => {
     const count = new Map();
@@ -6595,7 +6816,9 @@ function boxAt(f, R, runsOf, rowsAll, x0) {
   if (!g || g.n < f.h * 0.03 || g.y1 - g.y0 < f.h * 0.05) return null;
   // its left part is all but solid: the box's own dark colour whatever is behind it (the fog is a deeper blue)
   const solid = f.median({ x: x0 + 3, y: g.y0, w: Math.max(3, Math.round(f.w * 0.004)), h: g.y1 - g.y0 }, { step_x: 1, step_y: 2 });
-  if (!solid || Math.abs(solid.r - 21) > 14 || Math.abs(solid.g - 20) > 14 || Math.abs(solid.b - 34) > 14) return null;
+  // (a dark grey a little bluer than grey: (21, 20, 34) over Remote Play and HDMI to the PC, (39, 39, 51) through a
+  // capture card opened as a phone's camera; the fog is a deeper blue, its blue well above its red)
+  if (!solid || solid.r < 7 || solid.r > 60 || Math.abs(solid.r - solid.g) > 10 || solid.b - solid.r < 6 || solid.b - solid.r > 24 || solid.b > 75) return null;
   // (its width taken, not seen: its left edge must be a real one, the map brighter just left of it than the box
   // just right of it, down most of its height)
   if (!clear) {
@@ -6603,31 +6826,33 @@ function boxAt(f, R, runsOf, rowsAll, x0) {
     const outside = f.mean({ x: x0 - 2 * k - 2, y: g.y0, w: k, h }, { step: 2 }), inside = f.mean({ x: x0 + 3, y: g.y0, w: k, h }, { step: 2 });
     if (!(outside > inside + 25)) return null;
   }
-  {
-    let y0 = g.y0;
-    // the coloured line along its top (a mission's pink, a gang's gold): a few rows of one colour across it, there or
-    // just over it (the map's water, as colourful, has no such thin band)
-    const band = Math.ceil(f.h * 0.012), colourful = { bright: [120, 255], spread: [60, 255] };
-    const by = Math.max(y0 - band, 0);
-    const prof = f.profile({ x: x0, y: by, w: x1 - x0, h: 2 * band }, Object.assign({ axis: "rows", step: 1 }, colourful));
-    const full = (x1 - x0) * 0.9;
-    let line = null;
-    for (let i = 0; i < prof.length; i++) {
-      if (prof[i] < full) continue;
-      let j = i;
-      while (j + 1 < prof.length && prof[j + 1] >= full) j++;
-      // (thin, with no colour right over it)
-      if (j - i + 1 <= f.h * 0.006 && i > 0 && prof[i - 1] < full * 0.5) {
-        const m = f.pixels({ x: x0, y: by + i, w: x1 - x0, h: j - i + 1 }, Object.assign({ step: 1, median: true }, colourful));
-        if (m.median) line = { y: by + i, h: j - i + 1, colour: hex(m.median) };
-        break;
-      }
-      i = j;
+  const line = boxLine(f, x0, x1, g.y0);
+  return { x0, y0: line ? Math.min(g.y0, line.y) : g.y0, x1, y1: g.y1 + 1, line };
+}
+
+/** The coloured line along a box's top (a mission's pink, a gang's gold): a few rows of one colour across it, at
+ *  its top `y0` or just over it (the map's water, as colourful, has no such thin band). {y, h, colour} or null. */
+function boxLine(f, x0, x1, y0) {
+  // the coloured line along its top (a mission's pink, a gang's gold): a few rows of one colour across it, there or
+  // just over it (the map's water, as colourful, has no such thin band)
+  const band = Math.ceil(f.h * 0.012), colourful = { bright: [120, 255], spread: [60, 255] };
+  const by = Math.max(y0 - band, 0);
+  const prof = f.profile({ x: x0, y: by, w: x1 - x0, h: 2 * band }, Object.assign({ axis: "rows", step: 1 }, colourful));
+  const full = (x1 - x0) * 0.9;
+  let line = null;
+  for (let i = 0; i < prof.length; i++) {
+    if (prof[i] < full) continue;
+    let j = i;
+    while (j + 1 < prof.length && prof[j + 1] >= full) j++;
+    // (thin, with no colour right over it)
+    if (j - i + 1 <= f.h * 0.006 && i > 0 && prof[i - 1] < full * 0.5) {
+      const m = f.pixels({ x: x0, y: by + i, w: x1 - x0, h: j - i + 1 }, Object.assign({ step: 1, median: true }, colourful));
+      if (m.median) line = { y: by + i, h: j - i + 1, colour: hex(m.median) };
+      break;
     }
-    if (line) y0 = Math.min(y0, line.y);
-    return { x0, y0, x1, y1: g.y1 + 1, line };
+    i = j;
   }
-  return null;
+  return line;
 }
 
 // the box's look, measured on the game's: its colour, solid enough on the left to hide the map, see-through on the
@@ -6642,12 +6867,17 @@ const BOX_LABELS = ["FEATURES", "KEY VALUABLES", "SECURITY", "TAKE VALUE", "INVE
  *  it), the short lines under the name with their icons ("$ Goods to sell", "🕒 Come back at night"), its sentence,
  *  and its table ("SECURITY … LOW", "TAKE VALUE … $1,800 - $2,200"). Translated by the app; drawn as a twin of the
  *  game's box just under it (`cards`, `twin`). */
-function infoCard(f, box) {
+function infoCard(f, box, part) {
   const top = box.line ? box.line.y + box.line.h : box.y0;
   const inner = { x: box.x0 + 4, y: top + 2, w: box.x1 - box.x0 - 8, h: box.y1 - top - 4 };
   // the lines, a label and its value apart (cut at a wide gap)
-  const segs = segments(f, inner, { scale: 2 }, 3).filter((s) => s.words.some((w) => /\p{L}{2}|\d/u.test(w.text)));
+  // (with the accurate reader, when the app has one: the box's small text, misread by a phone's own)
+  // (its text reader: the map's place box's, or the switch of the page it's on — `part`)
+  let segs = segments(f, inner, { scale: 2, accurate: true, part: part || "pause_map_box" }, 3).filter((s) => s.words.some((w) => /\p{L}{2}|\d/u.test(w.text)));
   if (!segs.length) return null;
+  // (a maker's logo across two lines, "Vapid" beside "VAPID / LUCIA'S SHIFTER", left out: it made the two lines one)
+  const segH = segs.map((x) => x.h).sort((a, b) => a - b)[Math.floor(segs.length / 2)];
+  segs = segs.filter((x) => x.h <= segH * 2);
   const lines = [];
   for (const s of segs) {
     const l = lines.find((l) => Math.min(l.y1, s.y1) - Math.max(l.y0, s.y0) >= Math.min(l.y1 - l.y0, s.h) * 0.5);
@@ -6658,10 +6888,12 @@ function infoCard(f, box) {
   for (const l of lines) l.segs.sort((a, b) => a.x0 - b.x0);
   const words = (s) => s.words.map((w) => w.text).join(" ").replace(/\s+/g, " ").trim();
   const letters = (s) => s.words.filter((w) => /\p{L}{2}/u.test(w.text));
-  // a line's letter height: of its words (a lone icon read as "J" or "$" doesn't count)
+  // a line's letter height: of its words (a lone icon read as "J" or "$" doesn't count). Read with the accurate reader
+  // (PaddleOCR), whose boxes reach a quarter past the letters: the letters' own height, else the Arabic came out a
+  // size bigger than the game's
   const capH = (l) => {
     const hs = l.segs.flatMap((s) => letters(s).map((w) => w.h)).sort((a, b) => a - b);
-    return hs.length ? hs[Math.floor(hs.length / 2)] : 0;
+    return hs.length ? hs[Math.floor(hs.length / 2)] * 0.8 : 0;
   };
   // the text's left edge (the box's padding)
   const left = Math.min(...lines.map((l) => l.segs[0].x0));
@@ -6685,6 +6917,13 @@ function infoCard(f, box) {
   // the name, and the picture left of it (a character's face, a gang's badge)
   // (its first word may be a number, "247 - EMERALD SPRINGS")
   const tw2 = title.segs.flatMap((s) => s.words.filter((w) => /\p{L}{2}|\d/u.test(w.text)));
+  // (the picture read as a digit, its "?" as "2 MEET RAUL": on the picture's colour; a number in the name, "247 -
+  // EMERALD SPRINGS", is on the box's dark)
+  const onPicture = (w) => {
+    const m = Math.round(w.h * 0.3), r = { x: w.x - m, y: w.y - m, w: w.w + 2 * m, h: w.h + 2 * m };
+    return f.pixels(r, { step: 1, bright: [100, 255], spread: [60, 255] }).count > r.w * r.h * 0.25;
+  };
+  while (tw2.length > 1 && /^[^\p{L}]{1,2}$/u.test(tw2[0].text) && onPicture(tw2[0])) tw2.shift();
   if (!tw2.length) return null;
   const tx = Math.min(...tw2.map((w) => w.x));
   // (from its first word of letters: "A" of "CATCH A BIGGER FISH" too, the picture before it read as a letter not)
@@ -6721,7 +6960,8 @@ function infoCard(f, box) {
         const vtext = value.map(words).join(" ");
         const row = { en: label, ar: ownWord(label, true), value_en: vtext, value_ar: "", value_fg: "#ffffff", value_icons: [] };
         const vx0 = value.length ? value[0].x0 : first.x1 + Math.round(h);
-        if (vtext && /\p{L}{2}|\d/u.test(vtext)) {
+        // (the game's values are English: icons read as another script's letters, "區冒國", are icons)
+        if (vtext && /\p{Script=Latin}{2}|\d/u.test(vtext)) {
           // (money and numbers as they are, a word translated, "LOW"; in its colour: a level's green, orange, red)
           const back = f.median({ x: vx0, y: l.y0 - 2, w: last.x1 - vx0, h: l.y1 - l.y0 + 4 }, { step_x: 2, step_y: 1, exclude: [vx0, l.y0, last.x1, l.y1] });
           const fg = back && f.contrast({ x: vx0, y: l.y0, w: last.x1 - vx0, h: l.y1 - l.y0 }, back, 0.12);
@@ -6808,8 +7048,11 @@ function mapIndexOpen(f) {
 // A place's name stays in English, as the game writes it (on signs, in the world, in other menus); a task's name ("Search
 // for the Skunk Ape", "Collect Chemicals for Kyle") is translated: told by its first word, a verb (not one starting a name,
 // "Pawn & Gun - Port Gellhorn").
-const TASK_VERBS = /^(move|search|collect|catch|pawn|check|meditate|steal|fence|find|meet|deliver|visit|go|help|get|buy|sell|win|complete|explore|take|rob|hunt|race|follow|pick|drive|escape|investigate|talk|return|bring|survive|destroy|protect|track|photograph|learn|start|play|finish|recover|retrieve|kill|chase|stop|break|grab|smash|hold)\b(?!\s*[&\-–])/i;
+const TASK_VERBS = /^(move|search|collect|catch|pawn|check|meditate|steal|fence|find|meet|deliver|visit|go|help|get|buy|sell|win|complete|explore|take|rob|hunt|race|follow|pick|drive|escape|investigate|talk|return|bring|survive|destroy|protect|track|photograph|learn|start|play|finish|recover|retrieve|kill|chase|stop|break|grab|smash|hold|watch|speak|mentor|ask|call|see|attend|assist|train|teach|join|tail|spy|scout|repair|tow|transport|escort|plant|wait|dance|lose|evade|shoot|defend|swim|tell|warn|confront|rescue|celebrate)\b(?!\s*[&\-–])/i;
 const isPlaceName = (en) => !TASK_VERBS.test(String(en).trim());
+/** Whether the index's row is the game's own place name, left as it is: never in STORY, whose rows are all missions
+ *  ("Watch the Real Dimez", "Mentor Yago"); elsewhere told by the row's first word. */
+const indexPlaceRow = (section, en) => section !== "STORY" && !isCaps(en) && isPlaceName(en);
 
 // the index's sections, its title one of them (by the filters' column on its left)
 const INDEX_TITLES = ["PERSONAL", "STORY", "ROBBERIES", "ACTIVITIES", "EXPLORATION", "VEHICLES", "AMMU-NATIONS", "STYLE", "FOOD & DRINK"];
@@ -6869,7 +7112,8 @@ function readMapIndex(f) {
     if (ar) Object.assign(m, { ar, fixed: true });
   }
   // a place's name: the game's own row left as it is (not covered, not translated)
-  for (let i = menu.length - 1; i >= 0; i--) if (!menu[i].ar && !isCaps(menu[i].en) && isPlaceName(menu[i].en)) menu.splice(i, 1);
+  const section = title.map((b) => indexTitle(b.en)).find(Boolean) || null;
+  for (let i = menu.length - 1; i >= 0; i--) if (!menu[i].ar && indexPlaceRow(section, menu[i].en)) menu.splice(i, 1);
   for (const m of menu) {
     if (bar && Math.abs((m.mid || 0) - (bar.y + bar.h / 2)) < bar.h * 0.35) m.rect = Object.assign({}, m.rect, { y: bar.y / f.h, h: bar.h / f.h });
   }
@@ -7024,6 +7268,9 @@ pages.add({
 
   read(f, k) {
     if (!k) return null;
+    // (its pixels tell it cheaply, its words make sure: a look-alike — photo mode's panel, the compass's pink dot
+    // with a phone's BACK ◎ — isn't the pause menu)
+    if (!pauseWords(f, k, this)) return null;
     // A page whose parts are all switched off shows nothing: not read again (OCR on every frame) while the same
     // tab stays selected, for a few seconds.
     const at = k.pink || k.pill;
@@ -7042,6 +7289,17 @@ pages.add({
     // mid-slide would stay on screen)
     const bar = selectionBar(f);
     if (bar && r.menu.some((m) => m.item) && !r.menu.some((m) => m.rect.x < 0.4 && Math.abs((m.mid || 0) - (bar.y + bar.h / 2)) < bar.h * 0.2)) return null;
+    // a row's bar still fading in or out (grey, neither the dark panel nor the white bar): read when it has
+    // settled — the grey taken mid-fade stayed on the row, kept with the menu's state (on the phone, over Remote
+    // Play's frames: the Arabic in a grey patch on the white bar)
+    const lum = (hex) => {
+      const v = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+      if (!v) return -1;
+      const n = parseInt(v[1], 16);
+      return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    };
+    // (the first page only: other pages' panels and cards are grey of their own)
+    if (k.kind === "home" && r.menu.some((m) => (m.item || m.right) && lum(m.bg) >= 75 && lum(m.bg) <= 195)) return null;
     // the selected row's box: exactly the game's white bar, top and bottom (its own margins reach below it)
     if (bar) {
       for (const m of r.menu) {
@@ -7051,8 +7309,14 @@ pages.add({
       }
     }
     for (const m of r.menu) delete m.mid;
+    // (a line read twice — the same words on the same line — is one row, the one on the list's edge: the other's
+    // box ran out to the picture's edge, and both were drawn)
+    r.menu = r.menu.filter((m, i) => !r.menu.some((o, j) => j !== i && o.en === m.en && Math.abs(o.rect.y - m.rect.y) < 0.02
+      && (o.rect.x + o.rect.w < m.rect.x + m.rect.w - 0.001 || (Math.abs(o.rect.x + o.rect.w - (m.rect.x + m.rect.w)) <= 0.001 && j < i))));
     // (the map's buttons are a column, its "EXIT" the last of them: read with the map's pieces)
-    const buttons = r.mapButtons ? r.buttons || [] : !tabsOn ? [] : readButtons(f);
+    // (the buttons bottom right are a page of their own, gta6_buttons: the map's column, its "EXIT" the last of
+    // them, is the map's)
+    const buttons = r.mapButtons ? r.buttons || [] : [];
     const labels = tabsOn ? r.tabs : [];
     this.off = !r.menu.length && !(r.cards || []).length && !labels.length && !buttons.length ? { key, at: Date.now() } : null;
     if (this.off) return null;
@@ -7066,6 +7330,9 @@ pages.add({
       buttons,
       buttons_row: buttonsRow(buttons),
       follow: "menu",
+      // (on the map the game's instruction stays at the bottom, "Cut the power": read and drawn as it is with the
+      // menu closed, the same style)
+      keep_areas: r.mapButtons ? ["instructions"] : [],
       // what the app watches for changes: the menu itself (on the first page the blurred game beside it can
       // move, and a moving picture there made a state of the menu seen before never match again)
       content_rect: k.kind === "home" ? { x: 0.01, y: 0.09, w: 0.27, h: 0.55 } : k.kind === "mapindex" ? { x: 0, y: 0, w: 1, h: 0.93 } : { x: 0, y: 0.1, w: 1, h: 0.83 },
@@ -7209,12 +7476,317 @@ pages.add({
       line_h: lh / f.h, size: 1.4, font: textFont(), weight: 500, align: rtl ? "right" : "left", wrap: "yes",
       item: false, right: false, missed: 0,
     });
-    // its buttons ("YES ✕  NO ◎"), as on the menu's pages
-    const buttons = readButtons(f);
-    return { id: "gta6_controller", title: { x: 0, y: 0, w: 0, h: 0 }, menu: out, buttons, buttons_row: buttonsRow(buttons) };
+    // (its buttons, "YES ✕  NO ◎": the buttons page's, gta6_buttons)
+    return { id: "gta6_controller", title: { x: 0, y: 0, w: 0, h: 0 }, menu: out, buttons: [] };
   },
   same(f) {
     return !!findNotice(f);
+  },
+});
+
+// ------------------------------------------------------------------ photo mode
+// Photo mode: its row of tabs top left, "L1 [camera] [effects] … R1", over a panel — the tab's title ("CAMERA"),
+// its settings (a name on the left, its value on the right: the values stay the game's), and the selected one's
+// description under them; "Currently unavailable" bottom left. Its buttons are the buttons page's.
+
+/** Photo mode's tabs top left: the L1 and R1 icons either side of them. */
+function photoTabs(f) {
+  if (typeof f.gameIconAt !== "function") return null;
+  const r = pxRect(f, { x: 0.012, y: 0.03, w: 0.27, h: 0.055 });
+  let l1 = null, r1 = null;
+  for (const o of f.blobs(r, { gap: 2, bright: [170, 255], spread: [0, 40] })) {
+    if (o.h < f.h * 0.015 || o.h > f.h * 0.045 || o.w > o.h * 1.8) continue;
+    const n = f.gameIconAt(o);
+    if (n === "L1" && !l1) l1 = o;
+    if (n === "R1") r1 = o;
+  }
+  return l1 && r1 && r1.x - l1.x > f.w * 0.1 ? { l1, r1 } : null;
+}
+
+pages.option({
+  id: "photo_mode",
+  name: Object.assign({}, PAGE_NAMES.photo_mode.name, { en: "Photo mode", ar: "وضع التصوير" }),
+  about: Object.assign({}, PAGE_NAMES.photo_mode.about, { en: "The photo mode's panel: its settings and their descriptions.", ar: "لوحة وضع التصوير: إعداداتها وشروحها." }),
+  on: true,
+});
+
+const PHOTO_PANEL = { x: 0.012, y: 0.08, w: 0.28, h: 0.47 };
+const PHOTO_NOTE = { x: 0.01, y: 0.93, w: 0.35, h: 0.06 };
+
+pages.add({
+  id: "gta6_photo",
+  option: "photo_mode",
+  hold: { follow: "menu", content: PHOTO_PANEL, buttons: PHOTO_NOTE },
+  present(f) {
+    return photoTabs(f) ? {} : null;
+  },
+  read(f) {
+    // (a value — "100%", "0°", "20.6°" — stays the game's)
+    const words = (b) => vi.letters(b.en).length >= 2 && !/^[\d\s.,%°+\-x:\/]+$/i.test(b.en);
+    const menu = [];
+    // the tab's title
+    for (const b of textBoxes(f, segments(f, pxRect(f, { x: 0.02, y: 0.085, w: 0.25, h: 0.05 }), { scale: 2 }), 0)) {
+      if (words(b)) menu.push(Object.assign(b, { item: false, heading: true, weight: 700 }));
+    }
+    // the settings: a row each (their names on the left; the values right of the split)
+    for (const b of textBoxes(f, segments(f, pxRect(f, { x: 0.022, y: 0.145, w: 0.26, h: 0.33 }), { scale: 1 }), f.w * 0.2)) {
+      if (words(b) && b.rect.x < 0.2) menu.push(Object.assign(b, { item: true, right: false }));
+    }
+    // the selected one's description, and "Currently unavailable" bottom left
+    for (const r of [{ x: 0.02, y: 0.48, w: 0.27, h: 0.07 }, PHOTO_NOTE]) {
+      for (const b of textBoxes(f, segments(f, pxRect(f, r), { scale: 1 }), 0)) {
+        if (words(b)) menu.push(Object.assign(b, { item: false, right: false }));
+      }
+    }
+    if (!menu.length) return null;
+    return { id: "gta6_photo", title: { x: 0, y: 0, w: 0, h: 0 }, labels: [], menu, cards: [], buttons: [], follow: "menu" };
+  },
+  same(f) {
+    return !!photoTabs(f);
+  },
+});
+
+// ------------------------------------------------------------------ looking for a place
+// While driving or walking the player can look round for places: the picture goes blurred, the camera turns from
+// marker to marker, and the marker it's on shows its card beside it — the same box as the map's (a heading, the
+// name with its picture, a sentence, a table), its two actions under it ("▭ VIEW ON MAP", "R3 SET DESTINATION").
+// Bottom right, the legend: "CINEMATIC 🕹", "MARKERS L1 R1", "CAMERA 1/2/3 ▢" (told by its L1 and R1). The card is
+// drawn again by the game's (`twin`), the actions' and the legend's words beside theirs.
+
+pages.option({
+  id: "place_lookup",
+  name: Object.assign({}, (PAGE_NAMES.place_lookup || {}).name, { en: "Looking for a place", ar: "البحث عن مكان" }),
+  about: Object.assign({}, (PAGE_NAMES.place_lookup || {}).about, { en: "Looking round for places while driving or walking: the card of the place in view, its actions and the legend.", ar: "التلفّت بحثًا عن الأماكن أثناء القيادة أو المشي: بطاقة المكان المعروض وإجراءاته ودليل الأزرار." }),
+  on: true,
+});
+
+const LOOK_LEGEND = ["CINEMATIC", "MARKERS", "CAMERA"];
+const LOOK_ACTIONS = ["VIEW ON MAP", "SET DESTINATION"];
+// where the card can be: right of the marker the camera is on, the middle of the picture
+const LOOK_CARD = { x: 0.2, y: 0.06, w: 0.79, h: 0.78 };
+
+/** The marker's card: the map's box, bluish dark, on the blurred picture (warm or black, as dark as the box: the map's
+ *  finder, which wants a brighter map beside its box, doesn't see it). Told by its tint, row after row from the same
+ *  left edge; the game's is 532 px wide at 1080p. {x0, y0, x1, y1, line} in pixels (as infoBox's), or null. */
+function lookBox(f) {
+  const R = pxRect(f, LOOK_CARD);
+  // (its colour, (21, 20, 34): blue over red and green, which the blurred street and sky aren't)
+  const runs = f.runs(R, { bright: [8, 80], rb: [-60, -7], gb: [-60, -5] });
+  const rows = [];
+  runs.forEach(([s, n], i) => { if (n >= f.w * 0.1) rows.push({ y: R.y + i, s, e: s + n }); });
+  if (rows.length < f.h * 0.02) return null;
+  // its left edge: where most of those runs start
+  const counts = new Map();
+  for (const r of rows) for (let d = -2; d <= 2; d++) counts.set(r.s + d, (counts.get(r.s + d) || 0) + 1);
+  const x0 = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+  const at = rows.filter((r) => Math.abs(r.s - x0) <= 3);
+  if (at.length < f.h * 0.02) return null;
+  // (a real edge: the box's tint stops there; a card fading in, its inside the same tint as its edge, isn't read yet)
+  const ys = at.map((r) => r.y), k = Math.max(3, Math.round(f.w * 0.003));
+  const outside = f.pixels({ x: x0 - k - 2, y: Math.min(...ys), w: k, h: Math.max(...ys) - Math.min(...ys) + 1 }, { step: 1, bright: [8, 80], rb: [-60, -7], gb: [-60, -5] });
+  if (outside.count > k * at.length * 0.3) return null;
+  // its right edge: where they end (its see-through right part fades into a dark picture: else its width)
+  const W0 = Math.round(f.w * 532 / 1920);
+  const ends = at.map((r) => r.e).filter((e) => Math.abs(e - x0 - W0) <= f.w * 0.02);
+  const x1 = ends.length >= at.length * 0.3 ? Math.max(...ends) : x0 + W0;
+  // its rows together (its lines of text between them): the biggest group (rows across most of it: under it, the
+  // blurred picture can be as blue for a while)
+  const groups = [];
+  for (const r of at.filter((r) => r.e - r.s >= W0 * 0.35)) {
+    const g = groups[groups.length - 1];
+    if (g && r.y - g.y1 <= f.h * 0.06) Object.assign(g, { y1: r.y, n: g.n + 1 });
+    else groups.push({ y0: r.y, y1: r.y, n: 1 });
+  }
+  const g = groups.sort((a, b) => b.n - a.n)[0];
+  if (!g || g.n < f.h * 0.02 || g.y1 - g.y0 < f.h * 0.05) return null;
+  const line = boxLine(f, x0, x1, g.y0);
+  return { x0, y0: line ? Math.min(g.y0, line.y) : g.y0, x1, y1: g.y1 + 1, line };
+}
+
+/** The legend's lines, bottom right, by their places alone (pixels only: every frame): "CINEMATIC" and "CAMERA 1/2/3"
+ *  in their rows, nothing between them but "MARKERS" (still fading in at times). */
+function lookLines(f) {
+  const r = pxRect(f, { x: 0.865, y: 0.8, w: 0.12, h: 0.18 });
+  const prof = f.profile(r, { axis: "rows", step: 1, bright: [170, 255] });
+  if (!prof || !prof.length) return false;
+  // (the share of a row's pixels that are letters, at most, between two heights)
+  const band = (a, b) => {
+    let m = 0;
+    for (let y = Math.round(f.h * a) - r.y; y < Math.round(f.h * b) - r.y; y++) if (y >= 0 && y < prof.length) m = Math.max(m, prof[y] / r.w);
+    return m;
+  };
+  return band(0.85, 0.878) > 0.08 && band(0.945, 0.972) > 0.08
+    && band(0.882, 0.898) < 0.05 && band(0.926, 0.942) < 0.05;
+}
+
+// the legend's corner, as last read: its picture's outline (what's bright, column by column), whether its words were
+// the legend's, and those words as buttons (the phone's "SCROLL / SEND / BACK" column has the same three lines)
+const LOOK_AT = { x: 0.82, y: 0.84, w: 0.17, h: 0.15 };
+let lookSeen = null;
+
+/** Is the legend up? Its lines in their rows (pixels: every frame), then its words, "CINEMATIC", "MARKERS", "CAMERA"
+ *  (two of them: "MARKERS" fades in last), read once while the corner's picture stays the same. {legend} or null. */
+function lookUp(f) {
+  if (!lookLines(f)) return null;
+  const r = pxRect(f, LOOK_AT);
+  const cols = f.profile(r, { axis: "cols", step: 1, bright: [170, 255], spread: [0, 40] }) || [];
+  const total = cols.reduce((a, b) => a + b, 0);
+  const was = lookSeen;
+  if (was && was.cols.length === cols.length) {
+    let d = 0;
+    for (let i = 0; i < cols.length; i++) d += Math.abs(cols[i] - was.cols[i]);
+    if (d <= Math.max(total, was.total) * 0.12) return was.legend.length >= 2 ? { legend: was.legend } : null;
+  }
+  const legend = lookLegendButtons(f);
+  lookSeen = { cols, total, legend };
+  return legend.length >= 2 ? { legend } : null;
+}
+
+/** A line's words as a button "beside" its English: the letters' own box, their colour (an action that can't be
+ *  used now is grey). `x0`: where the line starts (an icon before the word: its translation goes left of that). */
+function lookButton(f, en, words, x0) {
+  const wx0 = Math.min(...words.map((w) => w.x)), wx1 = Math.max(...words.map((w) => w.x + w.w));
+  const wy0 = Math.min(...words.map((w) => w.y)), wy1 = Math.max(...words.map((w) => w.y + w.h));
+  const m = Math.round(f.h * 0.004);
+  const ink = f.pixels({ x: wx0 - m, y: wy0 - m, w: wx1 - wx0 + 2 * m, h: wy1 - wy0 + 2 * m }, { step: 1, bright: [90, 255], spread: [0, 30], median: true });
+  const b = ink.box && ink.box.h >= (wy1 - wy0) * 0.5 ? ink.box : { x: wx0, y: wy0, w: wx1 - wx0, h: wy1 - wy0 };
+  const t = vi.buttonWord(en);
+  const start = Math.min(x0 == null ? b.x : x0, b.x);
+  return {
+    en, ar: (t && t[1]) || ownWord(en, true) || "", fg: ink.median ? hex(ink.median) : "#ffffff",
+    text_rect: f.box(start, b.y, b.x + b.w - start, b.h), beside: true,
+  };
+}
+
+/** The legend's lines, top first. */
+function lookLegendButtons(f) {
+  const out = [];
+  for (const s of segments(f, pxRect(f, LOOK_AT), { scale: 2 }, 1.2)) {
+    const ws = s.words.filter((w) => /\p{L}{3}/u.test(w.text));
+    for (const w of ws) {
+      const hit = known(w.text, LOOK_LEGEND);
+      if (!hit || hit.cut || out.some((b) => b.en === hit.en)) continue;
+      out.push(lookButton(f, hit.en, [w]));
+    }
+  }
+  return out;
+}
+
+/** The card's actions under it, each with its icon before it ("▭ VIEW ON MAP", "R3 SET DESTINATION"). */
+function lookActions(f, box) {
+  const out = [];
+  // (from a little inside it: its bottom found a few rows low at times)
+  const r = { x: box.x0, y: box.y1 - Math.round(f.h * 0.04), w: Math.round(f.w * 0.16), h: Math.round(f.h * 0.15) };
+  if (r.y + r.h > f.h) r.h = f.h - r.y;
+  if (r.h < f.h * 0.03) return out;
+  for (const s of segments(f, r, { scale: 2 }, 1.2)) {
+    const ws = s.words.filter((w) => /\p{L}{2}/u.test(w.text));
+    if (!ws.length) continue;
+    const hit = known(ws.map((w) => w.text).join(" "), LOOK_ACTIONS);
+    if (!hit || hit.cut || out.some((b) => b.en === hit.en)) continue;
+    // (its icon: from the box's text edge, left of the word)
+    out.push(lookButton(f, hit.en, ws, box.x0 + Math.round(f.w * 0.008)));
+  }
+  return out;
+}
+
+/** Where the marker the card belongs to starts (pixels): the ring and its distance under it, just left of the card,
+ *  about level with its name; a little left of the card when it isn't found. */
+function lookMarkerLeft(f, box) {
+  const gap = Math.round(f.w * 0.008);
+  const zone = { x: Math.max(box.x0 - Math.round(f.w * 0.07), 0), y: box.y0, w: 0, h: Math.min(box.y1 - box.y0 + Math.round(f.h * 0.06), f.h - box.y0) };
+  zone.w = box.x0 - 2 - zone.x;
+  const parts = zone.w > 0 ? f.blobs(zone, { gap: 3, bright: [170, 255] }).filter((o) => o.h >= f.h * 0.012) : [];
+  // (the shapes nearest the card, each close to the next: the ring, the distance)
+  parts.sort((a, b) => b.x + b.w - (a.x + a.w));
+  let at = null;
+  for (const o of parts) {
+    if (at === null ? box.x0 - (o.x + o.w) > f.w * 0.03 : at - (o.x + o.w) > f.w * 0.012) break;
+    at = at === null ? o.x : Math.min(at, o.x);
+  }
+  return Math.max((at === null ? box.x0 - Math.round(f.w * 0.045) : at) - gap, 0);
+}
+
+/** What `same` compares: the card's place and the brightness of its letters' side (another card, as big, reads
+ *  another name). */
+function lookCardKey(f, box) {
+  if (!box) return null;
+  const w = Math.round((box.x1 - box.x0) * 0.6);
+  return { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1, mean: f.mean({ x: box.x0 + 4, y: box.y0 + 2, w, h: Math.max(box.y1 - box.y0 - 4, 2) }, { step: 2 }) };
+}
+
+pages.add({
+  id: "gta6_lookup",
+  option: "place_lookup",
+
+  // (told by its words, not its icons: L1 R1 on a PlayStation, LB RB on an Xbox)
+  present(f) {
+    return lookUp(f);
+  },
+
+  read(f, k) {
+    const legend = (k && k.legend) || [];
+    if (legend.length < 2) return null;
+    const box = lookBox(f);
+    const actions = box ? lookActions(f, box) : [];
+    // (the card ends over its first action)
+    if (box && actions.length) box.y1 = Math.min(box.y1, Math.round(Math.min(...actions.map((b) => b.text_rect.y)) * f.h - f.h * 0.012));
+    const card = box && infoCard(f, box, "place_lookup");
+    if (!card) actions.length = 0;
+    // its translation left of the place's marker (the ring and its distance, "3.15 km", just left of the card)
+    if (card) card.twin_right = lookMarkerLeft(f, box) / f.w;
+    this.key = lookCardKey(f, card ? box : null);
+    const buttons = [...actions, ...legend];
+    return {
+      id: "gta6_lookup",
+      title: { x: 0, y: 0, w: 0, h: 0 },
+      menu: [],
+      cards: card ? [card] : [],
+      buttons,
+      buttons_row: buttonsRow(legend),
+    };
+  },
+
+  // While it's up: the legend still there, the same card (or still none).
+  same(f) {
+    if (!lookUp(f)) return false;
+    const now = lookCardKey(f, lookBox(f));
+    const was = this.key;
+    if (!now || !was) return !now && !was;
+    const tol = f.h * 0.006;
+    return Math.abs(now.x0 - was.x0) <= tol && Math.abs(now.y0 - was.y0) <= tol && Math.abs(now.x1 - was.x1) <= tol
+      && Math.abs(now.y1 - was.y1) <= tol && Math.abs(now.mean - was.mean) < 6;
+  },
+});
+
+// ------------------------------------------------------------------ the buttons, bottom right
+// "PHOTO STUDIO ▢  SELECT ✕  BACK ◎": the game's buttons bottom right — on the menu's pages, the phone, the
+// weapon wheel, a notice — a page of their own, up alongside whatever else is (`alongside`: the subtitles and the
+// phone go on, another page is drawn with it). Each button's word with its icon, the two the same height.
+
+pages.option({
+  id: "buttons",
+  name: Object.assign({}, PAGE_NAMES.buttons.name, { en: "Buttons", ar: "الأزرار" }),
+  about: Object.assign({}, PAGE_NAMES.buttons.about, { en: "The buttons at the bottom right, wherever they show: each icon with its word.", ar: "الأزرار أسفل اليمين أينما ظهرت: كل أيقونة مع كلمتها." }),
+  on: true,
+});
+
+pages.add({
+  id: "gta6_buttons",
+  option: "buttons",
+  alongside: true,
+  // the icons there now (the engine reads the words again when they change; a page with buttons of its own,
+  // the map's column, keeps them)
+  present(f) {
+    // (the place lookup's legend, "MARKERS L1 R1": that page's, with its other lines)
+    if ((typeof vi.on !== "function" || vi.on("place_lookup")) && lookUp(f)) return null;
+    const key = buttonIcons(f);
+    return key ? { key } : null;
+  },
+  read(f) {
+    const buttons = readButtons(f);
+    if (!buttons.length) return null;
+    return { id: "gta6_buttons", title: { x: 0, y: 0, w: 0, h: 0 }, menu: [], buttons, buttons_row: buttonsRow(buttons) };
   },
 });
 
@@ -7386,8 +7958,7 @@ function readWheel(f, k) {
       if (ar) menu.push(wheelBox(f, s, en, ar, { align: "center", weight: 700 }));
     }
   }
-  const buttons = readButtons(f);
-  return { menu, buttons };
+  return { menu, buttons: [] };
 }
 
 pages.add({
