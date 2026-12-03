@@ -3946,6 +3946,8 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             }
             if ar.trim().is_empty() {
                 // (an error, or nothing: asked again later, when it's read again — see ocr_loop)
+                let why = result.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_else(|| "an empty answer".into());
+                crate::trace::note(MENU_TEXT, job.seq, &job.en, crate::trace::Step::Dropped, &format!("{}: {}", crate::trace::FAILED, why.chars().take(120).collect::<String>()), 0);
                 shared.menu_failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(job.en.clone());
             } else {
                 mc.insert(job.en.clone(), ar.trim().to_string());

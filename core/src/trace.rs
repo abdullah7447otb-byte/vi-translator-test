@@ -52,8 +52,9 @@ fn push(e: Entry) {
 /// A step of the line `seq` of `area`. `en`: its English when the caller has it (kept from its first step
 /// otherwise). `ms`: how long the step took, when that says something (the translator's answer).
 pub fn note(area: &str, seq: u64, en: &str, step: Step, why: &str, ms: u64) {
-    // (the menu's and the phone's text are asked by the hundred: the lines of the read areas only)
-    if area.starts_with("__") {
+    // (the menu's, the cards' and the phone's text are asked by the hundred: of those only the ones that failed,
+    // so "why wasn't it translated?" can say so — the read areas' lines step by step)
+    if area.starts_with("__") && !(step == Step::Dropped && why.starts_with(FAILED)) {
         return;
     }
     let en: String = en.chars().take(160).collect();
@@ -169,6 +170,13 @@ mod tests {
         assert_eq!(mine[2]["steps"].as_array().unwrap().len(), 3);
         assert_eq!(mine[2]["steps"][1]["why"], "memory");
         assert!(!all.as_array().unwrap().iter().any(|l| l["area"] == "__menu_text"));
+        // a menu's, a card's or the phone's text is listed only when its translation failed, with the reason
+        note("__menu", 77, "Upgrade the brakes", Step::Dropped, &format!("{FAILED}: HTTP 429"), 0);
+        let all2 = recent(30);
+        let menu: Vec<&serde_json::Value> = all2.as_array().unwrap().iter().filter(|l| l["area"] == "__menu").collect();
+        assert_eq!(menu.len(), 1);
+        assert_eq!((menu[0]["en"].as_str(), menu[0]["state"].as_str()), (Some("Upgrade the brakes"), Some("dropped")));
+        assert!(menu[0]["why"].as_str().unwrap().starts_with(FAILED));
         // a failure stays the reason when the text then leaves; gone before its answer is gone, not "answered";
         // replaced and gone in either order is replaced; the same words under a new number are listed once
         note("trace-order", 1, "Fail then leave.", Step::Asked, "", 0);

@@ -198,7 +198,7 @@
   }
 
   // ---------------------------------------------------------------- why wasn't it translated?
-  const AREA = { subtitles: T("Subtitles"), notes: T("Notifications"), prompts: T("Prompts"), instructions: T("Instructions"), help: T("Help"), objective: T("Objective") };
+  const AREA = { subtitles: T("Subtitles"), notes: T("Notifications"), prompts: T("Prompts"), instructions: T("Instructions"), help: T("Help"), objective: T("Objective"), __menu: T("Menu, card or phone text"), __screen_reason: T("Game page text") };
   function whyText(line) {
     const last = line.steps[line.steps.length - 1] || {};
     if (line.state === "shown") {

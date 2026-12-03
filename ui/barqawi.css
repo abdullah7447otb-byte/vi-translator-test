@@ -49,7 +49,7 @@ body[data-mode] #empty-msg { display: none; }
 .bq-en { font-size: 13px; color: var(--muted); margin-bottom: 3px; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; }
 .bq-empty { font-size: 13px; }
 /* (the header is tight: the lights' names drop first, then the "why" button's words stay) */
-@media (max-width: 1180px) { .bq-light span { display: none; } }
+@media (max-width: 900px) { .bq-light span { display: none; } }
 
 /* ------------------------------------------------------------------ 2.1: the window's shell */
 /* Play: the picture takes the whole window; the translations and what is running are a drawer */
