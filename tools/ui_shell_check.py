@@ -151,6 +151,10 @@ for where, text in seen.items():
 for where in ("drawer", "areas"):
     for bad in re.findall(r"Instructions \((?:top left|bottom)\)|Subtitles", seen.get(where, "")):
         fails.append(f"{where}: an area's name in English: {bad!r}")
+# one word for each thing across the Arabic window: الجوال، التلفزيون، يد التحكم، الإطار، ملّي ثانية
+AR = (UI / "i18n" / "ar.js").read_text(encoding="utf-8")
+for bad in sorted(set(re.findall(r"تلفاز|أذرع التحكم|ذراع التحكم|الهاتف|الفريم|حاسوب|(?<!ّ)ملي ثانية|مللي ثانية|ميلي ثانية", AR))):
+    fails.append(f"the Arabic strings: a second word for one thing: {bad!r}")
 if "9.9.9" not in seen.get("header", ""): fails.append("the newer-Barqawi notice did not show")
 if "Where are you going?" not in seen.get("pop-why", ""): fails.append("the why list did not list the traced lines")
 
