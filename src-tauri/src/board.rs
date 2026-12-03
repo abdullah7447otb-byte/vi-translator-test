@@ -19,7 +19,10 @@ pub fn board(health: &Value, ps: &Value, apple: &str, rss_mb: Option<u64>) -> Va
     // the stream: the PS5 linked, the network's own advice, the decoder fallen back to the processor
     let advice = health["network"]["advice"].as_array().map(|a| a.len()).unwrap_or(0);
     let decoder = health["decoder"].as_str().unwrap_or("");
-    out.push(if ps["console"].is_null() {
+    out.push(if ps["port_busy"] == true {
+        // (before anything else: with the port taken there is no picture whatever the PS5 does)
+        light("stream", "bad", "port_busy", Some("restart"), String::new())
+    } else if ps["console"].is_null() {
         light("stream", "off", "no_ps5", Some("link_ps5"), String::new())
     } else if !ps["error"].as_str().unwrap_or("").is_empty() {
         light("stream", "bad", "ps5_error", Some("link_ps5"), ps["error"].as_str().unwrap_or("").chars().take(160).collect())
@@ -89,6 +92,8 @@ mod tests {
         let b = board(&h, &ps, "supported", Some(900));
         assert_eq!(level(&b, "translator"), ("bad", "apple_pack"));
         assert_eq!(b[2]["fix"], "apple_get");
+        // the picture's port taken by another program: red, whatever else
+        assert_eq!(level(&board(&h, &json!({ "console": { "name": "PS5-042" }, "port_busy": true }), "installed", Some(100)), "stream"), ("bad", "port_busy"));
         // linked but its picture not playing: off; an error of the connection: red
         let idle = json!({ "engine": "claude", "decoder": "", "network": { "advice": ["Use a cable"] } });
         assert_eq!(level(&board(&idle, &ps, "installed", Some(100)), "stream"), ("off", "not_streaming"));

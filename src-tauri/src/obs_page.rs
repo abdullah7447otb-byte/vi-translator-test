@@ -206,12 +206,18 @@ pub(crate) fn serve_asset(app: &AppHandle, s: TcpStream, path: &str) {
     }
 }
 
+/// The port the picture is served from could not be opened at start (another program has it).
+pub static PORT_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn run(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared>) {
     let port = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).obs_page_port;
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) => {
+            // (the PS5's picture and the OBS page are served from this port: taken by another program — or a second
+            // Barqawi left open — the window stayed black with nothing said. Said now: the status light, see board.rs)
             vi_translator_core::vlog!("OBS page: port {port} unavailable: {e}");
+            PORT_BUSY.store(true, std::sync::atomic::Ordering::Relaxed);
             return;
         }
     };

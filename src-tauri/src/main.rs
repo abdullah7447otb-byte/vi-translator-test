@@ -389,7 +389,11 @@ async fn status_board(webview: tauri::Webview, state: tauri::State<'_, AppState>
             (apple, rss)
         }
     };
-    Ok(board::board(&health, &ps5::status(), &apple, rss))
+    let mut ps = ps5::status();
+    if obs_page::PORT_BUSY.load(std::sync::atomic::Ordering::Relaxed) {
+        ps["port_busy"] = serde_json::json!(true);
+    }
+    Ok(board::board(&health, &ps, &apple, rss))
 }
 
 /// What became of each line read in the last `secs` seconds (the core's trace): the "why wasn't it translated?" list.

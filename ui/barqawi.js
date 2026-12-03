@@ -120,7 +120,7 @@
   // ---------------------------------------------------------------- the status lights
   const WHY = {
     no_ps5: T("No PS5 is linked yet."), network: T("The Mac's network could be better for the stream."), soft_decoder: T("The picture is decoded by the processor, not the graphics chip: it may stutter."),
-    stream_ok: T("The stream is fine."), not_streaming: T("The PS5 is linked but its picture isn't playing."), ps5_error: T("The PS5 connection reported an error."), not_reading: T("Nothing is being read yet."), read_slow: T("Reading the text is slow on this Mac right now."), read_stalls: T("The reading stopped a few times."),
+    stream_ok: T("The stream is fine."), not_streaming: T("The PS5 is linked but its picture isn't playing."), ps5_error: T("The PS5 connection reported an error."), port_busy: T("Another program (or a second Barqawi) is using the port the picture comes through: there will be no picture."), not_reading: T("Nothing is being read yet."), read_slow: T("Reading the text is slow on this Mac right now."), read_stalls: T("The reading stopped a few times."),
     read_ok: T("The text is read quickly."), apple_pack: T("Apple's Arabic isn't downloaded: the weak offline translator is translating."), translate_slow: T("The translator answers slowly."),
     translator_ok: T("The translator answers quickly."), memory_high: T("Barqawi is using a lot of memory."), system_ok: T("The Mac is fine."), no_memory_figure: T("The memory can't be read."),
   };
