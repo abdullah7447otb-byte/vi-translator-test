@@ -1112,6 +1112,8 @@ struct ReadState {
     title_missing_since: Option<Instant>,
     // pause-menu text already sent to the translator (once per session)
     menu_asked: std::collections::HashSet<String>,
+    /// how many times each page text failed at the translator (see `menu_gave_up`)
+    menu_fails: HashMap<String, u8>,
     // Every state of a pause-menu tab seen so far (tab, picture of the menu area, its lines with
     // Arabic). Some pages alternate by themselves — the Settings controller diagram switches
     // between its "press" and "hold" labels every ~3 s — and a state seen before comes back at
@@ -1147,6 +1149,7 @@ impl ReadState {
             screen_checked: Instant::now() - Duration::from_secs(10),
             title_missing_since: None,
             menu_asked: std::collections::HashSet::new(),
+            menu_fails: HashMap::new(),
             menu_states: Vec::new(),
             last_lang: String::new(),
             screen_missing: false,
@@ -1231,6 +1234,7 @@ impl Reader {
             mut screen_checked,
             mut title_missing_since,
             mut menu_asked,
+            mut menu_fails,
             mut menu_states,
             mut last_lang,
             mut screen_missing,
@@ -1265,6 +1269,7 @@ impl Reader {
                     screen_checked,
                     title_missing_since,
                     menu_asked,
+                    menu_fails,
                     menu_states,
                     last_lang,
                     screen_missing,
@@ -1321,10 +1326,16 @@ impl Reader {
         // kept in the menu cache, so a line asked again is found there first)
         if menu_asked.len() > 4000 {
             menu_asked.clear();
+            menu_fails.clear();
         }
         if menu_retry_at.elapsed() >= retry_after {
             menu_retry_at = Instant::now();
             for en in std::mem::take(&mut *ctx.live.menu_failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner)) {
+                // (three times at the most: a text the translator turns down every time — a refusal, a note, nothing —
+                // was asked again every five seconds for as long as its page stayed open, each a paid request)
+                if menu_gave_up(&mut menu_fails, &en) {
+                    continue;
+                }
                 menu_asked.remove(&en);
             }
         }
@@ -4282,6 +4293,16 @@ mod stale_line_tests {
     }
 
     #[test]
+    fn a_pages_text_that_keeps_failing_is_asked_three_times() {
+        let mut fails = HashMap::new();
+        assert!(!menu_gave_up(&mut fails, "Insurance"));
+        assert!(!menu_gave_up(&mut fails, "Insurance"));
+        assert!(!menu_gave_up(&mut fails, "Another"));
+        assert!(menu_gave_up(&mut fails, "Insurance"));
+        assert!(menu_gave_up(&mut fails, "Insurance"));
+    }
+
+    #[test]
     fn a_cards_text_read_a_letter_off_is_the_same_text() {
         let a = "There's a stash of pills somewhere in the Lost Vista trailer park.";
         assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer parк."));
@@ -4354,6 +4375,14 @@ mod english_icon_tests {
         assert_eq!(english_segments("Meet me at the docks.", &icons), vec![("Meet me at the docks.".to_string(), None)]);
         assert!(english_segments("", &icons).is_empty());
     }
+}
+
+/// A page's text that failed again: true once it has failed `MENU_TRIES` times (asked no more this session).
+const MENU_TRIES: u8 = 3;
+fn menu_gave_up(fails: &mut HashMap<String, u8>, en: &str) -> bool {
+    let n = fails.entry(en.to_string()).or_insert(0);
+    *n = n.saturating_add(1);
+    *n >= MENU_TRIES
 }
 
 /// Two readings of the same text on a page: a sentence (not a short label: "Bet $50" isn't "Bet $500", "ON" isn't
