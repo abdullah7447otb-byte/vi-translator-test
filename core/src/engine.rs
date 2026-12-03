@@ -1732,6 +1732,12 @@ impl Reader {
                     screen_missing = false;
                 }
                 if let Some(mut layout) = found {
+                    // (the reason a mission failed, read a letter off from the reading before: the same reason — its
+                    // translation stays; read anew it was cleared and translated again in other words every second
+                    // or two while the screen stayed up)
+                    if let Some(prev) = screen.as_ref().filter(|s| same_reason(&s.reason_en, &layout.reason_en)) {
+                        layout.reason_en = prev.reason_en.clone();
+                    }
                     // the reason is always drawn in the same size
                     // (measured only on a new page / new reason: refreshes reuse the frozen geometry)
                     let new_reason = screen.as_ref().is_none_or(|s| s.reason_en != layout.reason_en);
@@ -4293,6 +4299,15 @@ mod stale_line_tests {
     }
 
     #[test]
+    fn a_failed_missions_reason_read_a_letter_off_is_the_same_reason() {
+        assert!(same_reason("The vehicle was destroyed.", "The vehicIe was destroyed."));
+        assert!(same_reason("You were spotted by the guards.", "You were spotted by the guards"));
+        assert!(!same_reason("The vehicle was destroyed.", "The vehicle was abandoned."));
+        assert!(!same_reason("You lost 3 crates.", "You lost 5 crates."));
+        assert!(!same_reason("", "You died.") && !same_reason("You died.", "You died."));
+    }
+
+    #[test]
     fn a_pages_text_that_keeps_failing_is_asked_three_times() {
         let mut fails = HashMap::new();
         assert!(!menu_gave_up(&mut fails, "Insurance"));
@@ -4374,6 +4389,15 @@ mod english_icon_tests {
         // no marks: the line as it is
         assert_eq!(english_segments("Meet me at the docks.", &icons), vec![("Meet me at the docks.".to_string(), None)]);
         assert!(english_segments("", &icons).is_empty());
+    }
+}
+
+/// Two readings of one reason on the mission-failed screen: alike but for a letter or two, with the same numbers
+/// and nothing that turns the sense ("You died." is not "Jason died.": another word, not a misread letter).
+fn same_reason(was: &str, now: &str) -> bool {
+    !was.is_empty() && !now.is_empty() && was != now && was.len().abs_diff(now.len()) <= 3 && ocr::similar(was, now) && crate::memory::same_sense(was, now) && {
+        let words = |t: &str| t.split_whitespace().count();
+        words(was) == words(now)
     }
 }
 
