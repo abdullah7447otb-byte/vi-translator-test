@@ -247,7 +247,12 @@ pub struct Opts {
     pub label: String,
 }
 
+/// One session at a time: the engine's translators share state across the process, and two sessions against the
+/// clock at once would each slow the other.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 pub fn run(o: Opts) -> Stats {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     println!("\n===== SESSION [{}]: {} frames, translator {} ms, fails {} %, empty {} %, noisy re-reads {} %, single-frame dropouts {} %, repeated lines {} % =====", o.label, o.frames, o.delay_ms, o.fail_pct, o.empty_pct, o.noise_pct, o.dropout_pct, o.repeat_pct);
     let tr = fake_translator(o.delay_ms, o.fail_pct, o.empty_pct);
     let (ctx, sink, tmp) = context(tr.port, &o.label);
@@ -535,6 +540,20 @@ fn a_session_with_a_flaky_translator_and_a_noisy_reader() {
     // longer than a line may be gone before its translation is cleared — makes a blink that isn't the engine's. A
     // session with a fault is run once more, and must then be clean; a real fault shows both times)
     let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "ci".into() };
+    let first = faults(&run(opts()));
+    if first.is_empty() {
+        return;
+    }
+    println!("first run: {first:?}; run again");
+    let second = faults(&run(opts()));
+    assert!(second.is_empty(), "twice: first {first:?}, then {second:?}");
+}
+
+/// The same session with a translator that fails three requests in ten: every line still gets its Arabic while
+/// it is up (asked again, never left with nothing), none blinks.
+#[test]
+fn a_session_with_a_translator_that_fails_three_times_in_ten() {
+    let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 30, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "fail30".into() };
     let first = faults(&run(opts()));
     if first.is_empty() {
         return;
