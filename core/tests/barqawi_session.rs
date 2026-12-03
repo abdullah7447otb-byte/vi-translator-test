@@ -142,6 +142,7 @@ impl core::Sink for Capture {
 pub fn context(tr_port: u16, tag: &str) -> (engine::Context, Arc<Capture>, std::path::PathBuf) {
     let mut cfg = core::config::Config::default();
     cfg.target_lang = "ar".into();
+    cfg.engine_auto = false;
     cfg.engine = "libre".into();
     cfg.libre_url = format!("http://127.0.0.1:{tr_port}");
     let tmp = std::env::temp_dir().join(format!("audit-session-{tag}-{}", std::process::id()));

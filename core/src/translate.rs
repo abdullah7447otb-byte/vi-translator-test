@@ -533,6 +533,12 @@ pub fn ort_threads(setting: u32) -> usize {
     }
 }
 
+/// A translator asked over the network (every one but the offline model and Apple's on this Mac): its requests
+/// can hang, and a second worker beside it costs no memory.
+pub fn over_network(engine: &str) -> bool {
+    !matches!(engine, "local" | "apple" | "memory" | "")
+}
+
 /// The translators that are language models (one prompt with tags, a cost per line).
 pub fn is_llm(engine: &str) -> bool {
     engine == "claude" || engine == "openai"
@@ -583,7 +589,7 @@ pub struct Translator {
 /// and there is one translator, taking the lines in turn: a request left to hang for the client's 20 or 60 seconds
 /// held every line after it in English for that long. Past this the line is given up (and asked again if it is
 /// still on screen), and the next one goes. A model on this computer (a custom address) gets longer.
-const SPOKEN_WITHIN: Duration = Duration::from_secs(6);
+const SPOKEN_WITHIN: Duration = Duration::from_secs(4);
 const SPOKEN_WITHIN_LOCAL: Duration = Duration::from_secs(15);
 
 /// How many spoken lines before a new one go to the translator with it, and how long a silence ends a conversation.

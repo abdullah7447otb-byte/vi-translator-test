@@ -1270,7 +1270,7 @@ impl ReadState {
 pub struct Reader {
     ctx: Context,
     latest: Arc<Mutex<HashMap<String, u64>>>,
-    jobs: mpsc::Sender<Job>,
+    jobs: JobsTx,
     present: mpsc::Sender<PMsg>,
     state: Option<ReadState>,
     /// the last line number given: a reading started afresh after one that panicked goes on from it
@@ -1280,10 +1280,52 @@ pub struct Reader {
     panics_running: u64,
 }
 
+/// The way to the two translators. The first has the spoken lines and the instructions; the second (the "side"
+/// one, with a translator over the network only — the offline ones answer in their own time and a second copy
+/// of their model is memory for nothing) has the menus' and cards' text, whose requests may take long, and a
+/// spoken line when the first has been held by one request for `HELD_LONG`: before, one request that didn't
+/// answer kept every line after it waiting for as long as it was allowed.
+#[derive(Clone)]
+pub struct JobsTx {
+    lines: mpsc::Sender<Job>,
+    side: mpsc::Sender<Job>,
+}
+
+/// Whether the second translator is used (set by the first from the settings), when the first began the
+/// request it is on (ms since `T0`; 0: none), and whether the second is on one.
+static SIDE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LINES_BUSY_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static SIDE_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static T0: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+const HELD_LONG: Duration = Duration::from_millis(1200);
+
+fn ms_now() -> u64 {
+    T0.elapsed().as_millis() as u64 + 1
+}
+
+/// Which translator a job goes to (true: the second): see `JobsTx`.
+fn to_side(menu: bool, side_on: bool, lines_busy_for: Option<Duration>, side_busy: bool) -> bool {
+    side_on && (menu || (!side_busy && lines_busy_for.is_some_and(|d| d >= HELD_LONG)))
+}
+
+impl JobsTx {
+    fn send(&self, j: Job) -> Result<(), mpsc::SendError<Job>> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let since = LINES_BUSY_SINCE.load(Relaxed);
+        let busy_for = (since != 0).then(|| Duration::from_millis(ms_now().saturating_sub(since)));
+        if to_side(j.area == MENU_TEXT || j.area == SCREEN_REASON, SIDE_ON.load(Relaxed), busy_for, SIDE_BUSY.load(Relaxed)) {
+            self.side.send(j)
+        } else {
+            self.lines.send(j)
+        }
+    }
+}
+
 /// Start the translator and presenter threads, and the reading that feeds them.
 pub fn start(ctx: Context) -> Reader {
     let latest = Arc::new(Mutex::new(HashMap::new()));
     let (tx, rx) = mpsc::channel::<Job>();
+    let (side_tx, side_rx) = mpsc::channel::<Job>();
     let (ptx, prx) = mpsc::channel::<PMsg>();
     // (each started again after an error, with the same queue: see log::supervise)
     {
@@ -1292,11 +1334,15 @@ pub fn start(ctx: Context) -> Reader {
     }
     {
         let (c, l, p) = (ctx.clone(), latest.clone(), ptx.clone());
-        crate::log::spawn_supervised("translate", move || translate_loop(c.clone(), l.clone(), &rx, p.clone()));
+        crate::log::spawn_supervised("translate", move || translate_loop(c.clone(), l.clone(), &rx, p.clone(), false));
+        // (a second translator for the menus' text, and for a spoken line when the first is held by a request
+        // that doesn't answer: see `JobsTx`)
+        let (c, l, p) = (ctx.clone(), latest.clone(), ptx.clone());
+        crate::log::spawn_supervised("translate-side", move || translate_loop(c.clone(), l.clone(), &side_rx, p.clone(), true));
         crate::watchdog::start();
         crate::log::spawn_supervised("words", crate::english::warm);
     }
-    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: tx, present: ptx, seq_floor: 0, panics: 0, panics_running: 0 }
+    Reader { state: Some(ReadState::new(&ctx.paths)), ctx, latest, jobs: JobsTx { lines: tx, side: side_tx }, present: ptx, seq_floor: 0, panics: 0, panics_running: 0 }
 }
 
 impl Reader {
@@ -3199,7 +3245,7 @@ static PHONE_SCREEN: Mutex<Option<((u32, u32, u32, u32), Instant)>> = Mutex::new
 
 /// The phone's buttons at the bottom right ("SELECT", "BACK"), each with its word: the layout's words for
 /// them, else the memory's, else the translator's (asked once).
-fn phone_button_words(ctx: &Context, f: &FrameData, read_btns: &[((u32, u32, u32, u32), String)], menu_asked: &mut std::collections::HashSet<String>, seq_counter: &mut u64, jobs: &mpsc::Sender<Job>, now: Instant) -> Vec<serde_json::Value> {
+fn phone_button_words(ctx: &Context, f: &FrameData, read_btns: &[((u32, u32, u32, u32), String)], menu_asked: &mut std::collections::HashSet<String>, seq_counter: &mut u64, jobs: &JobsTx, now: Instant) -> Vec<serde_json::Value> {
     let (w, h) = (f.w as f64, f.h as f64);
     let frac = |r: (u32, u32, u32, u32)| [r.0 as f64 / w, r.1 as f64 / h, r.2 as f64 / w, r.3 as f64 / h];
     let m = ctx.memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -3674,17 +3720,21 @@ fn phone_whole(ctx: &Context, c: &Config, f: &FrameData, ocr: &Ocr) -> bool {
     true
 }
 
-fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: &mpsc::Receiver<Job>, present: mpsc::Sender<PMsg>) {
+fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: &mpsc::Receiver<Job>, present: mpsc::Sender<PMsg>, side: bool) {
+    use std::sync::atomic::Ordering::Relaxed;
     let Context { cfg, live: shared, memory, sink, paths } = ctx;
     // (started again after an error: no line is being translated any more)
-    crate::perf::translating(false);
+    if side {
+        SIDE_BUSY.store(false, Relaxed);
+    } else {
+        LINES_BUSY_SINCE.store(0, Relaxed);
+        crate::perf::translating(false);
+    }
     crate::perf::lower_this_thread();
     let mut tr = Translator::new(paths.model_dir());
-    // (the offline model loaded before the first line: it takes a second or two)
-    {
-        let c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-        tr.warm_up(&c);
-    }
+    // (the offline model loaded before the first line that needs it — it takes a second or two — but after the
+    // lines already waiting, which the memory may answer at once: see `warmed` below)
+    let mut warmed = side;
     // Subtitle lines (and a page's reason) first; a page's menu text only when nothing else waits,
     // newest first (the tab on screen now before an old backlog): a menu full of text never holds a
     // subtitle up for more than the one menu line being translated.
@@ -3699,7 +3749,23 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
     loop {
         if lines_q.is_empty() && menu_q.is_empty() {
             // (with lines to do later, only a look at what has come; else a wait for it)
-            let got = if later_q.is_empty() && !anew_waiting() {
+            if !side {
+                SIDE_ON.store(translate::over_network(&cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).engine), Relaxed);
+            }
+            let waiting = match jobs.try_recv() {
+                Ok(j) => Some(Ok(j)),
+                Err(mpsc::TryRecvError::Disconnected) => Some(Err(true)),
+                Err(mpsc::TryRecvError::Empty) => None,
+            };
+            if waiting.is_none() && !warmed {
+                // (nothing waits: now the model)
+                warmed = true;
+                let c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+                tr.warm_up(&c);
+            }
+            let got = if let Some(got) = waiting {
+                got
+            } else if later_q.is_empty() && (side || !anew_waiting()) {
                 jobs.recv().map_err(|_| true)
             } else {
                 jobs.try_recv().map_err(|e| e == mpsc::TryRecvError::Disconnected)
@@ -3739,7 +3805,9 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 None => {
                     // (nothing waits: a remembered line the chosen translator would do better, done again — not in
                     // the middle of a conversation, where the next subtitle would wait behind it)
-                    if anew_waiting() && last_line.elapsed() < Duration::from_secs(4) {
+                    if side {
+                        continue;
+                    } else if anew_waiting() && last_line.elapsed() < Duration::from_secs(4) {
                         std::thread::sleep(Duration::from_millis(60));
                     } else if anew_waiting() {
                         let c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
@@ -3786,7 +3854,12 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
         // translator merges or drops one ("… so... What?" lost the "What?"). Each comes back in its own
         // line, the other speaker's in grey like the game's.
         let t_translate = Instant::now();
-        crate::perf::translating(true);
+        if side {
+            SIDE_BUSY.store(true, Relaxed);
+        } else {
+            crate::perf::translating(true);
+            LINES_BUSY_SINCE.store(ms_now(), Relaxed);
+        }
         let (result, hit) = if job.parts.len() > 1 {
             let mut all: translate::Segments = Vec::new();
             let mut hits = true;
@@ -3830,7 +3903,12 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             }
             r
         };
-        crate::perf::translating(false);
+        if side {
+            SIDE_BUSY.store(false, Relaxed);
+        } else {
+            crate::perf::translating(false);
+            LINES_BUSY_SINCE.store(0, Relaxed);
+        }
         perf_note(PerfKind::Translate, t_translate.elapsed().as_secs_f64() * 1000.0);
         // (done later: it's in the memory now; it isn't on screen any more)
         if later {
@@ -4433,6 +4511,13 @@ mod stale_line_tests {
         assert!(line_still_up("x", &l(&["Lucia: I'm driving.", "Jason: Fine, whatever."]), "y", &up), "a line came, a line went");
         assert!(!line_still_up("x", &l(&["03:12 remaining", "Wave 4"]), "y", &up), "other text altogether: no longer up");
         assert!(!line_still_up("03:11 remaining", &[], "Get in the car.", &[]) && line_still_up("Get in the car", &[], "Get in the car.", &[]));
+        // which translator a job goes to
+        let ms = Duration::from_millis;
+        assert!(to_side(true, true, None, true), "a menu's text: the second translator's, whatever it is doing");
+        assert!(!to_side(true, false, None, false), "an offline translator: one worker, as before");
+        assert!(!to_side(false, true, None, false) && !to_side(false, true, Some(ms(500)), false), "a spoken line: the first's");
+        assert!(to_side(false, true, Some(ms(1500)), false), "the first held by a request that doesn't answer: the second takes the line");
+        assert!(!to_side(false, true, Some(ms(1500)), true), "unless it is on a request itself");
         // a displayed line and a reading near it: one wrong reading among right ones never replaces it
         let (up, wrong) = ("Jason: We need to get out of here right now.", "Jason: We need to get cut of here night now.");
         assert!(near_reading(wrong, up) && !near_reading(up, up) && !near_reading("Jason: Where are you going?", up) && !near_reading("Go now!", "Go, go!"));
