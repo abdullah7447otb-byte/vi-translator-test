@@ -30,3 +30,25 @@ const gone = [...replaced].filter((n) => !new RegExp(`(^|\\n)\\s*(async\\s+)?fun
 if (replaced.size < 5) { console.error(`only ${replaced.size} replaced functions found in gta6-plus.js: the check itself is broken`); process.exit(1); }
 if (gone.length) { console.error(`gta6.js no longer defines: ${gone.join(", ")} (replaced by gta6-plus.js)`); process.exit(1); }
 console.log(`plus_test: ${replaced.size} replaced functions still defined by gta6.js (${[...replaced].join(", ")})`);
+
+// The Store's page of a pack: read as a page (its name, its description, the row's name), and a real yes / no dialog —
+// its line in the upper half, or no big name at the top left — is left to the dialog's own reader.
+{
+  const sfn = /function vitStore[\s\S]*?\n}\r?\n/.exec(src);
+  if (!sfn) throw new Error("vitStore not found in gta6-plus.js");
+  // (stand-ins for the base script's readers: what an area holds, by where it is)
+  const make = (areas) => new Function("textBoxes", "segments", sfn[0] + "; return vitStore;")((f, segs) => segs, (f, a) => areas(a));
+  const f = { w: 1920, h: 1080 };
+  const box = (en, y, h) => ({ en, rect: { x: 0.016, y, w: 0.3, h } });
+  const store = make((a) => (a.y < 100 ? [box("VINTAGE VICE CITY PACK", 0.066, 0.054)] : a.y < 300 ? [box("Featuring a timeless sedan and garage alongside Ocean Beach.", 0.135, 0.18), box("ok", 0.4, 0.02)] : [box("VINTAGE VICE CITY PACK PURCHASED", 0.606, 0.05)]));
+  const page = store(f, { line: { x: 76, y: 720, w: 350 } });
+  const fail = (m) => { console.error("vitStore: " + m); process.exit(1); };
+  if (!page || page.menu.length !== 3) fail("the pack's page was not read: " + JSON.stringify(page));
+  if (!(page.menu[0].heading && page.menu[0].en === "VINTAGE VICE CITY PACK" && !page.menu[1].heading && page.menu[2].heading)) fail("its name, description and row are not what was read: " + JSON.stringify(page.menu));
+  if (page.menu.some((m) => m.item)) fail("a text of the page is drawn as a list row");
+  if (store(f, { line: { x: 600, y: 400, w: 700 } }) !== null) fail("a dialog (its line in the upper half) was taken for the Store");
+  const dialog = make((a) => (a.y < 100 ? [box("Quit the game?", 0.07, 0.02)] : [box("Are you sure you want to quit to the main menu?", 0.2, 0.05)]));
+  if (dialog(f, { line: { x: 76, y: 720, w: 350 } }) !== null) fail("a page with no big name at the top left was taken for the Store");
+  if (store(f, null) !== null || store(f, {}) !== null) fail("no line: not the Store");
+  console.log("plus_test: the Store's pack page ok");
+}

@@ -651,3 +651,39 @@ function vitMoney(t) {
     return out;
   };
 })();
+
+// ------------------------------------------------------------------ the Store's page of a pack
+// A pack in the Store (its name big at the top left, what it holds in a paragraph under it, a row of picture
+// tiles along the bottom) was taken for a yes / no dialog by the line over its tiles: only the row's name
+// was read, the pack's name and its description stayed English. Read here for what it is: the name, the
+// description, and the row's name — not the captions on the tiles, whose pictures would be boxed over.
+function vitStore(f, k) {
+  const L = k && k.line;
+  if (!L || L.y < f.h * 0.5 || typeof textBoxes !== "function" || typeof segments !== "function") return null;
+  const px = (x, y, w, h) => ({ x: Math.round(f.w * x), y: Math.round(f.h * y), w: Math.round(f.w * w), h: Math.round(f.h * h) });
+  const title = textBoxes(f, segments(f, px(0.008, 0.055, 0.5, 0.08), { scale: 2 }), 0);
+  // (the pack's name: capitals, far bigger than a menu's text)
+  const big = title.filter((t) => t && t.en && t.en === t.en.toUpperCase() && /\p{Lu}{3}/u.test(t.en) && t.rect && t.rect.h >= 0.03);
+  if (!big.length) return null;
+  const text = textBoxes(f, segments(f, px(0.008, 0.135, 0.36, 0.33), { scale: 2 }), 0).filter((t) => t && t.en && t.en.length > 20);
+  if (!text.length) return null;
+  const x0 = Math.max(L.x - Math.round(f.w * 0.05), 0);
+  const row = textBoxes(f, segments(f, { x: x0, y: Math.max(L.y - Math.round(f.h * 0.075), 0), w: Math.round(L.w * 1.4), h: Math.round(f.h * 0.07) }, { scale: 2 }), 0);
+  return {
+    tabs: [],
+    menu: [...big.map((b) => Object.assign(b, { item: false, heading: true, weight: 700 })), ...text.map((b) => Object.assign(b, { item: false })), ...row.map((b) => Object.assign(b, { item: false, heading: true, weight: 700 }))],
+  };
+}
+(function () {
+  if (typeof readDialog !== "function") return;
+  const base = readDialog;
+  globalThis.readDialog = function (f, k) {
+    try {
+      const store = vitStore(f, k);
+      if (store) return store;
+    } catch (e) {
+      // (read as before)
+    }
+    return base(f, k);
+  };
+})();
