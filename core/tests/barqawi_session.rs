@@ -115,7 +115,12 @@ pub fn fake_translator(delay_ms: u64, fail_pct: u64, empty_pct: u64) -> FakeTr {
                                     em.fetch_add(1, Ordering::Relaxed);
                                     String::new()
                                 } else {
-                                    format!("ترجمة {}", q.split_whitespace().count())
+                                    // (each line its own Arabic, as a real translator's: two lines with the same number of
+                                    // words had the same "translation", and the engine — rightly — takes a reading whose
+                                    // remembered Arabic is the Arabic up for the line up, not a new line to show)
+                                    let h = q.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+                                    let tag: String = (0..4).map(|i| char::from_u32(0x0628 + ((h >> (i * 8)) % 20) as u32).unwrap_or('ب')).collect();
+                                    format!("ترجمة {} {tag}", q.split_whitespace().count())
                                 }
                             })
                             .collect();
@@ -327,6 +332,10 @@ pub fn run(o: Opts) -> Stats {
             }
         };
         std::thread::sleep(wait.clamp(Duration::from_millis(8), Duration::from_millis(50)));
+        // (SESSION_SLOW_MS: a slow build machine — the Mac runner takes about 75 ms a frame — played here)
+        if let Some(ms) = std::env::var("SESSION_SLOW_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
         if f % 2000 == 1999 {
             rss_marks.push((f + 1, rss_kb()));
         }
