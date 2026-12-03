@@ -483,6 +483,18 @@ pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
         && crate::english::word_share(&plain) >= LEARN_WORDS
 }
 
+/// What a menu's row is shown among, for the language models: the screen's name and up to three rows on each
+/// side of it (each cut to 60 letters). None for a row with no others: its words are all there is.
+pub fn row_context(screen: &str, rows: &[String], row: &str) -> Option<String> {
+    let at = rows.iter().position(|r| r == row)?;
+    let near: Vec<String> = rows.iter().enumerate().filter(|(i, r)| *i != at && i.abs_diff(at) <= 3 && !r.trim().is_empty()).map(|(_, r)| r.chars().take(60).collect::<String>()).collect();
+    if near.is_empty() {
+        return None;
+    }
+    let screen: String = screen.trim().chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-' | '/')).take(40).collect();
+    Some(format!("A row of a menu in the game{}. The rows beside it: {}", if screen.is_empty() { String::new() } else { format!(" (screen: {screen})") }, near.join(" | ")))
+}
+
 /// A spoken line read wrong in a way its translation shouldn't outlive: cut before its end ("I'm going to
 /// the" — a little word last and no full stop), or two speakers' lines run into one (a speaker's name and its
 /// colon past the start: "…get in the car. Jason: Wait"). Shown, not kept: kept, it answered for the whole
@@ -1637,6 +1649,10 @@ impl Reader {
                     // translated, sent or kept.
                     *ctx.live.screen_private.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = layout.menu.iter().filter(|m| m.private).map(|m| [m.rect.x, m.rect.y, m.rect.w, m.rect.h]).collect();
                     layout.menu.retain(|m| !m.private);
+                    // (what a row is said among, for the language models: the screen's name and the rows beside it —
+                    // "Back" under "Brakes" and "Engine" is not "Back" under "Resume" and "Quit")
+                    let rows: Vec<String> = layout.menu.iter().map(|m| m.en.clone()).collect();
+                    let screen_name = format!("{} {}", layout.id, screens::selected_tab_name(layout).unwrap_or(""));
                     for m in layout.menu.iter_mut() {
                         // (a line of dialogue: its speaker's name as the language writes it, as a subtitle's is)
                         let said = !m.name.is_empty();
@@ -1690,7 +1706,7 @@ impl Reader {
                             None => {
                                 if !menu_asked.contains(&m.en) && !menu_asked.iter().any(|a| ocr::similar(a, &m.en)) && menu_asked.insert(m.en.clone()) {
                                     seq_counter += 1;
-                                    let _ = jobs.send(Job { area: MENU_TEXT.into(), seq: seq_counter, en: m.en.clone(), phrases: Vec::new(), icons: Vec::new(), line_h: 0.0, en_start: Instant::now(), text_box: None, game_box: None, parts: Vec::new(), context: None });
+                                    let _ = jobs.send(Job { area: MENU_TEXT.into(), seq: seq_counter, en: m.en.clone(), phrases: Vec::new(), icons: Vec::new(), line_h: 0.0, en_start: Instant::now(), text_box: None, game_box: None, parts: Vec::new(), context: row_context(&screen_name, &rows, &m.en) });
                                 }
                             }
                         }
@@ -4357,6 +4373,11 @@ mod stale_line_tests {
         for l in ["I'm going to the", "I'm going to the store.", "Jason: Wait, what", "Jason: Wait, what are you doing?", "No.", "No. Not again."] {
             seen.note(l);
         }
+        // a menu's row goes to the language models with the rows beside it
+        let rows: Vec<String> = ["Brakes", "Engine", "Back", "", "Exit"].map(String::from).to_vec();
+        let got = row_context("mods/Upgrades", &rows, "Back").expect("context");
+        assert!(got.contains("Brakes | Engine | Exit") && got.contains("mods/Upgrades") && !got.contains("Back"), "{got}");
+        assert_eq!(row_context("x", &["Back".to_string()], "Back"), None);
         // the three kinds of reading the report found kept for ever: none is kept
         assert!(half_read("I'm going to the"), "cut before its end");
         assert!(half_read("Jason: You need to get in the car. Lucia: Wait"), "two speakers' lines in one");
