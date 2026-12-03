@@ -1098,13 +1098,17 @@ const SHORT_SAID: &[&str] = &[
 pub fn short_utterance(text: &str) -> bool {
     let t = text.trim();
     let words: Vec<&str> = t.split_whitespace().collect();
-    if words.is_empty() || words.len() > 2 || !t.chars().next().is_some_and(char::is_uppercase) || !t.ends_with(['.', '!', '?']) {
+    if words.is_empty() || words.len() > 2 || !t.chars().next().is_some_and(char::is_uppercase) || !t.ends_with(['.', '!', '?', '…']) {
+        return false;
+    }
+    // (a subtitle is written as a sentence, "No.": all capitals is a sign's or a button's, "NO.", "OUT.")
+    if t.chars().filter(|c| c.is_alphabetic()).count() > 1 && t.chars().filter(|c| c.is_alphabetic()).all(char::is_uppercase) {
         return false;
     }
     words.iter().all(|w| {
         let bare = w.trim_matches(|c: char| !c.is_alphabetic()).to_lowercase();
         // (nothing but the word and its marks: "No.", "No!", "No...", "Hey,")
-        !bare.is_empty() && w.chars().all(|c| c.is_alphabetic() || matches!(c, '.' | '!' | '?' | ',')) && SHORT_SAID.contains(&bare.as_str())
+        !bare.is_empty() && w.chars().all(|c| c.is_alphabetic() || matches!(c, '.' | '!' | '?' | ',' | '…')) && SHORT_SAID.contains(&bare.as_str())
     })
 }
 
@@ -2812,7 +2816,8 @@ mod short_said_tests {
         }
         assert_eq!(clean(&[w("Oh")[0].clone(), w("no!")[0].clone()]), "Oh no!");
         // a stray word of a sign, a button's label, noise, three words: not a line, as before
-        for not in ["no", "NO", "OK", "Go", "X.", "lI!", "No. 5", "a b c."] {
+        assert_eq!(clean(&w("No…")), "No…");
+        for not in ["no", "NO", "OK", "Go", "X.", "lI!", "No. 5", "a b c.", "NO.", "OK.", "GO!", "OUT."] {
             assert_eq!(clean(&w(not)), "", "{not}");
         }
         assert!(!short_utterance("No no no!") && !short_utterance(""));

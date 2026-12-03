@@ -3332,7 +3332,7 @@ function yuvInit() {
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => {
       Object.assign(YUV, { gl: null, prog: null, tex: null, w: 0, h: 0, u: {} });
-      Object.assign(I420, { prog: null, tex: [], w: 0, h: 0, u: {} });
+      Object.assign(I420, { prog: null, tex: [], w: 0, h: 0, u: {}, two: null });
     });
   }
   const sh = (type, src) => {

@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 dc8c0db2d81328ef6caef3ab2990691b677faf52fe1f1a9e086f1e17b38e5ea7): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 c24e92d19061279774c2e2b559f5e7e581925b74a0013d6e159446ff03becc76): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -60,7 +60,10 @@ window.AS = function () {
     if (typeof document !== "undefined" && document.fonts && document.fonts.load) {
       for (var _i = 0, _arr = ["Noto Sans Arabic", "Noto Sans Arabic Condensed", "Noto Sans Arabic Medium", "Tajawal", "Lalezar"]; _i < _arr.length; _i++) {
         var f = _arr[_i];
-        document.fonts.load("16px \"".concat(f, "\""), "ابجد هوز").catch(function () {});
+        for (var _i2 = 0, _arr2 = ["", "bold ", "800 "]; _i2 < _arr2.length; _i2++) {
+          var w = _arr2[_i2];
+          document.fonts.load("".concat(w, "16px \"").concat(f, "\""), "ابجد هوز").catch(function () {});
+        }
       }
     }
   } catch (e) {}
@@ -376,8 +379,8 @@ window.AS = function () {
     if (bgMode === "none") {
       var _o = style.outline_width * k;
       var ring = [];
-      for (var _i2 = 0; _o > 0 && _i2 < 16; _i2++) {
-        var _a = _i2 / 16 * Math.PI * 2;
+      for (var _i3 = 0; _o > 0 && _i3 < 16; _i3++) {
+        var _a = _i3 / 16 * Math.PI * 2;
         ring.push("".concat((Math.cos(_a) * _o).toFixed(2), "px ").concat((Math.sin(_a) * _o).toFixed(2), "px 0 ").concat(style.outline_color || "#000"));
       }
       if (style.shadow) ring.push("0 ".concat(2 * k, "px ").concat(5 * k, "px rgba(0,0,0,0.9)"));
@@ -531,8 +534,8 @@ window.AS = function () {
   function nearKey(base, b, colW) {
     var best = null,
       bestD = colW * 0.08;
-    for (var _i3 = 0, _Object$keys = Object.keys(PHONE_BOX); _i3 < _Object$keys.length; _i3++) {
-      var k = _Object$keys[_i3];
+    for (var _i4 = 0, _Object$keys = Object.keys(PHONE_BOX); _i4 < _Object$keys.length; _i4++) {
+      var k = _Object$keys[_i4];
       if (!k.startsWith(base + "#")) continue;
       var c = PHONE_BOX[k].b;
       var d = Math.max(Math.abs(c[0] - b[0]), Math.abs(c[1] - b[1]));
@@ -1004,27 +1007,27 @@ window.AS = function () {
       });
     }
     var NS = "http://www.w3.org/2000/svg";
-    for (var _i4 = 0, _tailed = tailed; _i4 < _tailed.length; _i4++) {
-      var _tailed$_i = _slicedToArray(_tailed[_i4], 2),
+    for (var _i5 = 0, _tailed = tailed; _i5 < _tailed.length; _i5++) {
+      var _tailed$_i = _slicedToArray(_tailed[_i5], 2),
         d = _tailed$_i[0],
         _tailed$_i$ = _slicedToArray(_tailed$_i[1], 2),
         colour = _tailed$_i$[0],
         side = _tailed$_i$[1];
-      var w = d.offsetWidth,
+      var _w4 = d.offsetWidth,
         h = d.offsetHeight;
       var rr = Math.min(0.7 * fs, h / 2),
         _t = 0.55 * fs,
         ty = Math.min(1.3 * _t, h - rr);
-      var path = side === "left" ? "M".concat(_t + rr, ",0 H").concat(_t + w - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + w, ",").concat(rr, " V").concat(h - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + w - rr, ",").concat(h, " H0 Q").concat(_t, ",").concat(h, " ").concat(_t, ",").concat(h - ty, " V").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + rr, ",0 Z") : "M".concat(rr, ",0 H").concat(w - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(w, ",").concat(rr, " V").concat(h - ty, " Q").concat(w, ",").concat(h, " ").concat(w + _t, ",").concat(h, " H").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 0,").concat(h - rr, " V").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(rr, ",0 Z");
+      var path = side === "left" ? "M".concat(_t + rr, ",0 H").concat(_t + _w4 - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + _w4, ",").concat(rr, " V").concat(h - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + _w4 - rr, ",").concat(h, " H0 Q").concat(_t, ",").concat(h, " ").concat(_t, ",").concat(h - ty, " V").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_t + rr, ",0 Z") : "M".concat(rr, ",0 H").concat(_w4 - rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(_w4, ",").concat(rr, " V").concat(h - ty, " Q").concat(_w4, ",").concat(h, " ").concat(_w4 + _t, ",").concat(h, " H").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 0,").concat(h - rr, " V").concat(rr, " A").concat(rr, ",").concat(rr, " 0 0 1 ").concat(rr, ",0 Z");
       var svg = document.createElementNS(NS, "svg");
-      svg.setAttribute("width", w + _t);
+      svg.setAttribute("width", _w4 + _t);
       svg.setAttribute("height", h);
-      svg.setAttribute("viewBox", "0 0 ".concat(w + _t, " ").concat(h));
+      svg.setAttribute("viewBox", "0 0 ".concat(_w4 + _t, " ").concat(h));
       Object.assign(svg.style, {
         position: "absolute",
         top: "0",
         left: side === "left" ? "".concat(-_t, "px") : "0",
-        width: "".concat(w + _t, "px"),
+        width: "".concat(_w4 + _t, "px"),
         height: "".concat(h, "px"),
         maxWidth: "none",
         zIndex: "-1",
@@ -1195,8 +1198,8 @@ window.AS = function () {
       });
       var med = shifts.length ? shifts[Math.floor(shifts.length / 2)] : 0;
       if (Math.abs(med) > 0.015 * qh) {
-        for (var _i5 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i5 < _Object$keys2.length; _i5++) {
-          var k = _Object$keys2[_i5];
+        for (var _i6 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i6 < _Object$keys2.length; _i6++) {
+          var k = _Object$keys2[_i6];
           if (k.startsWith(chatId + "|")) delete PHONE_BOX[k];
         }
         PHONE_PIECE[chatId] = [];
@@ -1874,23 +1877,23 @@ window.AS = function () {
           if (!_p4.boxed) {
             var _own = ownB;
             var _ref15 = [_bx[2], _bx[3]],
-              w = _ref15[0],
+              _w5 = _ref15[0],
               h = _ref15[1];
-            var _r4 = Math.min(0.45 * fs, h / 2, w / 2);
+            var _r4 = Math.min(0.45 * fs, h / 2, _w5 / 2);
             var _ref16 = [0.6 * fs, Math.min(0.8 * fs, h - _r4)],
               tw = _ref16[0],
               th2 = _ref16[1];
             var sw2 = _p4.edge ? Math.max(1.5, 0.1 * fs) : 0;
-            var path = _own ? "M".concat(_r4, ",0 H").concat(w - _r4, " Q").concat(w, ",0 ").concat(w, ",").concat(_r4, " V").concat(h - th2, " L").concat(w + tw, ",").concat(h, " H").concat(_r4, " Q0,").concat(h, " 0,").concat(h - _r4, " V").concat(_r4, " Q0,0 ").concat(_r4, ",0 Z") : "M".concat(_r4, ",0 H").concat(w - _r4, " Q").concat(w, ",0 ").concat(w, ",").concat(_r4, " V").concat(h - _r4, " Q").concat(w, ",").concat(h, " ").concat(w - _r4, ",").concat(h, " H").concat(-tw, " L0,").concat(h - th2, " V").concat(_r4, " Q0,0 ").concat(_r4, ",0 Z");
+            var path = _own ? "M".concat(_r4, ",0 H").concat(_w5 - _r4, " Q").concat(_w5, ",0 ").concat(_w5, ",").concat(_r4, " V").concat(h - th2, " L").concat(_w5 + tw, ",").concat(h, " H").concat(_r4, " Q0,").concat(h, " 0,").concat(h - _r4, " V").concat(_r4, " Q0,0 ").concat(_r4, ",0 Z") : "M".concat(_r4, ",0 H").concat(_w5 - _r4, " Q").concat(_w5, ",0 ").concat(_w5, ",").concat(_r4, " V").concat(h - _r4, " Q").concat(_w5, ",").concat(h, " ").concat(_w5 - _r4, ",").concat(h, " H").concat(-tw, " L0,").concat(h - th2, " V").concat(_r4, " Q0,0 ").concat(_r4, ",0 Z");
             var shape = document.createElement("div");
             var _m2 = tw + Math.max(1.5, 0.1 * fs) + 1;
             Object.assign(shape.style, {
               position: "absolute",
-              width: "".concat(w + 2 * _m2, "px"),
+              width: "".concat(_w5 + 2 * _m2, "px"),
               height: "".concat(h + 2 * _m2, "px"),
               pointerEvents: "none"
             });
-            shape.innerHTML = "<svg width=\"".concat(w + 2 * _m2, "\" height=\"").concat(h + 2 * _m2, "\" style=\"display:block;overflow:visible\">") + "<path transform=\"translate(".concat(_m2, ",").concat(_m2, ")\" d=\"").concat(path, "\" style=\"fill:").concat(_p4.bg || "#f8f9fb", ";stroke:").concat(_p4.edge || "none", ";stroke-width:").concat(sw2, "px;stroke-linejoin:round\"/>") + "</svg>";
+            shape.innerHTML = "<svg width=\"".concat(_w5 + 2 * _m2, "\" height=\"").concat(h + 2 * _m2, "\" style=\"display:block;overflow:visible\">") + "<path transform=\"translate(".concat(_m2, ",").concat(_m2, ")\" d=\"").concat(path, "\" style=\"fill:").concat(_p4.bg || "#f8f9fb", ";stroke:").concat(_p4.edge || "none", ";stroke-width:").concat(sw2, "px;stroke-linejoin:round\"/>") + "</svg>";
             panel.insertBefore(shape, _d5);
             put(shape, left - _m2, top - _m2);
             Object.assign(_d5.style, {
@@ -2077,7 +2080,7 @@ window.AS = function () {
           if (fits(d, size)) continue;
           var lo = fs * 0.4,
             hi = size;
-          for (var _i6 = 0; _i6 < 9; _i6++) {
+          for (var _i7 = 0; _i7 < 9; _i7++) {
             var mid = (lo + hi) / 2;
             if (fits(d, mid)) lo = mid;else hi = mid;
           }
@@ -2141,12 +2144,12 @@ window.AS = function () {
       return "".concat(id, "|").concat(nth[id]);
     };
     var _loop6 = function _loop6() {
-      var kind = _arr2[_i7];
+      var kind = _arr3[_i8];
       (L[kind] || []).forEach(function (it, i) {
         if (it.rect) it.rect = steady(sk(kind, it, i), it.rect);
       });
     };
-    for (var _i7 = 0, _arr2 = ["labels", "menu", "cards"]; _i7 < _arr2.length; _i7++) {
+    for (var _i8 = 0, _arr3 = ["labels", "menu", "cards"]; _i8 < _arr3.length; _i8++) {
       _loop6();
     }
     (L.buttons || []).forEach(function (b, i) {
@@ -2806,7 +2809,7 @@ window.AS = function () {
         return item;
       };
       var _loop7 = function _loop7() {
-        var row = _rows[_i8];
+        var row = _rows[_i9];
         var covers = row.list.map(function (b) {
           return paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect, b.patch);
         });
@@ -2880,7 +2883,7 @@ window.AS = function () {
           _iterator31.f();
         }
       };
-      for (var _i8 = 0, _rows = rows; _i8 < _rows.length; _i8++) {
+      for (var _i9 = 0, _rows = rows; _i9 < _rows.length; _i9++) {
         if (_loop7()) continue;
       }
     }
@@ -3162,9 +3165,9 @@ window.AS = function () {
       if (one > 0 && lh > 0) {
         var cs = getComputedStyle(box);
         var inner = r[2] - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-        for (var w = Math.max(Math.ceil(one / rows), 4 * lh, inner);; w += lh / 2) {
-          t.style.maxWidth = "".concat(w, "px");
-          if (t.getBoundingClientRect().height <= rows * line + 1 || w >= limit) break;
+        for (var _w6 = Math.max(Math.ceil(one / rows), 4 * lh, inner);; _w6 += lh / 2) {
+          t.style.maxWidth = "".concat(_w6, "px");
+          if (t.getBoundingClientRect().height <= rows * line + 1 || _w6 >= limit) break;
         }
       }
     }
@@ -3405,8 +3408,8 @@ window.AS = function () {
       cx: R.cx,
       maxW: R.maxW
     }, P, 0);
-    for (var _i9 = 0, _els = els; _i9 < _els.length; _i9++) {
-      var _els$_i = _slicedToArray(_els[_i9], 3),
+    for (var _i0 = 0, _els = els; _i0 < _els.length; _i0++) {
+      var _els$_i = _slicedToArray(_els[_i0], 3),
         _slot = _els$_i[0],
         _el = _els$_i[1],
         live = _els$_i[2];
@@ -3602,8 +3605,8 @@ window.AS = function () {
     if (INPLACE.raf) return;
     INPLACE.raf = requestAnimationFrame(function () {
       INPLACE.raf = 0;
-      for (var _i0 = 0, _arr3 = _toConsumableArray(INPLACE.layers); _i0 < _arr3.length; _i0++) {
-        var L = _arr3[_i0];
+      for (var _i1 = 0, _arr4 = _toConsumableArray(INPLACE.layers); _i1 < _arr4.length; _i1++) {
+        var L = _arr4[_i1];
         if (!L.el.isConnected) INPLACE.layers.delete(L);else placeLayer(L);
       }
     });
@@ -3634,10 +3637,10 @@ window.AS = function () {
       if (p.uv) {
         var x = p.uv[0] * INPLACE_W,
           y = p.uv[1] * fh,
-          w = p.uv[2] * INPLACE_W,
+          _w7 = p.uv[2] * INPLACE_W,
           h = p.uv[3] * fh;
         var pad = 0.022 * INPLACE_W;
-        return [x - pad, y - pad * 0.6, w + 2 * pad, h + 1.2 * pad];
+        return [x - pad, y - pad * 0.6, _w7 + 2 * pad, h + 1.2 * pad];
       }
       if (!q && P.screen) {
         var _P$screen = _slicedToArray(P.screen, 4),
@@ -3688,14 +3691,14 @@ window.AS = function () {
             _flat2 = _slicedToArray(_flat, 4),
             x = _flat2[0],
             y = _flat2[1],
-            w = _flat2[2],
+            _w8 = _flat2[2],
             h = _flat2[3];
           var d = document.createElement("div");
           Object.assign(d.style, {
             position: "absolute",
             left: "".concat(x, "px"),
             top: "".concat(y, "px"),
-            width: "".concat(w, "px"),
+            width: "".concat(_w8, "px"),
             height: "".concat(h, "px"),
             boxSizing: "border-box",
             background: p.bg || "#f8f9fb",
@@ -3726,8 +3729,8 @@ window.AS = function () {
         return d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1;
       };
       var fit = function fit() {
-        for (var _i1 = 0, _boxes = boxes; _i1 < _boxes.length; _i1++) {
-          var d = _boxes[_i1];
+        for (var _i10 = 0, _boxes = boxes; _i10 < _boxes.length; _i10++) {
+          var d = _boxes[_i10];
           d.style.fontSize = "";
           d.style.padding = "".concat(0.012 * INPLACE_W, "px ").concat(0.025 * INPLACE_W, "px");
         }
@@ -3738,8 +3741,8 @@ window.AS = function () {
         }
         fs = Math.max(fs, base * 0.75);
         el.style.fontSize = "".concat(fs, "px");
-        for (var _i10 = 0, _boxes2 = boxes; _i10 < _boxes2.length; _i10++) {
-          var _d6 = _boxes2[_i10];
+        for (var _i11 = 0, _boxes2 = boxes; _i11 < _boxes2.length; _i11++) {
+          var _d6 = _boxes2[_i11];
           var own = fs;
           while (!fits(_d6) && own > base * 0.4) {
             own *= 0.93;
@@ -3764,8 +3767,8 @@ window.AS = function () {
         H: H
       };
     }
-    for (var _i11 = 0, _arr4 = _toConsumableArray(INPLACE.layers); _i11 < _arr4.length; _i11++) {
-      var o = _arr4[_i11];
+    for (var _i12 = 0, _arr5 = _toConsumableArray(INPLACE.layers); _i12 < _arr5.length; _i12++) {
+      var o = _arr5[_i12];
       if (o.el === el || !o.el.isConnected) INPLACE.layers.delete(o);
     }
     var L = {

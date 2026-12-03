@@ -1113,7 +1113,7 @@ struct ReadState {
     // pause-menu text already sent to the translator (once per session)
     menu_asked: std::collections::HashSet<String>,
     /// how many times each page text failed at the translator (see `menu_gave_up`)
-    menu_fails: HashMap<String, u8>,
+    menu_fails: HashMap<String, (u8, Instant)>,
     // Every state of a pause-menu tab seen so far (tab, picture of the menu area, its lines with
     // Arabic). Some pages alternate by themselves — the Settings controller diagram switches
     // between its "press" and "hold" labels every ~3 s — and a state seen before comes back at
@@ -1299,6 +1299,7 @@ impl Reader {
             *ctx.live.live_lang.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = serde_json::json!({ "code": l.code, "rtl": l.rtl });
             ctx.memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).set_lang(&c.target_lang);
             menu_asked.clear();
+            menu_fails.clear();
             menu_states.clear();
             {
                 let mut mc = ctx.live.menu_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -1330,6 +1331,14 @@ impl Reader {
         }
         if menu_retry_at.elapsed() >= retry_after {
             menu_retry_at = Instant::now();
+            // (given up a while ago: asked again when it's next read)
+            menu_fails.retain(|en, (n, at)| {
+                let rested = *n >= MENU_TRIES && at.elapsed() >= MENU_REST;
+                if rested {
+                    menu_asked.remove(en);
+                }
+                !rested
+            });
             for en in std::mem::take(&mut *ctx.live.menu_failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner)) {
                 // (three times at the most: a text the translator turns down every time — a refusal, a note, nothing —
                 // was asked again every five seconds for as long as its page stayed open, each a paid request)
@@ -3685,7 +3694,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 // spent, the pack not installed — is not asked three times for every line)
                 let passing = r.0.as_ref().err().is_some_and(|e| {
                     let m = format!("{e:#}").to_lowercase();
-                    !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than", "a note", "cut short"].iter().any(|w| m.contains(w))
+                    !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than", "a note", "cut short", "in time"].iter().any(|w| m.contains(w))
                 });
                 if r.0.is_ok() || !still || !passing {
                     break;
@@ -4315,6 +4324,11 @@ mod stale_line_tests {
         assert!(!menu_gave_up(&mut fails, "Another"));
         assert!(menu_gave_up(&mut fails, "Insurance"));
         assert!(menu_gave_up(&mut fails, "Insurance"));
+        // …and after the rest it starts over
+        if let Some(e) = fails.get_mut("Insurance") {
+            e.1 = Instant::now() - MENU_REST - Duration::from_secs(1);
+        }
+        assert!(!menu_gave_up(&mut fails, "Insurance"));
     }
 
     #[test]
@@ -4401,12 +4415,18 @@ fn same_reason(was: &str, now: &str) -> bool {
     }
 }
 
-/// A page's text that failed again: true once it has failed `MENU_TRIES` times (asked no more this session).
+/// A page's text that failed again: true once it has failed `MENU_TRIES` times — asked no more for `MENU_REST`
+/// (not for good: a key put right, the network back, and it is asked again).
 const MENU_TRIES: u8 = 3;
-fn menu_gave_up(fails: &mut HashMap<String, u8>, en: &str) -> bool {
-    let n = fails.entry(en.to_string()).or_insert(0);
-    *n = n.saturating_add(1);
-    *n >= MENU_TRIES
+const MENU_REST: Duration = Duration::from_secs(300);
+fn menu_gave_up(fails: &mut HashMap<String, (u8, Instant)>, en: &str) -> bool {
+    let now = Instant::now();
+    let e = fails.entry(en.to_string()).or_insert((0, now));
+    if e.0 >= MENU_TRIES && now.saturating_duration_since(e.1) >= MENU_REST {
+        *e = (0, now);
+    }
+    *e = (e.0.saturating_add(1), now);
+    e.0 >= MENU_TRIES
 }
 
 /// Two readings of the same text on a page: a sentence (not a short label: "Bet $50" isn't "Bet $500", "ON" isn't

@@ -24,7 +24,10 @@ window.AS = (() => {
   // fallback font while its own was still loading, and laid out for the wrong widths until something redrew it)
   try {
     if (typeof document !== "undefined" && document.fonts && document.fonts.load) {
-      for (const f of ["Noto Sans Arabic", "Noto Sans Arabic Condensed", "Noto Sans Arabic Medium", "Tajawal", "Lalezar"]) document.fonts.load(`16px "${f}"`, "ابجد هوز").catch(() => {});
+      for (const f of ["Noto Sans Arabic", "Noto Sans Arabic Condensed", "Noto Sans Arabic Medium", "Tajawal", "Lalezar"]) {
+        // (each weight its own file: the bold ones too, or bold menu text is still measured in the fallback)
+        for (const w of ["", "bold ", "800 "]) document.fonts.load(`${w}16px "${f}"`, "ابجد هوز").catch(() => {});
+      }
     }
   } catch (e) {}
 

@@ -320,14 +320,22 @@ fn said_no(line: &str, out: &str) -> bool {
     NOTES.iter().any(|(n, calls)| out.contains(n) && !calls.iter().any(|w| en.contains(w)))
 }
 
-/// `roomy`: a language model's answer, which may rightly spell out a few letters ("HDR": "النطاق الديناميكي
-/// العالي") — its notes and refusals are far longer still.
-/// One of the kept terms or glossary names isn't in the answer (see where it's used).
-fn dropped_mark(terms: &[String], glossed: &[String], out: &str) -> bool {
-    let out = out.replace(['\u{2066}', '\u{2069}'], "");
-    terms.iter().chain(glossed).any(|t| !t.trim().is_empty() && !out.contains(t.trim()))
+/// A mark of the line as it went to the translator ("[1]", "[2]": a term kept as it is) isn't in the answer, in
+/// any of the ways it may come back (Arabic digits, brackets turned by the right-to-left text). An answer with
+/// nothing in it is another matter (a refusal): not this.
+fn dropped_mark(asked: &str, out: &str) -> bool {
+    const AR_DIGITS: [char; 10] = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    if out.trim().is_empty() {
+        return false;
+    }
+    (1..=9).any(|n| {
+        let an = AR_DIGITS[n];
+        asked.contains(&format!("[{n}]")) && ![format!("[{n}]"), format!("]{n}["), format!("[{an}]"), format!("]{an}[")].iter().any(|f| out.contains(f.as_str()))
+    })
 }
 
+/// `roomy`: a language model's answer, which may rightly spell out a few letters ("HDR": "النطاق الديناميكي
+/// العالي") — its notes and refusals are far longer still.
 fn made_up(line: &str, out: &str, roomy: bool) -> bool {
     let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
     letters(out) > 3 * letters(line) + if roomy { 30 } else { 12 }
@@ -575,8 +583,8 @@ pub struct Translator {
 /// and there is one translator, taking the lines in turn: a request left to hang for the client's 20 or 60 seconds
 /// held every line after it in English for that long. Past this the line is given up (and asked again if it is
 /// still on screen), and the next one goes. A model on this computer (a custom address) gets longer.
-const SPOKEN_WITHIN: Duration = Duration::from_millis(3500);
-const SPOKEN_WITHIN_LOCAL: Duration = Duration::from_secs(10);
+const SPOKEN_WITHIN: Duration = Duration::from_secs(6);
+const SPOKEN_WITHIN_LOCAL: Duration = Duration::from_secs(15);
 
 /// How many spoken lines before a new one go to the translator with it, and how long a silence ends a conversation.
 const HISTORY: usize = 8;
@@ -733,13 +741,6 @@ impl Translator {
                 }
             }
         }
-        // (a term or a name given to the translator under a mark — "[1]" for "GTA$", for "فايس سيتي" — that its answer
-        // left out: the line without its name or its price isn't the line. Not shown; asked again while it's up)
-        // (asked of the language models, which keep a mark when told to and do on a second asking; the small machine
-        // translators lose one now and then and asking again changes nothing)
-        if is_llm(&cfg.engine) && dropped_mark(&terms, &glossed, &segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect::<String>()) {
-            bail!("the translator left out a name or a term it was given, asked again");
-        }
         let segs = polite(&cfg.target_lang, segs);
         // An answer in English instead (a model's note on a licence plate or a jumble of letters: "the
         // line can't be translated") is never drawn over the game.
@@ -865,6 +866,13 @@ impl Translator {
             }
         };
         self.lines += 1;
+        // (a term given to a language model under a mark — "[1]" for "GTA$" — that its answer left out: the line
+        // without its price or its name isn't the line. Not shown and not kept, here before the answer is kept for
+        // the session, so the line is truly asked again while it's up. The small machine translators lose a mark
+        // now and then and asking again changes nothing: their answer stands)
+        if is_llm(&cfg.engine) && dropped_mark(line, &segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect::<String>()) {
+            bail!("the translator left out a term it was given, asked again");
+        }
         // (not the offline model's answer in Apple's place: Apple is asked again the next time)
         if !self.fell_back {
             self.cache.insert(key, segs.clone());
@@ -882,6 +890,8 @@ impl Translator {
         if phrases.is_empty() || has_color || is_llm(&cfg.engine) {
             return segs;
         }
+        // (this line's own limit, not the one the last translated line left)
+        self.quick = self.context == LineContext::Spoken;
         let mut targets: Vec<(Vec<String>, String)> = Vec::new();
         for (phrase, color) in phrases {
             let bare = phrase.trim_matches(|c: char| " .,!?;:\"'".contains(c)).to_string();
@@ -1091,7 +1101,15 @@ impl Translator {
 
     /// `post_json` for a line of text: within `SPOKEN_WITHIN` when the line is a spoken one.
     fn post_line(&self, req: reqwest::blocking::RequestBuilder) -> Result<Value> {
-        self.post_json(if self.quick { req.timeout(SPOKEN_WITHIN) } else { req })
+        if !self.quick {
+            return self.post_json(req);
+        }
+        // (out of time is said as that, and the engine doesn't ask again for it: three hung requests in a row
+        // would hold the lines after it three times as long)
+        self.post_json(req.timeout(SPOKEN_WITHIN)).map_err(|e| {
+            let timed_out = e.chain().any(|c| c.downcast_ref::<reqwest::Error>().is_some_and(|r| r.is_timeout()));
+            if timed_out { anyhow!("no answer in time ({} s), not shown", SPOKEN_WITHIN.as_secs()) } else { e }
+        })
     }
 
     fn post_json(&self, req: reqwest::blocking::RequestBuilder) -> Result<Value> {
@@ -2109,11 +2127,10 @@ mod openai_tests {
         assert!(!super::said_no("I can't help you with that.", "لا أستطيع المساعدة في ذلك."));
         assert!(super::said_no("Head to the docks.", "يرجى تقديم النص المراد ترجمته."));
         assert!(!super::made_up("Go", "اذهب", false));
-        // a kept term or a glossary name the answer left out
-        assert!(super::dropped_mark(&["GTA$".into()], &[], "ادفع 500 للرجل"));
-        assert!(!super::dropped_mark(&["GTA$".into()], &["فايس سيتي".into()], "ادفع \u{2066}GTA$\u{2069}500 في فايس سيتي"));
-        assert!(super::dropped_mark(&[], &["فايس سيتي".into()], "ادفع 500 في المدينة"));
-        assert!(!super::dropped_mark(&[], &[], "أي شيء"));
+        // a mark of the asked line the answer left out, in any of its forms
+        assert!(super::dropped_mark("Pay [1]500 to the man.", "ادفع 500 للرجل"));
+        assert!(!super::dropped_mark("Pay [1]500 to the man.", "ادفع [1]500 للرجل") && !super::dropped_mark("Pay [1]500.", "ادفع ]١[500"));
+        assert!(super::dropped_mark("[1] and [2]", "[1] و") && !super::dropped_mark("No marks here.", "لا شيء") && !super::dropped_mark("Pay [1]500.", ""));
         assert!(!super::made_up("HDR", "النطاق الديناميكي العالي", true));
         assert!(!super::made_up("J26 4B7", "طراز J26 4B7", false));
         assert!(!super::made_up("Hey! Eyes open!", "انتبهوا! افتحوا أعينكم!", false));
