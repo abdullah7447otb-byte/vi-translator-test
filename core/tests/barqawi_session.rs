@@ -169,6 +169,16 @@ const ACT: &[&str] = &["leave the city", "find the money", "call the lawyer", "s
 const TAIL: &[&str] = &["tonight.", "right now.", "before sunrise.", "without them.", "again.", "for real.", "this time.", "tomorrow morning."];
 const NAMES: &[&str] = &["Jason", "Lucia", "Cal", "Boobie", "Raul", "Brian"];
 
+/// An instruction as the game writes them at the bottom of the picture: a sentence, nobody's name before it.
+fn make_instruction(r: &mut Rng) -> String {
+    // (no word of two letters: the stand-in picture draws a word as a plain block, and a block as wide as it is
+    // tall is what the game's button icons look like — the engine rightly takes it for one)
+    const DO: &[&str] = &["Drive toward", "Walk toward", "Follow the truck toward", "Take the boat toward", "Bring the car near", "Head back toward", "Meet the crew near", "Lose the cops near"];
+    const PLACE: &[&str] = &["the docks", "the marina", "the airport", "the hotel", "the bridge", "the garage", "the beach", "the station"];
+    const HOW: &[&str] = &["before sunrise.", "without being seen.", "and then stop.", "and wait there.", "with the lights off.", "and park behind the wall."];
+    format!("{} {} {}", r.pick(DO), r.pick(PLACE), r.pick(HOW))
+}
+
 fn make_line(r: &mut Rng, k: usize) -> String {
     let body = format!("{} {} {} {}", r.pick(SUBJ), r.pick(VERB), r.pick(ACT), r.pick(TAIL));
     // (every fifth line a short thing said: "No.", "Go!", "Hey!")
@@ -245,6 +255,12 @@ pub struct Opts {
     pub dropout_pct: u64,
     pub repeat_pct: u64,
     pub label: String,
+    /// the read area the lines come up in: "subtitles", or "instructions" (lines no reviewed list has: taken once
+    /// they have held, see engine::learn_ok)
+    pub area: &'static str,
+    /// the shortest a line stays up, ms (a spoken line may be gone in 1.2 s; the game leaves an instruction up
+    /// for seconds)
+    pub min_up_ms: u64,
 }
 
 /// One session at a time: the engine's translators share state across the process, and two sessions against the
@@ -258,7 +274,7 @@ pub fn run(o: Opts) -> Stats {
     let (ctx, sink, tmp) = context(tr.port, &o.label);
     let cfg = ctx.cfg.lock().unwrap().clone();
     let (interval, stable, clear) = cfg.timing();
-    let area = cfg.areas.iter().find(|a| a.id == "subtitles").expect("a subtitles area").clone();
+    let area = cfg.areas.iter().find(|a| a.id == o.area).expect("the area").clone();
     println!("timing: interval {interval} ms, stable {stable} ms, clear_after {clear} ms; subtitles area {:?} stacks={} centered_only={}", (area.x, area.y, area.w, area.h), cfg.fx("subtitles").stacks("subtitles"), area.centered_only);
     let (fw, fh) = (1920u32, 1080u32);
     let mut reader = engine::start(ctx.clone());
@@ -282,12 +298,12 @@ pub fn run(o: Opts) -> Stats {
             }
         }
         if cur.is_none() && now >= gap_until {
-            let text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else { make_line(&mut r, k) };
+            let text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else if o.area == "subtitles" { make_line(&mut r, k) } else { make_instruction(&mut r) };
             k += 1;
             pool.push(text.clone());
             lines.push(Line { text, on: now, off: now, shown_at: vec![], cleared_at: vec![], errors: 0 });
             cur = Some(lines.len() - 1);
-            until = now + Duration::from_millis(1200 + r.below(2800));
+            until = now + Duration::from_millis(o.min_up_ms + r.below(2800));
         }
         let mut reads = HashMap::new();
         if let Some(i) = cur {
@@ -296,7 +312,7 @@ pub fn run(o: Opts) -> Stats {
             if !dropout {
                 let nz = (age > Duration::from_millis(200) && r.chance(o.noise_pct)).then(|| noisy(&mut r, &lines[i].text));
                 // (fading in for the first 60 ms: an unsure reading)
-                reads.insert("subtitles".to_string(), area_read(&area, fw, fh, &lines[i].text, nz.as_deref(), age > Duration::from_millis(60)));
+                reads.insert(o.area.to_string(), area_read(&area, fw, fh, &lines[i].text, nz.as_deref(), age > Duration::from_millis(60)));
             }
         }
         let t = Instant::now();
@@ -337,9 +353,10 @@ pub fn run(o: Opts) -> Stats {
     let mut error_samples: Vec<String> = Vec::new();
     for (t, name, v) in ev.iter() {
         *kinds.entry(name.clone()).or_default() += 1;
-        if name != "translation" || v["area"] != "subtitles" {
+        if name != "translation" || v["area"] != o.area {
             continue;
         }
+        if std::env::var_os("SESSION_DEBUG").is_some() { println!("EV {} en={} segs={} err={}", t.duration_since(start).as_millis(), v["en"], v["segments"], v["error"]); }
         if !v["error"].is_null() {
             errors += 1;
             if error_samples.len() < 3 {
@@ -539,7 +556,7 @@ fn a_session_with_a_flaky_translator_and_a_noisy_reader() {
     // (the session runs against the clock: a build machine that stops this process for a third of a second —
     // longer than a line may be gone before its translation is cleared — makes a blink that isn't the engine's. A
     // session with a fault is run once more, and must then be clean; a real fault shows both times)
-    let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "ci".into() };
+    let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "ci".into(), area: "subtitles", min_up_ms: 1200 };
     let first = faults(&run(opts()));
     if first.is_empty() {
         return;
@@ -553,7 +570,21 @@ fn a_session_with_a_flaky_translator_and_a_noisy_reader() {
 /// it is up (asked again, never left with nothing), none blinks.
 #[test]
 fn a_session_with_a_translator_that_fails_three_times_in_ten() {
-    let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 30, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "fail30".into() };
+    let opts = || Opts { frames: 1500, delay_ms: 300, fail_pct: 30, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "fail30".into(), area: "subtitles", min_up_ms: 1200 };
+    let first = faults(&run(opts()));
+    if first.is_empty() {
+        return;
+    }
+    println!("first run: {first:?}; run again");
+    let second = faults(&run(opts()));
+    assert!(second.is_empty(), "twice: first {first:?}, then {second:?}");
+}
+
+/// The same session in the instructions' area (the bottom of the picture): lines of a mission no reviewed list
+/// has, taken once they have held — each gets its Arabic while it is up, none blinks, none shows another's.
+#[test]
+fn a_session_of_instructions() {
+    let opts = || Opts { frames: 1800, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "instructions".into(), area: "instructions", min_up_ms: 3000 };
     let first = faults(&run(opts()));
     if first.is_empty() {
         return;
