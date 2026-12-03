@@ -516,6 +516,61 @@ pub fn button_word(en: &str) -> Option<&'static str> {
     button_words().iter().find(|(e, _)| letters(e) == k).map(|(_, a)| *a)
 }
 
+/// The patches of the page on screen — the scene made again behind a painted-out word, a still picture of the
+/// moment it was read — by where they are: what the picture round each showed then, and the ones whose ground
+/// has since moved (the camera turning behind a button), until when. A patch over ground that moves is a piece
+/// of an old scene standing still on a new one: it is taken out, and the soft flat cover the windows draw without
+/// one takes its place — and stays the cover for a while, so the button doesn't go from one to the other at each
+/// reading.
+static PATCHES: std::sync::Mutex<Option<std::collections::HashMap<String, (Vec<u8>, Option<std::time::Instant>)>>> = std::sync::Mutex::new(None);
+const MOVING_FOR: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// The patches of `l` whose ground has moved since they were made are taken out (see `PATCHES`). True when the
+/// layout changed and is to be sent again.
+pub fn drop_stale_patches(l: &mut ScreenLayout, f: &FrameData, now: std::time::Instant) -> bool {
+    let mut all = PATCHES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let all = all.get_or_insert_with(Default::default);
+    if all.len() > 200 {
+        all.clear();
+    }
+    let id = l.id.clone();
+    let mut changed = false;
+    let mut check = |kind: &str, en: &str, at: &Rect, patch: &mut String| {
+        if patch.is_empty() || at.w <= 0.0 || at.h <= 0.0 {
+            return;
+        }
+        // (the word's box and a letter's height round it: the word itself stands still, the ground round it moves)
+        let ring = Rect { x: (at.x - at.h * 0.6).max(0.0), y: (at.y - at.h * 0.6).max(0.0), w: at.w + at.h * 1.2, h: at.h * 2.2 };
+        let key = format!("{id}/{kind}/{en}/{:.3}/{:.3}", at.x, at.y);
+        match all.get_mut(&key) {
+            Some((_, Some(until))) if now < *until => {
+                patch.clear();
+                changed = true;
+            }
+            Some((sig, moving)) if moving.is_none() && !sig.is_empty() => {
+                if !region_same(f, &ring, sig) {
+                    *moving = Some(now + MOVING_FOR);
+                    patch.clear();
+                    changed = true;
+                }
+            }
+            _ => {
+                all.insert(key, (region_sig(f, &ring), None));
+            }
+        }
+    };
+    for b in l.buttons.iter_mut() {
+        if let Some(c) = b.cover.clone() {
+            check("button", &b.en, &c, &mut b.patch);
+        }
+    }
+    for m in l.menu.iter_mut() {
+        let r = m.rect.clone();
+        check("text", &m.en, &r, &mut m.patch);
+    }
+    changed
+}
+
 /// A coarse picture of a region: 24 x 6 brightness samples. Cheap enough for every frame.
 pub fn region_sig(f: &FrameData, r: &Rect) -> Vec<u8> {
     let (cols, rows) = (24u32, 6u32);
@@ -656,6 +711,32 @@ pub(crate) fn letter_height(f: &FrameData, x0: u32, y0: u32, x1: u32, y1: u32) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A button's patch stays while the picture round it stands still, goes when it moves, and stays gone for
+    /// the readings that follow.
+    #[test]
+    fn a_patch_over_ground_that_moves_is_taken_out() {
+        let frame = |shade: u8| FrameData { w: 200, h: 100, rgba: vec![shade; 200 * 100 * 4], seq: 1 };
+        let layout = || {
+            let mut l = ScreenLayout { id: "patch-test".into(), ..Default::default() };
+            l.buttons.push(Button { en: "BACK".into(), cover: Some(Rect { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }), patch: "data:image/png;base64,AAAA".into(), ..Default::default() });
+            l
+        };
+        let t0 = std::time::Instant::now();
+        let mut l = layout();
+        assert!(!drop_stale_patches(&mut l, &frame(40), t0), "first seen: its ground noted");
+        assert!(!drop_stale_patches(&mut l, &frame(41), t0) && !l.buttons[0].patch.is_empty(), "the ground still: the patch stays");
+        assert!(drop_stale_patches(&mut l, &frame(120), t0) && l.buttons[0].patch.is_empty(), "the camera turned: out");
+        // the next reading brings a patch again: taken out at once, for a while
+        let mut again = layout();
+        assert!(drop_stale_patches(&mut again, &frame(120), t0 + std::time::Duration::from_secs(1)) && again.buttons[0].patch.is_empty());
+        let mut later = layout();
+        assert!(!drop_stale_patches(&mut later, &frame(120), t0 + MOVING_FOR + std::time::Duration::from_secs(1)) && !later.buttons[0].patch.is_empty(), "the ground at rest again: a patch may stand");
+        // a button with no patch is nothing to look at
+        let mut plain = ScreenLayout { id: "patch-test-2".into(), ..Default::default() };
+        plain.buttons.push(Button { en: "BACK".into(), cover: Some(Rect { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }), ..Default::default() });
+        assert!(!drop_stale_patches(&mut plain, &frame(1), t0) && !drop_stale_patches(&mut plain, &frame(200), t0));
+    }
 
     #[test]
     fn menu_words_come_from_the_layout() {

@@ -1577,6 +1577,14 @@ impl Reader {
                         hide_screen(&*ctx.sink, &ctx.live, &latest, &mut screen);
                     }
                 }
+                // (a painted-out word's patch over ground that has moved since — the camera turning behind the
+                // corner's buttons — is taken out: see screens::drop_stale_patches)
+                if let Some(layout) = screen.as_mut() {
+                    if screens::drop_stale_patches(layout, &frame, Instant::now()) {
+                        *ctx.live.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = serde_json::to_value(&*layout).ok();
+                        ctx.sink.emit("screen", serde_json::to_value(Some(&*layout)).unwrap_or_default());
+                    }
+                }
                 if screens_on {
                     match &screen {
                         None => {
@@ -2004,6 +2012,8 @@ impl Reader {
                         // (looks and boxes as first measured while the page stays: screens::steady_layout)
                         let mut layout = layout;
                         crate::screens::steady_layout(&mut layout);
+                        // (and no patch over ground known to be moving: not one for a frame at each reading)
+                        crate::screens::drop_stale_patches(&mut layout, &frame, Instant::now());
                         *ctx.live.screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = serde_json::to_value(&layout).ok();
                         ctx.sink.emit("screen", serde_json::to_value(Some(&layout)).unwrap_or_default());
                         ctx.live.screen_active.store(true, std::sync::atomic::Ordering::Relaxed);
