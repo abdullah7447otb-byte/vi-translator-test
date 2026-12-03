@@ -895,6 +895,19 @@ function ps5RecoveryRow(s) {
     el("p", { class: "muted small" }, t("When pictures are lost on the way, the PS5 is asked for a whole picture at once, so a smeared or broken picture clears sooner. A whole picture is big: on a network already losing a lot, leave it off.")));
 }
 
+// a frame the network broke: the picture held until the PS5 sends a whole one (as it was), or played on
+function ps5RideLossRow(s) {
+  const on = el("input", { type: "checkbox", id: "ps5-ride-loss" });
+  on.checked = s.ride_loss === true;
+  on.addEventListener("change", () => {
+    ps5 = { ...ps5, ride_loss: on.checked };
+    invoke("ps5_set_ride_loss", { on: on.checked });
+  });
+  return el("div", { class: "field" },
+    el("label", { class: "check" }, on, " ", el("span", {}, t("Keep playing through a broken picture (experimental)"))),
+    el("p", { class: "muted small" }, t("When the network breaks a picture, the app holds the last good one until the PS5 sends a whole new one: a short freeze. On: the picture plays on, smeared for a moment, with no freeze. Try it if the picture stutters. Takes effect the next time the PS5 connects.")));
+}
+
 // motion smoothing (a Mac on macOS 26): GTA VI's 30 frames a second come twice each in the 60 a second
 // stream; a frame made halfway between takes the second's place. It shows the picture a frame later (17 ms
 // and its own time), so it is off unless turned on, and stream mode turns it off when it costs more than 20 ms.
@@ -1028,7 +1041,7 @@ function ps5Linked(s) {
       el("div", { class: "field" }, el("label", { for: "ps5-quality" }, t("Stream quality")), quality,
         el("p", { class: "muted small" }, t("1080p reads small text best; 720p for a slower home network."))),
       ps5FpsRow(s),
-      ps5SmoothRow(s), ps5MotionRow(s), ps5RecoveryRow(s),
+      ps5SmoothRow(s), ps5MotionRow(s), ps5RecoveryRow(s), ps5RideLossRow(s),
       ps5DecodeRow(s),
       ps5CodecRow(s),
       ps5ReadOnlyRow(s)),

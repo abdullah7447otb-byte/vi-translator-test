@@ -596,6 +596,8 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "Keep playing through a broken picture (experimental)": "كمّل الصورة عند إطار خربان (تجريبي)",
+  "When the network breaks a picture, the app holds the last good one until the PS5 sends a whole new one: a short freeze. On: the picture plays on, smeared for a moment, with no freeze. Try it if the picture stutters. Takes effect the next time the PS5 connects.": "لما الشبكة تخرّب إطار، التطبيق يوقّف على آخر صورة سليمة لين يرسل الـ PS5 صورة كاملة جديدة: تجميد قصير. إذا شغّلته: الصورة تكمل مع تشويش لحظة وبدون تجميد. جرّبه إذا الصورة تقطّع. يشتغل من المرة الجاية اللي يتصل فيها الـ PS5.",
   "Apple's Arabic isn't downloaded on this Mac yet: until it is, the small offline translator translates (weaker).": "عربية آبل ما تحمّلت على هذا الماك للحين: إلى أن تتحمّل، المترجم الصغير بدون نت هو اللي يترجم (أضعف).",
   "As the game's: white and blue bubbles": "مثل اللعبة: فقاعات بيضاء وزرقاء",
   "Jason": "جيسون",

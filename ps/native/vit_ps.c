@@ -301,6 +301,15 @@ static void audio_frame_cb(uint8_t *buf, size_t buf_size, void *user)
 		s->cb.audio_frame(buf, buf_size, s->cb.user);
 }
 
+/* When a frame can't be mended from the PS5's repair packets: ask for a whole picture and hold the picture until it
+ * comes (1, as it was), or pass the frame on as it is and keep playing, a smear for a moment (0). Set before the
+ * session starts. */
+static int g_idr_on_fec = 1;
+void vit_set_idr_on_fec(int on)
+{
+	g_idr_on_fec = on ? 1 : 0;
+}
+
 void *vit_session_start(const char *host, const char regist_key[16], const uint8_t rp_key[16], unsigned width, unsigned height, unsigned fps,
 		unsigned bitrate, int codec, const VitPsCallbacks *cb, int *err)
 {
@@ -328,7 +337,7 @@ void *vit_session_start(const char *host, const char regist_key[16], const uint8
 	info.enable_keyboard = false;
 	info.enable_dualsense = false;
 	info.packet_loss_max = 0.05;
-	info.enable_idr_on_fec_failure = true;
+	info.enable_idr_on_fec_failure = g_idr_on_fec != 0;
 
 	ChiakiErrorCode e = chiaki_session_init(&s->session, &info, &s->log);
 	if(e != CHIAKI_ERR_SUCCESS)

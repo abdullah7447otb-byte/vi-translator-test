@@ -88,6 +88,7 @@ typedef struct VitPsCallbacks
 } VitPsCallbacks;
 
 /** codec: 0 H.264, 1 H.265. Starts connecting; events tell the rest. NULL on failure (err set). */
+void vit_set_idr_on_fec(int on);
 void *vit_session_start(const char *host, const char regist_key[16], const uint8_t rp_key[16], unsigned width, unsigned height, unsigned fps,
 		unsigned bitrate, int codec, const VitPsCallbacks *cb, int *err);
 void vit_session_controller(void *session, uint32_t buttons, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry);

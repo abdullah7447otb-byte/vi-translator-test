@@ -80,6 +80,10 @@ pub struct Saved {
     /// fast recovery after frames lost on the way (a key frame asked for at once)
     #[serde(default)]
     pub fast_recovery: bool,
+    /// keep playing through a frame the network broke (a smear for a moment), rather than hold the picture until
+    /// the PS5 sends a whole one. Off unless turned on: not measured on a Mac yet.
+    #[serde(default)]
+    pub ride_loss: bool,
     /// the PS5's sound on this computer: off, and its volume (0–100; none: 100)
     #[serde(default)]
     pub sound_off: bool,
@@ -144,6 +148,7 @@ pub fn init(app: AppHandle, data_dir: &Path) {
     ps::play::READ_ONLY.store(saved.read_only, Ordering::Relaxed);
     ps::play::MOTION_SMOOTHING.store(saved.motion, Ordering::Relaxed);
     ps::play::FAST_RECOVERY.store(saved.fast_recovery, Ordering::Relaxed);
+    ps::set_ride_loss(saved.ride_loss);
     let _ = G.set(Global {
         app,
         file,
@@ -185,6 +190,7 @@ pub fn status() -> serde_json::Value {
         "fps": if s.fps == 30 { 30 } else { 60 },
         "motion": s.motion,
         "fast_recovery": s.fast_recovery,
+        "ride_loss": s.ride_loss,
         "motion_supported": ps::hwdec::smoothing_supported(),
         "motion_state": ps::play::MOTION_STATE.load(Ordering::Relaxed),
         "motion_ms": ps::play::MOTION_US.load(Ordering::Relaxed) as f64 / 1000.0,
@@ -424,6 +430,14 @@ pub fn set_fast_recovery(on: bool) {
     ps::play::FAST_RECOVERY.store(on, Ordering::Relaxed);
     let mut s = saved();
     s.fast_recovery = on;
+    save(&s);
+}
+
+/// Keep playing through a broken frame, or hold the picture for a whole one (saved; from the next connection).
+pub fn set_ride_loss(on: bool) {
+    ps::set_ride_loss(on);
+    let mut s = saved();
+    s.ride_loss = on;
     save(&s);
 }
 

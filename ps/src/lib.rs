@@ -70,6 +70,7 @@ mod ffi {
             err: *mut c_int,
         ) -> *mut c_void;
         pub fn vit_regist_free(r: *mut c_void);
+        pub fn vit_set_idr_on_fec(on: c_int);
         pub fn vit_session_start(
             host: *const c_char,
             regist_key: *const c_char,
@@ -188,6 +189,12 @@ impl Drop for Discovery {
     fn drop(&mut self) {
         unsafe { ffi::vit_discovery_stop(self.ptr) };
     }
+}
+
+/// A frame the network broke past mending: played on as it is, a smear for a moment (`true`), or the picture held
+/// until the PS5 sends a whole one (`false`, as it was). Taken by the next session that starts.
+pub fn set_ride_loss(on: bool) {
+    unsafe { ffi::vit_set_idr_on_fec(if on { 0 } else { 1 }) }
 }
 
 /// The broadcast address of each IPv4 network this computer is on (not loopback).
