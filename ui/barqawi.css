@@ -2,19 +2,19 @@
    Logical properties throughout, so it lies right in Arabic and in a left-to-right language alike. */
 .bq-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .bq-field-head label { font-weight: 700; }
-.bq-reset { font-size: 12px; white-space: nowrap; float: none; }
+.bq-reset { font-size: var(--fs-xs); white-space: nowrap; float: none; }
 .bq-field select { width: 100%; }
 .bq-range { display: flex; align-items: center; gap: 10px; }
 .bq-range input { flex: 1; }
 .bq-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px; background: var(--accent-soft); }
 .bq-card .row { display: flex; gap: 12px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 .bq-card .link { float: none; }
-.bq-warn { border-color: #e0a100; }
-.bq-changes { margin: 6px 0 2px; padding-inline-start: 18px; font-size: 13px; }
+.bq-warn { border-color: var(--warn); }
+.bq-changes { margin: 6px 0 2px; padding-inline-start: 18px; font-size: var(--fs-sm); }
 .bq-more { margin-top: 18px; }
-.bq-rail-label { font-size: 10px; letter-spacing: .04em; color: var(--muted); text-align: center; margin: 10px 0 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+.bq-rail-label { font-size: var(--fs-xs); letter-spacing: .04em; color: var(--muted); text-align: center; margin: 10px 0 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 
-.bq-start { margin-top: 18px; padding: 14px 34px; border: 0; border-radius: 999px; background: var(--sunset); color: #fff; font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
+.bq-start { margin-top: 18px; padding: 14px 34px; border: 0; border-radius: 999px; background: var(--sunset); color: #fff; font: inherit; font-size: var(--fs-xl); font-weight: 800; cursor: pointer;
   box-shadow: 0 8px 28px rgba(255, 79, 154, .35); transition: transform .12s ease, box-shadow .12s ease; }
 .bq-start:hover { transform: translateY(-1px); box-shadow: 0 10px 32px rgba(255, 79, 154, .45); }
 .bq-start:disabled { opacity: .6; cursor: default; }
@@ -22,15 +22,15 @@
 /* (the old hint under the title says "pick a window in Source": the button does it) */
 body[data-mode] #empty-msg { display: none; }
 
-.bq-lights { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
-.bq-lights[data-worst="bad"] { border-color: #ff5d73; }
-.bq-lights[data-worst="warn"] { border-color: #e0a100; }
+.bq-lights { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.bq-lights[data-worst="bad"] { border-color: var(--err); }
+.bq-lights[data-worst="warn"] { border-color: var(--warn); }
 .bq-light { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .bq-light i, .bq-row > i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.bq-ok i, .bq-row.bq-ok > i { background: #3ddc97; }
-.bq-warn i, .bq-row.bq-warn > i { background: #ffc233; }
-.bq-bad i, .bq-row.bq-bad > i { background: #ff5d73; }
-.bq-why { float: none; white-space: nowrap; margin-inline-start: 12px; font-size: 12px; }
+.bq-ok i, .bq-row.bq-ok > i { background: var(--ok); }
+.bq-warn i, .bq-row.bq-warn > i { background: var(--warn); }
+.bq-bad i, .bq-row.bq-bad > i { background: var(--err); }
+.bq-why { float: none; white-space: nowrap; margin-inline-start: 12px; font-size: var(--fs-xs); }
 .bq-lights:hover { background: var(--accent-soft); }
 .hd-mid { gap: 10px; }
 .hd-mid .pill, .hd-mid .bq-lights { flex: none; white-space: nowrap; }
@@ -38,16 +38,16 @@ body[data-mode] #empty-msg { display: none; }
 .bq-pop { position: fixed; z-index: 50; width: min(430px, calc(100vw - 16px)); overflow: auto; background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0, 0, 0, .45); }
 .bq-pop[hidden] { display: none; }
-.bq-pop h4 { margin: 0 0 8px; font-size: 15px; }
+.bq-pop h4 { margin: 0 0 8px; font-size: var(--fs-lg); }
 .bq-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); }
 .bq-row > i { margin-top: 6px; }
 .bq-row .btn { margin-top: 6px; }
 .bq-line { padding: 9px 10px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--muted); }
-.bq-line.bq-ok { border-inline-start-color: #3ddc97; }
-.bq-line.bq-warn { border-inline-start-color: #ffc233; }
-.bq-line.bq-bad { border-inline-start-color: #ff5d73; }
-.bq-en { font-size: 13px; color: var(--muted); margin-bottom: 3px; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; }
-.bq-empty { font-size: 13px; }
+.bq-line.bq-ok { border-inline-start-color: var(--ok); }
+.bq-line.bq-warn { border-inline-start-color: var(--warn); }
+.bq-line.bq-bad { border-inline-start-color: var(--err); }
+.bq-en { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 3px; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; }
+.bq-empty { font-size: var(--fs-sm); }
 /* (the header is tight: the lights' names drop first, then the "why" button's words stay) */
 @media (max-width: 900px) { .bq-light span { display: none; } }
 
@@ -61,53 +61,53 @@ body[data-mode="play"].bq-drawer :is(.log-wrap, .play-side) { border-inline-star
 body[data-mode="play"].bq-drawer .play-side { padding: 12px; max-height: 44vh; }
 body[data-mode="play"].bq-drawer .log-wrap { border-radius: 0; border-block: 1px solid var(--line); border-inline-end: 0; }
 .bq-drawer-btn { display: none; position: absolute; z-index: 6; inset-block-start: 12px; inset-inline-start: 12px; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 10, 24, .72); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 10, 24, .72); color: #fff; font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .bq-drawer-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .bq-drawer-btn[aria-pressed="true"] { background: var(--sunset); border-color: transparent; }
 body[data-mode="play"] .bq-drawer-btn { display: inline-flex; }
 html.fullscreen .bq-drawer-btn { display: none; }
 
 /* the header: the four switches behind one button */
-.bq-quick { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.bq-quick { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
 .bq-quick svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .bq-quick:hover { background: var(--accent-soft); }
 .bq-quick-pop .chips { display: grid; gap: 4px; margin: 0; }
-.bq-quick-pop .chips .switch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; white-space: normal; }
-.bq-switch-help { grid-column: 1 / -1; font-weight: 400; font-size: 12px; line-height: 1.5; margin-top: 2px; }
+.bq-quick-pop .chips .switch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--fs-md); font-weight: 700; white-space: normal; }
+.bq-switch-help { grid-column: 1 / -1; font-weight: 400; font-size: var(--fs-xs); line-height: 1.5; margin-top: 2px; }
 @media (max-width: 1280px) { .bq-quick span { display: none; } }
 
 /* the first start */
 .bq-wizard { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(8, 6, 18, .78); backdrop-filter: blur(6px); }
 .bq-wizard-card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px; box-shadow: 0 30px 90px rgba(0, 0, 0, .55); }
-.bq-wizard-card h2 { margin: 14px 0 6px; font-size: 22px; }
+.bq-wizard-card h2 { margin: 14px 0 6px; font-size: var(--fs-xl); }
 .bq-steps { display: flex; gap: 6px; }
 .bq-steps i { width: 34px; height: 4px; border-radius: 2px; background: var(--line); }
 .bq-steps i.on { background: var(--sunset); }
 .bq-steps i.was { background: var(--muted); }
 .bq-wizard-nav { display: flex; align-items: center; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
-.bq-wizard-nav .bq-start { margin-top: 0; font-size: 17px; padding: 12px 30px; }
+.bq-wizard-nav .bq-start { margin-top: 0; font-size: var(--fs-lg); padding: 12px 30px; }
 .bq-wizard-nav .link { float: none; }
 .bq-checks { margin-top: 10px; }
 .bq-choices { display: grid; gap: 8px; margin-top: 10px; }
 .bq-choice { display: grid; gap: 3px; text-align: start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.bq-choice.on { border-color: #ff4f9a; background: var(--accent-soft); }
+.bq-choice.on { border-color: var(--pink); background: var(--accent-soft); }
 
 /* reach and comfort: a ring on whatever the keyboard is on, nothing smaller than 12 px, no motion when the Mac
    is set to reduce it */
-:is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #ff7ab8; outline-offset: 2px; }
-.small, .muted.small, .bq-reset, .bq-why, .bq-rail-label, .bq-lights, nav.rail button span { font-size: max(12px, 1em); }
-.bq-rail-label, nav.rail button span, .bq-lights { font-size: 12px; }
+:is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent-ui); outline-offset: 2px; }
+.small, .muted.small, .bq-reset, .bq-why, .bq-rail-label, .bq-lights, nav.rail button span { font-size: var(--fs-xs); }
+.bq-rail-label, nav.rail button span, .bq-lights { font-size: var(--fs-xs); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-.brand .version { font-size: 12px; }
+.brand .version { font-size: var(--fs-xs); }
 
 /* the stage after "Start playing": waiting, or why no picture came */
-.bq-start-note { margin-top: 14px; max-width: 520px; font-size: 14px; line-height: 1.6; }
+.bq-start-note { margin-top: 14px; max-width: 520px; font-size: var(--fs-md); line-height: 1.6; }
 .bq-start-note:empty { display: none; }
 .bq-start-note.bq-busy { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
-.bq-start-note.bq-failed { padding: 12px 16px; border: 1px solid #ff5d73; border-radius: 12px; background: rgba(255, 93, 115, .08); }
+.bq-start-note.bq-failed { padding: 12px 16px; border: 1px solid var(--err); border-radius: 12px; background: rgba(255, 93, 115, .08); }
 .bq-start-note .row { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 .bq-start-note .link { float: none; }
-.bq-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: #ff7ab8; animation: bq-spin .9s linear infinite; }
+.bq-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent-ui); animation: bq-spin .9s linear infinite; }
 @keyframes bq-spin { to { transform: rotate(360deg); } }
 .bq-start { align-self: center; } .bq-start-note { align-self: center; text-align: center; }
 .bq-start { width: max-content; max-width: 100%; }

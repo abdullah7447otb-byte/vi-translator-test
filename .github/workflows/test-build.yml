@@ -56,6 +56,7 @@ jobs:
         run: |
           # (the page add-on's helpers)
           node tools/plus_test.js
+          python3 tools/design_tokens_check.py
           node tools/ar_mac_check.js
           cargo test --target ${{ matrix.target }}
           # (every text of the window has its Arabic — 4 are names left as they are; after the build, which copies the
