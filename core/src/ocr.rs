@@ -1069,7 +1069,29 @@ pub fn clean(words: &[Word]) -> String {
     let text = drop_icon_misreads(&text);
     let letters = text.chars().filter(|c| c.is_alphabetic()).count();
     let total = text.chars().count().max(1);
-    if letters >= 4 && letters as f64 / total as f64 > 0.5 { fix_contractions(&text) } else { String::new() }
+    if (letters >= 4 && letters as f64 / total as f64 > 0.5) || short_utterance(&text) { fix_contractions(&text) } else { String::new() }
+}
+
+/// What people say in two or three letters: a subtitle of its own ("No.", "Go!", "Hey!"), which the four letters a
+/// line needs to count as text threw away, so it stayed in English with nothing under it.
+const SHORT_SAID: &[&str] = &[
+    "no", "go", "hey", "yes", "ok", "hi", "run", "now", "oh", "ah", "why", "who", "how", "wow", "yo", "bye", "me", "him", "her", "out", "sit", "huh", "hmm", "uh", "eh", "aw", "ow", "ha", "yep", "nah",
+    "yup", "sir", "ma", "pa", "dad", "mom", "man", "bro", "boy", "see", "try", "die", "get", "hit", "cut", "fly", "duh", "ew", "ugh", "nope", "what", "stop", "wait", "okay", "damn", "shit", "fuck", "jay", "cal",
+];
+
+/// One or two such words, written as a sentence is: a capital first, and a full stop, a question or an exclamation
+/// mark last ("No.", "Oh no!", "Go! Go!"). Not a stray "no" among a sign's letters, nor "OK" on a button.
+pub fn short_utterance(text: &str) -> bool {
+    let t = text.trim();
+    let words: Vec<&str> = t.split_whitespace().collect();
+    if words.is_empty() || words.len() > 2 || !t.chars().next().is_some_and(char::is_uppercase) || !t.ends_with(['.', '!', '?']) {
+        return false;
+    }
+    words.iter().all(|w| {
+        let bare = w.trim_matches(|c: char| !c.is_alphabetic()).to_lowercase();
+        // (nothing but the word and its marks: "No.", "No!", "No...", "Hey,")
+        !bare.is_empty() && w.chars().all(|c| c.is_alphabetic() || matches!(c, '.' | '!' | '?' | ',')) && SHORT_SAID.contains(&bare.as_str())
+    })
 }
 
 /// Real words made of the letters an icon is misread as: alone at a line's start they're kept.
@@ -2762,6 +2784,25 @@ fn drop_junk(words: Vec<Word>) -> Vec<Word> {
             !(junky && letters <= 2)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod short_said_tests {
+    use super::*;
+
+    #[test]
+    fn a_two_letter_line_someone_says_is_a_line() {
+        let w = |t: &str| vec![Word { text: t.into(), rect: (0, 0, 10, 10), line: 0 }];
+        for said in ["No.", "Go!", "Hey!", "Why?", "No..."] {
+            assert_eq!(clean(&w(said)), said, "{said}");
+        }
+        assert_eq!(clean(&[w("Oh")[0].clone(), w("no!")[0].clone()]), "Oh no!");
+        // a stray word of a sign, a button's label, noise, three words: not a line, as before
+        for not in ["no", "NO", "OK", "Go", "X.", "lI!", "No. 5", "a b c."] {
+            assert_eq!(clean(&w(not)), "", "{not}");
+        }
+        assert!(!short_utterance("No no no!") && !short_utterance(""));
+    }
 }
 
 #[cfg(test)]
