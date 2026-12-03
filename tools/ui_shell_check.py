@@ -161,7 +161,7 @@ return [...new Set(bad)]})()"""
     # "back to the best" beside the settings that have their own control: there, hidden at the best value, shown and
     # working once the setting is changed
     resets = pg.evaluate("window.BARQAWI.resets ? window.BARQAWI.resets() : []")
-    if len(resets) < 25: fails.append(f"'back to the best' is beside {len(resets)} settings only: {resets}")
+    if len(resets) < 30: fails.append(f"'back to the best' is beside {len(resets)} settings only: {resets}")
     pg.evaluate("document.querySelector('[data-mode=setup]').click()"); pg.wait_for_timeout(200)
     pg.evaluate("document.querySelector('nav.rail [data-tab=show]').click()"); pg.wait_for_timeout(400)
     probe = pg.evaluate("""(async()=>{

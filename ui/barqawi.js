@@ -429,10 +429,17 @@
       // notes, a shortcut, a device)
       const OWN = ["window_title", "target_lang", "ui_lang", "glossary", "llm_notes", "overlay_window", "card_sound_input", "virtual_camera", "profile", "snap_hotkey", "obs_password", "openai_url", "openai_model", "libre_url", "dialect"];
       const controls = [];
+      // (the PS5's own panel: its controls are the stream's, set through the PS5's commands and not the settings
+      // file — their best values are the plan's table: sound on at full, the smooth order, no added motion, no
+      // whole picture asked at every network slip, the Mac's own decoder, 1080p at 60)
+      const PANEL = { "ps5-sound": true, "ps5-volume": 100, "ps5-smooth": true, "ps5-motion": false, "ps5-recovery": false, "ps5-ride-loss": false, "ps5-read-only": false, "ps5-quality": "1080", "ps5-fps": "60", "ps5-decode": "auto" };
+      for (const [id, best] of Object.entries(PANEL)) def[`#${id}`] = best;
       const scan = () => { for (let i = controls.length - 1; i >= 0; i--) if (!controls[i][1].isConnected) controls.splice(i, 1);
         for (const key of Object.keys(def)) {
         if ((def[key] !== null && typeof def[key] === "object") || OWN.includes(key) || /_key$/.test(key)) continue;
-        const c = document.getElementById(key) || document.getElementById(key.replace(/_/g, "-")) || document.querySelector(`aside [data-key="${key}"]`);
+        const c = key[0] === "#" ? document.getElementById(key.slice(1)) : document.getElementById(key) || document.getElementById(key.replace(/_/g, "-")) || document.querySelector(`aside [data-key="${key}"]`);
+        // (a list that has no such choice — the PS5 offers another set of sizes — has no "best" to go back to here)
+        if (c && c.tagName === "SELECT" && ![...c.options].some((o) => o.value === String(def[key]))) continue;
         if (!c || c.dataset.bqReset || !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName) || c.type === "password" || c.closest("#tab-basic, #tab-debug, .bq-quick-pop, header")) continue;
         c.dataset.bqReset = "1";
         const link = el("button", { class: "link bq-reset bq-reset-any", type: "button", text: t("Back to the best"), hidden: true });
