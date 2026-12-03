@@ -1019,6 +1019,12 @@ fn apple_warm_up(lang: String) {
     });
 }
 
+/// The settings as a new install has them (without secrets): what "Back to the best" beside a setting puts back.
+#[tauri::command]
+fn default_settings() -> serde_json::Value {
+    serde_json::to_value(vi_translator_core::config::Config::default().redacted()).unwrap_or_default()
+}
+
 /// System Settings at Language & Region, where Translation Languages are downloaded (macOS).
 #[tauri::command]
 fn open_translation_settings(webview: tauri::Webview) -> Result<(), String> {
@@ -2642,7 +2648,7 @@ fn main() {
         .plugin(hotkey::plugin())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState { cfg: cfg.clone(), shared: shared.clone(), saver: saver.clone(), memory: memory.clone(), update: update.clone() })
-        .invoke_handler(tauri::generate_handler![app_version, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, barqawi_news, open_barqawi_release, status_board, line_trace, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_ride_loss, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status, get_buttons, settings_schema, video_state, video_control, list_recordings, pick_video])
+        .invoke_handler(tauri::generate_handler![app_version, default_settings, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, barqawi_news, open_barqawi_release, status_board, line_trace, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_ride_loss, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status, get_buttons, settings_schema, video_state, video_control, list_recordings, pick_video])
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
                 let test = if updater::TEST_BUILD { " (test build · updates off)" } else { "" };

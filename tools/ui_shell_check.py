@@ -28,6 +28,7 @@ EXTRA = """
   ps5_status:()=>({signed_in:true,account_id:'AAAAAAAAAAA=',console:{name:'PS5-042',host:'192.168.1.20'},resolution:1080,high_bitrate:false,sound:true,volume:100,smooth:true,fps:60,motion:false,fast_recovery:false,ride_loss:false,motion_supported:true,motion_state:0,motion_ms:0,software_decode:false,read_only:false,hevc:false,decoder:'VideoToolbox',pin_wanted:null}),
   status_board:()=>[{id:'stream',level:'ok',why:'stream_ok',fix:null,detail:'VideoToolbox'},{id:'read',level:'ok',why:'read_ok',fix:null,detail:'42 ms'},{id:'translator',level:'bad',why:'apple_pack',fix:'apple_get',detail:'apple'},{id:'system',level:'warn',why:'memory_high',fix:null,detail:'1900 MB'}],
   line_trace:()=>[{area:'subtitles',en:'Where are you going?',ago_ms:1200,state:'waiting',steps:[{step:'asked',why:'',ms:0,after_ms:0}]},{area:'subtitles',en:'Lucia: I am good to go.',ago_ms:4200,state:'shown',steps:[{step:'asked'},{step:'answered',why:'claude',ms:640},{step:'shown'}]},{area:'instructions',en:'Press X to enter the veh',ago_ms:9000,state:'dropped',steps:[{step:'asked'},{step:'dropped',why:'replaced'}]},{area:'subtitles',en:'Get out of here!',ago_ms:15000,state:'dropped',steps:[{step:'asked'},{step:'dropped',why:'failed: HTTP 429 quota'}]}],
+  default_settings:()=>DEF,
   barqawi_news:()=>({version:'9.9.9',page:'https://github.com/abdullah7447otb-byte/vi-translator-test/releases/tag/barqawi-9.9.9'}),
  };
  window.__TAURI__.core.invoke=async(n,a)=>R[n]?R[n](a):inv(n,a);
@@ -113,6 +114,20 @@ with sync_playwright() as p:
     seen["drawer"] = pg.evaluate("document.getElementById('play-side').innerText + ' ' + document.getElementById('log-wrap').innerText")
     pg.evaluate("document.getElementById('bq-drawer-btn').click()"); pg.wait_for_timeout(300)
     if pg.evaluate(geo)[0] < v[2] - 2: fails.append("Play: the drawer did not close")
+    # "back to the best" beside the settings that have their own control: there, hidden at the best value, shown and
+    # working once the setting is changed
+    resets = pg.evaluate("window.BARQAWI.resets ? window.BARQAWI.resets() : []")
+    if len(resets) < 25: fails.append(f"'back to the best' is beside {len(resets)} settings only: {resets}")
+    pg.evaluate("document.querySelector('[data-mode=setup]').click()"); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelector('nav.rail [data-tab=show]').click()"); pg.wait_for_timeout(400)
+    probe = pg.evaluate("""(async()=>{
+      const box=[...document.querySelectorAll('input[type=checkbox]')].find(i=>i.closest('label')&&i.closest('label').nextElementSibling&&i.closest('label').nextElementSibling.classList.contains('bq-reset-any')&&i.closest('label').nextElementSibling.hidden&&!i.disabled&&i.offsetParent);
+      if(!box) return 'no checkbox with a reset';const link=box.closest('label').nextElementSibling;const was=box.checked;const hiddenBefore=link.hidden;
+      box.click();await new Promise(r=>setTimeout(r,200));const shown=!link.hidden;link.click();await new Promise(r=>setTimeout(r,200));
+      return (hiddenBefore&&shown&&box.checked===was&&link.hidden)?'ok':('before '+hiddenBefore+' shown '+shown+' back '+(box.checked===was)+' hidden '+link.hidden+' '+box.id)})()""")
+    if probe != "ok": fails.append(f"'back to the best': {probe}")
+    print("  'back to the best' beside:", len(resets), resets)
+    pg.evaluate("document.querySelector('[data-mode=play]').click()"); pg.wait_for_timeout(200)
     # every control has a name, and nothing the player reads is under 12 px
     small = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<11.5&&!e.closest('#tab-debug,.fps-badge,.stream-stats,#layer,#screen-layer')).map(e=>(e.id||e.className||e.tagName)+':'+getComputedStyle(e).fontSize+':'+e.textContent.trim().slice(0,24)).slice(0,8)""")
     if small: fails.append(f"text under 12 px: {small}")

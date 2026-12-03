@@ -361,6 +361,41 @@
       chips.querySelectorAll("label.switch").forEach((l) => { if (l.title && !l.querySelector(".bq-switch-help")) l.append(el("small", { class: "bq-switch-help muted", text: l.title })); });
     }
 
+    // "Back to the best" beside every setting that has a control of its own in the window and isn't at the value a
+    // new install has: the control is set back and told so, and its own code saves as if the player had done it
+    call("default_settings").then((def) => {
+      if (!def) return;
+      const same = (a, b) => (typeof a === "number" || typeof b === "number" ? Math.abs(Number(a) - Number(b)) < 1e-9 : String(a ?? "") === String(b ?? ""));
+      // (not what is the player's own and has no "best": the picture's source, the language, their glossary and
+      // notes, a shortcut, a device)
+      const OWN = ["window_title", "target_lang", "ui_lang", "glossary", "llm_notes", "overlay_window", "card_sound_input", "virtual_camera", "profile", "snap_hotkey", "obs_password", "openai_url", "openai_model", "libre_url", "dialect"];
+      const controls = [];
+      const scan = () => { for (let i = controls.length - 1; i >= 0; i--) if (!controls[i][1].isConnected) controls.splice(i, 1);
+        for (const key of Object.keys(def)) {
+        if ((def[key] !== null && typeof def[key] === "object") || OWN.includes(key) || /_key$/.test(key)) continue;
+        const c = document.getElementById(key) || document.getElementById(key.replace(/_/g, "-")) || document.querySelector(`aside [data-key="${key}"]`);
+        if (!c || c.dataset.bqReset || !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName) || c.type === "password" || c.closest("#tab-basic, #tab-debug, .bq-quick-pop, header")) continue;
+        c.dataset.bqReset = "1";
+        const link = el("button", { class: "link bq-reset bq-reset-any", type: "button", text: t("Back to the best"), hidden: true });
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (c.type === "checkbox") c.checked = !!def[key]; else c.value = String(def[key] ?? "");
+          for (const ev of ["input", "change"]) c.dispatchEvent(new Event(ev, { bubbles: true }));
+          sync();
+        });
+        (c.closest("label") || c).insertAdjacentElement("afterend", link);
+        controls.push([key, c, link]);
+      } };
+      const sync = () => { scan(); for (const [key, c, link] of controls) link.hidden = !c.isConnected || same(c.type === "checkbox" ? c.checked : c.value, c.type === "checkbox" ? !!def[key] : def[key]); };
+      sync();
+      // (pages drawn when they are opened, or drawn again after a change: their controls are found then)
+      document.addEventListener("change", () => setTimeout(sync, 60), true);
+      document.addEventListener("click", () => setTimeout(sync, 120), true);
+      const ever = new Set();
+      window.BARQAWI.resets = () => { controls.forEach(([k]) => ever.add(k)); return [...ever].sort(); };
+      setInterval(() => window.BARQAWI.resets(), 500);
+    });
+
     // on a Mac: what only works on Windows is not shown (the virtual camera: its switch did nothing here but say so)
     if (/Mac/.test(navigator.platform)) {
       const lab = document.getElementById("virtual_camera")?.closest("label");

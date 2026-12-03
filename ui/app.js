@@ -2271,6 +2271,8 @@ function renderItems(formId, list) {
         if (panel && $(panel)) $(panel).value = e.target.value;
       });
     } else continue;
+    // (named by its setting: "Back to the best" finds it, see barqawi.js)
+    f.querySelector("input, select").dataset.key = it.key;
     form.appendChild(f);
   }
 }
