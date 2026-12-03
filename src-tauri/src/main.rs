@@ -1489,9 +1489,11 @@ fn net_json() -> serde_json::Value {
 }
 
 /// What the player can do about the Mac's network now (none when all is well), for the play view.
+/// (Off the window's own thread: the system's commands behind it can take seconds on a busy Mac, and the window
+/// stood still meanwhile.)
 #[tauri::command]
-fn network_advice() -> Vec<&'static str> {
-    net_check::advice(&net_check::now())
+async fn network_advice() -> Vec<&'static str> {
+    tauri::async_runtime::spawn_blocking(|| net_check::advice(&net_check::now())).await.unwrap_or_default()
 }
 
 #[tauri::command]

@@ -246,6 +246,10 @@ typedef struct
 	ChiakiSession session;
 	VitPsCallbacks cb;
 	ChiakiControllerState controller;
+	/* the PS5 said the session is over (CHIAKI_EVENT_QUIT): nothing more is asked of it. Set once, on the session's
+	 * own thread; read by the app's. Before, the controller's state, a whole-picture request or a lost-frame report
+	 * went on being sent into a session whose connection was already taken down. */
+	volatile int ended;
 } Session;
 
 static void event_cb(ChiakiEvent *event, void *user)
@@ -264,6 +268,7 @@ static void event_cb(ChiakiEvent *event, void *user)
 		case CHIAKI_EVENT_QUIT:
 		{
 			const char *why = event->quit.reason_str ? event->quit.reason_str : chiaki_quit_reason_string(event->quit.reason);
+			s->ended = 1;
 			s->cb.event(VIT_EVENT_QUIT, chiaki_quit_reason_is_error(event->quit.reason) ? 1 : 0, why, s->cb.user);
 			break;
 		}
@@ -368,7 +373,7 @@ void *vit_session_start(const char *host, const char regist_key[16], const uint8
 void vit_session_controller(void *session, uint32_t buttons, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry)
 {
 	Session *s = session;
-	if(!s)
+	if(!s || s->ended)
 		return;
 	s->controller.buttons = buttons;
 	s->controller.l2_state = l2;
@@ -383,21 +388,21 @@ void vit_session_controller(void *session, uint32_t buttons, uint8_t l2, uint8_t
 void vit_session_login_pin(void *session, const char *pin)
 {
 	Session *s = session;
-	if(s && pin)
+	if(s && pin && !s->ended)
 		chiaki_session_set_login_pin(&s->session, (const uint8_t *)pin, strlen(pin));
 }
 
 void vit_session_request_idr(void *session)
 {
 	Session *s = session;
-	if(s)
+	if(s && !s->ended)
 		chiaki_session_request_idr(&s->session);
 }
 
 void vit_session_report_corrupt(void *session, int start, int end)
 {
 	Session *s = session;
-	if(s && start >= 0 && end >= start)
+	if(s && !s->ended && start >= 0 && end >= start)
 		stream_connection_send_corrupt_frame(&s->session.stream_connection, (ChiakiSeqNum16)start, (ChiakiSeqNum16)end);
 }
 
