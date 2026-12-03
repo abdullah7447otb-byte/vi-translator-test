@@ -162,9 +162,12 @@
         const box = { x: x0, y: s.y0 - pad, w: x1 - x0, h: h + 2 * pad };
         const bg = f.median(box, { step_x: 2, step_y: 2, exclude: [s.x0 - 1, s.y0 - 1, s.x1 + 1, s.y1 + 1] });
         if (!bg) continue;
+        // (its letters' own colour: a value the game writes pale — "NONE", greyed out — was drawn in full white,
+        // the brightest thing on the card)
+        const fg = f.contrast({ x: s.x0, y: s.y0, w: s.x1 - s.x0, h: s.y1 - s.y0 }, bg, 0.15) || { r: 255, g: 255, b: 255 };
         menu.push({
           en, ar, fixed: true, icons: [], lines: 1,
-          rect: f.box(box.x, box.y, box.w, box.h), bg: hex(bg), fg: "#ffffff",
+          rect: f.box(box.x, box.y, box.w, box.h), bg: hex(bg), fg: hex(fg),
           line_h: h / f.h, size: 1.25, font: "title", weight: 700, align: isName ? "left" : "right", wrap: "no",
           item: false, right: !isName, missed: 0,
         });
