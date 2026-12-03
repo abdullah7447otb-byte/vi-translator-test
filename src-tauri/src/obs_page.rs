@@ -209,18 +209,38 @@ pub(crate) fn serve_asset(app: &AppHandle, s: TcpStream, path: &str) {
 /// The port the picture is served from could not be opened at start (another program has it).
 pub static PORT_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The port the picture is really served from (0 until it is open): the one in the settings, or the first free
+/// one of the few after it when another program has that one.
+pub static PORT_USED: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+const PORTS_TRIED: u16 = 5;
+
+/// The first port from `port` on that can be opened on this computer alone, with its number.
+pub fn first_free(port: u16) -> Option<(TcpListener, u16)> {
+    (0..PORTS_TRIED).filter_map(|i| port.checked_add(i)).find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok().map(|l| (l, p)))
+}
+
+/// The port to ask the picture of: the one in use once the page is up, the settings' until then.
+pub fn port_in_use(wanted: u16) -> u16 {
+    match PORT_USED.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => wanted,
+        p => p,
+    }
+}
+
 pub fn run(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared>) {
-    let port = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).obs_page_port;
-    let listener = match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(l) => l,
-        Err(e) => {
-            // (the PS5's picture and the OBS page are served from this port: taken by another program — or a second
-            // Barqawi left open — the window stayed black with nothing said. Said now: the status light, see board.rs)
-            vi_translator_core::vlog!("OBS page: port {port} unavailable: {e}");
-            PORT_BUSY.store(true, std::sync::atomic::Ordering::Relaxed);
-            return;
-        }
+    let wanted = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).obs_page_port;
+    // (the PS5's picture and the OBS page are served from this port: taken by another program — or a second
+    // Barqawi left open — the window stayed black with nothing said. Now the next free port is taken, and the window
+    // told which; with none of them free, the status light says so, see board.rs)
+    let Some((listener, port)) = first_free(wanted) else {
+        vi_translator_core::vlog!("OBS page: port {wanted} and the {} after it are all taken", PORTS_TRIED - 1);
+        PORT_BUSY.store(true, std::sync::atomic::Ordering::Relaxed);
+        return;
     };
+    if port != wanted {
+        vi_translator_core::vlog!("OBS page: port {wanted} is taken; serving on {port}");
+    }
+    PORT_USED.store(port, std::sync::atomic::Ordering::Relaxed);
     static ACTIVE: AtomicUsize = AtomicUsize::new(0);
     for s in listener.incoming().flatten() {
         // (too many at once: the newest waits for nothing, it's closed)
@@ -235,6 +255,25 @@ pub fn run(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared>) {
 
 #[cfg(test)]
 mod tests {
+    /// The picture's port taken by another program: the next free one is used, and with every one of them taken
+    /// there is none (the status light then says so).
+    #[test]
+    fn the_next_free_port_when_the_first_is_taken() {
+        // (a port the system picks, so the test never meets a port in real use)
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let taken = held.local_addr().unwrap().port();
+        if taken > u16::MAX - 8 {
+            return;
+        }
+        let (other, port) = super::first_free(taken).expect("a free port after the taken one");
+        assert!(port > taken && port < taken + super::PORTS_TRIED, "{taken} taken, {port} opened");
+        drop(other);
+        assert_eq!(super::port_in_use(taken), match super::PORT_USED.load(std::sync::atomic::Ordering::Relaxed) { 0 => taken, p => p });
+        let (again, same) = super::first_free(port).expect("free again");
+        assert_eq!(same, port);
+        drop(again);
+    }
+
     use super::*;
 
     fn request(raw: &[u8]) -> Option<Request> {

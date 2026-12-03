@@ -1224,7 +1224,7 @@ fn preview_loop(app: AppHandle, cfg: Arc<Mutex<Config>>, shared: Arc<Shared>) {
             shared.preview_paused.store(!visible, std::sync::atomic::Ordering::Relaxed);
             let frame = shared.latest();
             let status = shared.stall.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone().unwrap_or_else(|| shared.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone());
-            let port = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).obs_page_port;
+            let port = obs_page::port_in_use(cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).obs_page_port);
             let (w, h) = frame.as_ref().map(|f| (f.w, f.h)).unwrap_or((0, 0));
             let _ = app.emit_to(
                 "main",

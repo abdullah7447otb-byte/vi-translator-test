@@ -1081,8 +1081,16 @@ function ps5Linked(s) {
 function renderObs() {
   $("obs_port").value = cfg.obs_port;
   $("obs_password").value = cfg.obs_password;
-  $("obs-url").value = `http://127.0.0.1:${cfg.obs_page_port}/obs`;
+  // (the port really in use: the next free one when another program had the settings' — said under the address)
+  const port = pagePort || cfg.obs_page_port;
+  $("obs-url").value = `http://127.0.0.1:${port}/obs`;
+  let note = $("obs-port-note");
+  if (!note) { note = document.createElement("p"); note.id = "obs-port-note"; note.className = "muted small"; $("obs-url").closest(".row, div, p").insertAdjacentElement("afterend", note); }
+  note.hidden = port === cfg.obs_page_port;
+  note.textContent = note.hidden ? "" : t("Port {wanted} is used by another program, so Barqawi is using {port}. Use this address in OBS.", { wanted: cfg.obs_page_port, port });
 }
+// The port the app's own page (the picture, the OBS page) is served from, once a frame event has said (0: not yet).
+let pagePort = 0;
 $("obs_port").addEventListener("input", (e) => {
   const v = parseInt(e.target.value, 10);
   cfg.obs_port = v >= 1 && v <= 65535 ? v : 4455;
@@ -3792,6 +3800,8 @@ async function pullPreview(url, run) {
 }
 listen("frame", (e) => {
   const f = { ...e.payload, status: I18N.tMsg(e.payload.status) };
+  const at = /:(\d+)\//.exec(f.preview_url || "");
+  if (at && +at[1] !== pagePort) { pagePort = +at[1]; try { renderObs(); } catch {} }
   // (the performance mode lowered the rates: say so, with what they are now)
   if (f.load > 0 && f.status) f.status += " · " + t("Lighter load: reading {r}/s, picture {p}/s", { r: f.read_fps, p: f.preview_fps });
   const pill = $("status");
