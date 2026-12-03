@@ -366,6 +366,8 @@ struct AreaState {
     candidate_lines: Vec<String>,
     current_lines: Vec<String>,
     candidate_since: Option<Instant>,
+    /// the area's last three readings, newest last (see `near_swap_ok`)
+    recent_reads: std::collections::VecDeque<String>,
     current: String,
     last_seen: Option<Instant>,
     /// translation-job seq of the English line now on screen (0 = none)
@@ -481,6 +483,25 @@ pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
         && !ocr::mostly_capitals(line)
         && ocr::looks_like_words(line)
         && crate::english::word_share(&plain) >= LEARN_WORDS
+}
+
+/// Two readings that are one line read two ways: not alike enough to pass for the same text (`ocr::similar`),
+/// yet the same speaker and within a few letters of each other — a word read wrong, a word missed.
+pub fn near_reading(a: &str, b: &str) -> bool {
+    let norm = |l: &str| l.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+    let (x, y) = (norm(a), norm(b));
+    let (nx, ny) = (x.chars().count(), y.chars().count());
+    if x == y || nx.min(ny) < 8 || nx.abs_diff(ny) > nx.max(ny) / 4 {
+        return false;
+    }
+    edit_distance(&x, &y) <= (nx.max(ny) / 5).max(3)
+}
+
+/// Whether a near reading of the line up may take its place: at once when the memory knows it; else after
+/// `NEAR_HOLD` and with most of the last three readings saying it — all three when the memory knows the line up.
+pub const NEAR_HOLD: Duration = Duration::from_millis(300);
+pub fn near_swap_ok(known: bool, up_known: bool, held: Duration, votes: usize) -> bool {
+    known || (held >= NEAR_HOLD && votes >= if up_known { 3 } else { 2 })
 }
 
 /// What a menu's row is shown among, for the language models: the screen's name and up to three rows on each
@@ -2804,6 +2825,12 @@ impl Reader {
                     } else if fresh {
                         st.candidate_reads = st.candidate_reads.saturating_add(1);
                     }
+                    // (this pass's reading among the last three: a reading of an unchanged picture counts, the
+                    // reader would say the same again)
+                    st.recent_reads.push_back(st.candidate.clone());
+                    while st.recent_reads.len() > 3 {
+                        st.recent_reads.pop_front();
+                    }
                     // A line the translation memory already knows needn't wait to settle: show it on
                     // first sight. Other lines wait `stable_ms` so a half-faded frame isn't translated.
                     // (on any reading of it, not only a clean first one: over bright ground the junk readings
@@ -2910,7 +2937,17 @@ impl Reader {
                             let now_h = hs.get(hs.len() / 2).map_or(0.0, |&h| h as f64 / fh as f64);
                             now_h > 0.0 && (now_h / tb[3] - 1.0).abs() > SIZE_DRIFT
                         });
-                    if allowed && (((known || settled) && (back || !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines))) || recolor || resized) {
+                    // (a reading near the line up — a word of it read wrong — replaces it only when the memory knows
+                    // it, or it has held 300 ms and most of the last three readings say it; a line the memory
+                    // knows is left for an unknown near reading only when all three do. One wrong reading between
+                    // right ones changed the Arabic, and its translation was kept)
+                    let near_blocked = !st.current.is_empty() && !st.current_ended && !back && near_reading(&st.candidate, &st.current) && {
+                        let votes = st.recent_reads.iter().filter(|r| ocr::similar(r, &st.candidate) || **r == st.candidate).count();
+                        let held = st.candidate_since.map_or(Duration::ZERO, |t| now.saturating_duration_since(t));
+                        let up_known = ctx.memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).knows(&st.current);
+                        !near_swap_ok(known, up_known, held, votes)
+                    };
+                    if allowed && (((known || settled) && !near_blocked && (back || !same_text(&st.candidate, &st.candidate_lines, &st.current, &st.current_lines))) || recolor || resized) {
                         // Stable new text: translate it once. Colours are measured now (and again for a
                         // moment if there were none: see `colors_until`).
                         let prev_lines = std::mem::take(&mut st.current_lines);
@@ -4373,6 +4410,15 @@ mod stale_line_tests {
         for l in ["I'm going to the", "I'm going to the store.", "Jason: Wait, what", "Jason: Wait, what are you doing?", "No.", "No. Not again."] {
             seen.note(l);
         }
+        // a displayed line and a reading near it: one wrong reading among right ones never replaces it
+        let (up, wrong) = ("Jason: We need to get out of here right now.", "Jason: We need to get cut of here night now.");
+        assert!(near_reading(wrong, up) && !near_reading(up, up) && !near_reading("Jason: Where are you going?", up) && !near_reading("Go now!", "Go, go!"));
+        let ms = Duration::from_millis;
+        assert!(!near_swap_ok(false, false, ms(80), 1), "read once, 80 ms: what swapped the line before");
+        assert!(!near_swap_ok(false, false, ms(400), 1) && !near_swap_ok(false, false, ms(200), 2));
+        assert!(near_swap_ok(false, false, ms(300), 2), "held, and two of the last three readings");
+        assert!(!near_swap_ok(false, true, ms(300), 2) && near_swap_ok(false, true, ms(300), 3), "the reading the memory knows is preferred");
+        assert!(near_swap_ok(true, true, ms(0), 1), "a reading the memory knows goes up at once");
         // a menu's row goes to the language models with the rows beside it
         let rows: Vec<String> = ["Brakes", "Engine", "Back", "", "Exit"].map(String::from).to_vec();
         let got = row_context("mods/Upgrades", &rows, "Back").expect("context");
