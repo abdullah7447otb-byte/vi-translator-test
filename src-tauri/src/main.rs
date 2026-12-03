@@ -31,6 +31,7 @@ mod probe;
 mod dev_debug;
 mod lan;
 mod updater;
+mod barqawi_news;
 mod vcam;
 // Xbox remote play in a window of the app (Microsoft's web player)
 mod xbox;
@@ -360,6 +361,24 @@ fn has_offline() -> bool {
 #[tauri::command]
 fn update_status(state: tauri::State<AppState>) -> Option<updater::Update> {
     state.update.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+}
+
+/// A newer Barqawi among Barqawi's own releases, if there is one (asked once; see barqawi_news.rs).
+#[tauri::command]
+async fn barqawi_news(webview: tauri::Webview) -> Result<Option<barqawi_news::News>, String> {
+    main_only(&webview)?;
+    tauri::async_runtime::spawn_blocking(|| barqawi_news::check(env!("CARGO_PKG_VERSION"))).await.map_err(|e| e.to_string())
+}
+
+/// The page of a newer Barqawi opened in the browser: one of Barqawi's own releases only.
+#[tauri::command]
+fn open_barqawi_release(webview: tauri::Webview, page: String) -> Result<(), String> {
+    main_only(&webview)?;
+    if !page.starts_with("https://github.com/abdullah7447otb-byte/vi-translator-test/releases/") {
+        return Err("not a Barqawi release".into());
+    }
+    let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(opener).arg(&page).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Download and check the newer version, put it in place and restart into it.
@@ -2565,7 +2584,7 @@ fn main() {
         .plugin(hotkey::plugin())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState { cfg: cfg.clone(), shared: shared.clone(), saver: saver.clone(), memory: memory.clone(), update: update.clone() })
-        .invoke_handler(tauri::generate_handler![app_version, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_ride_loss, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status, get_buttons, settings_schema, video_state, video_control, list_recordings, pick_video])
+        .invoke_handler(tauri::generate_handler![app_version, glossary_built_in, network_advice, dev_build, dev_report, has_offline, memory_line, recent_lines, correct_line, health_status, set_check_mode, area_debug, check_report, export_srt, memory_probe, get_phone, update_status, install_update, barqawi_news, open_barqawi_release, lan_info, open_lan_page, find_tvs, connect_tv, list_tvs, remove_tv, list_langs, list_sources, window_still, find_picture, vcam_status, sound_inputs, sound_status, set_snap_hotkey, back_to_game, get_config, save_config, page_options, list_windows, list_screens, list_fonts, get_screen, frame_saver_status, open_frames_folder, open_log_folder, open_screen_recording_settings, save_preview, open_previews_folder, take_snapshot, save_snapshot_render, open_snapshots_folder, perf_status, test_llm_server, apple_status, open_translation_settings, memory_status, memory_clear, open_xbox, ps5_status, ps5_sign_in, ps5_browser_sign_in, ps5_login_url, ps5_sign_in_address, ps5_set_account, ps5_wake, ps5_set_sound, ps5_set_smooth, ps5_set_motion, ps5_set_fast_recovery, ps5_set_ride_loss, ps5_set_decode, ps5_set_hevc, ps5_set_read_only, ps5_set_resolution, ps5_set_fps, ps5_sign_out, ps5_find, ps5_link, ps5_forget, ps5_login_pin, set_tv_on, xbox_cancel_sign_in, xbox_choose, xbox_consoles, xbox_forget_console, xbox_open_link, xbox_set_controllers, xbox_set_sound, xbox_sign_in, xbox_sign_out, xbox_status, get_buttons, settings_schema, video_state, video_control, list_recordings, pick_video])
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
                 let test = if updater::TEST_BUILD { " (test build · updates off)" } else { "" };

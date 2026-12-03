@@ -562,13 +562,14 @@ function vitPaint(f, r, bg, reach) {
 })();
 
 
-/** "S1.000 - S2.2OO" -> "$1,000 - $2,200": a figure's reading slips put right; words left as they are. */
+/** "S1.000 - S2.2OO" -> "$1,000 - $2,200": a figure of money's reading slips put right — one that starts with the
+ *  dollar sign, or with an "S" read for it before a figure with its thousands' mark. Words and other figures are left
+ *  as they are: a model's name, "S10", is no price. */
 function vitMoney(t) {
   return String(t).split(/(\s+)/).map((w) => {
-    if (!/\d/.test(w) || !/^[S$]?[\dOoIl.,]+$/.test(w) || !/^[S$]?\d/.test(w.replace(/[OoIl]/g, "0"))) return w;
-    let v = w.replace(/^S(?=[\dOoIl])/, "$").replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
-    if (v[0] === "$") v = v.replace(/\.(?=\d{3}(?:\D|$))/g, ",");
-    return v;
+    if (!/^[S$][\dOoIl.,]+$/.test(w) || !/\d/.test(w)) return w;
+    if (w[0] === "S" && !/[.,][\dOoIl]{3}/.test(w)) return w;
+    return "$" + w.slice(1).replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace(/\.(?=\d{3}(?:\D|$))/g, ",");
   }).join("");
 }
 

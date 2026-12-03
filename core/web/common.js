@@ -1560,6 +1560,8 @@ window.AS = (() => {
     renderScreen(root, L && L.buttons && L.buttons.length ? L : null, [], opts);
   }
 
+  // (when each card still waiting for its sentence was first seen: see `cardWaits`)
+  const CARD_SEEN = new Map();
   function renderScreen(root, L, reasonSegs, opts) {
     root.innerHTML = "";
     if (!L) return;
@@ -1602,6 +1604,16 @@ window.AS = (() => {
     // (each colour of its ground, a gradient's too, at 97 % at least: its shading kept)
     const solidBg = (css, fallback) => !css ? fallback
       : css.replace(/rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/g, (_, r, g, b, a) => `rgba(${r}, ${g}, ${b}, ${Math.max(0.97, +a)})`);
+    // A card whose sentence has no translation yet is held — for a moment: a translator that never answers (no key,
+    // an answer turned down) must not keep the card's translated name and rows away for good. After that it is
+    // drawn with the game's own sentence.
+    const cardWaits = (c) => {
+      if (!c.text_en || c.text_ar) return false;
+      const k = `${c.title_en}\u0001${c.text_en}`, now = Date.now();
+      for (const [key, at] of CARD_SEEN) if (now - at > 60000) CARD_SEEN.delete(key);
+      if (!CARD_SEEN.has(k)) CARD_SEEN.set(k, now);
+      return now - CARD_SEEN.get(k) < 2500;
+    };
     const cardInPlace = (card, c) => Object.assign(card.style, {
       left: `${c.rect.x * W}px`, top: `${c.rect.y * H}px`, bottom: "auto", minHeight: `${c.rect.h * H}px`,
       background: solidBg(c.bg, "rgba(18, 17, 32, 0.97)"), backdropFilter: "blur(14px)", webkitBackdropFilter: "blur(14px)",
@@ -1612,7 +1624,7 @@ window.AS = (() => {
       if (!(c.title_ar && !c.title_fixed) && !c.text_ar && !c.head_ar && !(c.title_ar && !c.text_en && !c.head_en)) return;
       // (its sentence still on its way: not a card with a name and the English under it, or nothing under it, for the
       // moment the translator takes — the game's own card is there to read until the whole of it is ready)
-      if (c.text_en && !c.text_ar) return;
+      if (cardWaits(c)) return;
       const gap = Math.max(2, H * 0.004);
       const th = c.title_h * H, xh = (c.text_h || c.title_h) * H, hh = (c.head_h || c.text_h || c.title_h) * H;
       const rh = (c.rows_h || c.head_h || c.text_h || c.title_h) * H;
@@ -1851,7 +1863,7 @@ window.AS = (() => {
       if (!c.title_ar && !c.text_ar) continue;
       // (in its place it hides the game's sentence: drawn only once the sentence is translated too)
       // (beside it too: a title with no sentence under it yet isn't the card)
-      if (c.text_en && !c.text_ar) continue;
+      if (cardWaits(c)) continue;
       const th = c.title_h * H, xh = (c.text_h || c.title_h) * H;
       const pad = xh * 0.7;
       const card = mk({

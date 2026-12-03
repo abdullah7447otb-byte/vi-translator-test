@@ -3536,6 +3536,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
     const LATER: usize = 30;
     let mut later_q = std::collections::VecDeque::<Job>::new();
     let mut seen_lines = SeenLines::default();
+    let mut last_line = Instant::now();
     loop {
         if lines_q.is_empty() && menu_q.is_empty() {
             // (with lines to do later, only a look at what has come; else a wait for it)
@@ -3548,6 +3549,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 Ok(j) if j.area == MENU_TEXT => menu_q.push_back(j),
                 Ok(j) => {
                     seen_lines.note(&j.en);
+                    last_line = Instant::now();
                     lines_q.push_back(j)
                 }
                 Err(true) => return,
@@ -3559,6 +3561,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 menu_q.push_back(j);
             } else {
                 seen_lines.note(&j.en);
+                last_line = Instant::now();
                 lines_q.push_back(j);
             }
         }
@@ -3573,8 +3576,11 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             None => match later_q.pop_back() {
                 Some(j) => (j, true),
                 None => {
-                    // (nothing waits: a remembered line the chosen translator would do better, done again)
-                    if anew_waiting() {
+                    // (nothing waits: a remembered line the chosen translator would do better, done again — not in
+                    // the middle of a conversation, where the next subtitle would wait behind it)
+                    if anew_waiting() && last_line.elapsed() < Duration::from_secs(4) {
+                        std::thread::sleep(Duration::from_millis(60));
+                    } else if anew_waiting() {
                         let c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
                         let status_sink = sink.clone();
                         translate_anew(&mut tr, &c, &memory, &move |s: String| status_sink.emit("status-msg", serde_json::Value::String(s)));
@@ -3651,7 +3657,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 // spent, the pack not installed — is not asked three times for every line)
                 let passing = r.0.as_ref().err().is_some_and(|e| {
                     let m = format!("{e:#}").to_lowercase();
-                    !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than"].iter().any(|w| m.contains(w))
+                    !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than", "a note", "cut short"].iter().any(|w| m.contains(w))
                 });
                 if r.0.is_ok() || !still || !passing {
                     break;
@@ -3788,6 +3794,8 @@ fn translate_spoken(
     phrases: &[(String, String)],
     status: &dyn Fn(String),
 ) -> (anyhow::Result<translate::Segments>, bool) {
+    // (nobody yet: the last line's speaker isn't this line's cues')
+    tr.set_speaker(None);
     // "[laughs]": the sound cues off first (each translated on its own), back where they were at the end
     if let Some((cues, clean)) = speaker::take_cues(en) {
         let shown: Vec<String> = cues
@@ -3827,6 +3835,13 @@ fn translate_spoken(
     let named = speaker::split(en, phrases).or_else(|| plain_speaker(memory, c, en));
     // (who says it, for the translator: a woman's line in a woman's words)
     tr.set_speaker(named.as_ref().map(|(name, _, _)| name.as_str()));
+    // (the sentence and what's shown for it, the memory's too, are the next lines' context — said here, once, for
+    // the sentence alone: not its cues, its "In Spanish:" tag or its speaker's name, each translated on its own)
+    let heard = |tr: &mut Translator, said: &str, r: &anyhow::Result<translate::Segments>| {
+        if let Ok(segs) = r {
+            tr.heard(said, &segs.iter().filter(|s| !s.1.as_deref().is_some_and(|c| c.starts_with("icon:"))).map(|s| s.0.as_str()).collect::<String>());
+        }
+    };
     let (line, phrases) = match &named {
         Some((name, _, rest)) => (*rest, speaker::phrases_without(phrases, name)),
         None => (en, phrases.to_vec()),
@@ -3835,6 +3850,8 @@ fn translate_spoken(
     let (result, hit) = match speaker::language_tag(line) {
         Some((language, sentence)) => {
             let (result, hit) = translate_line(tr, c, memory, sentence, icons, &phrases, status);
+            heard(tr, sentence, &result);
+            tr.set_speaker(None);
             let tag = speaker::language_in(&c.target_lang, &language).or_else(|| {
                 let (r, _) = translate_line(tr, c, memory, &format!("In {language}:"), &[], &[], status);
                 r.ok().map(|segs| segs.iter().map(|s| s.0.as_str()).collect::<String>())
@@ -3844,8 +3861,14 @@ fn translate_spoken(
                 None => (result, hit),
             }
         }
-        None => translate_line(tr, c, memory, line, icons, &phrases, status),
+        None => {
+            let r = translate_line(tr, c, memory, line, icons, &phrases, status);
+            heard(tr, line, &r.0);
+            r
+        }
     };
+    // (its name, a role's, is translated as nobody's line)
+    tr.set_speaker(None);
     let Some((name, color, _)) = named else { return (result, hit) };
     let mut reviewed = reviewed_name(memory, c, &name);
     // a role ("Cop:") is translated; outside Arabic, by the translator when no reviewed line has it
@@ -3897,7 +3920,9 @@ fn translate_line(
         if m.lang() != c.target_lang {
             None
         } else if fem {
-            m.get_fem(en, icons, phrases).or_else(|| m.get(en, icons, phrases).filter(|(_, src)| crate::memory::trusted(src) || src == "phrasebook"))
+            // (a line a person checked or corrected first, whoever says it: a machine's line as a woman's never
+            // stands over the player's own correction)
+            m.get(en, icons, phrases).filter(|(_, src)| crate::memory::trusted(src) || src == "phrasebook").or_else(|| m.get_fem(en, icons, phrases))
         } else {
             m.get(en, icons, phrases)
         }
@@ -3918,11 +3943,13 @@ fn translate_line(
     // (no wait), and asked anew when the translator has nothing else to do — the next time it shows, it's the
     // chosen translator's, in the chosen dialect. Before, a remembered line was never translated again,
     // whatever was changed in Settings.
+    // (a spoken line, remembered under its very words: a near reading of another line isn't asked for, each of
+    // its misreadings a paid line of its own; a menu's or the phone's text was asked with its screen round it)
     if let Some((_, src)) = &remembered {
-        if !crate::memory::trusted(src) && src != "phrasebook" {
+        if tr.spoken() && !crate::memory::trusted(src) && src != "phrasebook" {
             let made = memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).made(en, fem);
             if made.is_some_and(|(src, dialect)| stale_line(c, &src, &dialect)) {
-                ask_anew(en, icons, phrases, fem);
+                ask_anew(en, icons, phrases, fem.then(|| tr.speaker().unwrap_or("Lucia").to_string()), &c.target_lang);
             }
         }
     }
@@ -3935,7 +3962,10 @@ fn translate_line(
             } else {
                 segs
             };
-            Ok(translate::polite(&c.target_lang, tr.recolor(c, segs, phrases, status)))
+            let segs = tr.recolor(c, segs, phrases, status);
+            // (Apple failing on a highlighted word's lookup says nothing of the next line's translation)
+            let _ = tr.take_fell_back();
+            Ok(translate::polite(&c.target_lang, segs))
         }
         None => tr.translate(c, en, phrases, icons, status),
     };
@@ -3946,16 +3976,14 @@ fn translate_line(
         // (not one that lost a term that must stay, like GTA+: it would be turned down when reused)
         // (not the offline model's answer when Apple's translator failed on the line: kept as Apple's, it was
         // never asked of Apple again)
+        // (as the offline model's, which it is: shown at once the next time, and made again by Apple once Apple
+        // answers — see `stale_line`)
         let fell_back = tr.take_fell_back();
-        if !fell_back && m.lang() == c.target_lang && translate::keeps_terms(en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
+        if m.lang() == c.target_lang && translate::keeps_terms(en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
             let book = phrasebook::find(&c.game(), &c.target_lang, en, icons).is_some();
-            let source = if book { "phrasebook" } else { c.engine.as_str() };
+            let source = if book { "phrasebook" } else if fell_back { "local" } else { c.engine.as_str() };
             m.put_as(en, segs, source, made_dialect(c), fem && !book);
         }
-    }
-    // (a spoken line and what's shown for it, the memory's too: the next lines' context)
-    if let Ok(segs) = &result {
-        tr.heard(en, &segs.iter().filter(|s| !s.1.as_deref().is_some_and(|c| c.starts_with("icon:"))).map(|s| s.0.as_str()).collect::<String>());
     }
     (result, hit)
 }
@@ -3998,15 +4026,15 @@ fn made_dialect(c: &Config) -> &str {
 }
 
 /// A remembered machine translation the translator chosen now would do better: made by a weaker one, or (the
-/// language models) in another dialect than the chosen one. A line from before dialects were kept was made
-/// in the default, Standard Arabic.
+/// language models) in another dialect than the chosen one, when the dialect it was made in is known.
 fn stale_line(c: &Config, source: &str, dialect: &str) -> bool {
     if c.engine == "memory" {
         return false;
     }
     let (was, now) = (crate::memory::rank(source), crate::memory::rank(&c.engine));
-    let made_in = if dialect.is_empty() { "msa" } else { dialect };
-    was < now || (was == now && translate::is_llm(source) && !made_dialect(c).is_empty() && made_in != made_dialect(c))
+    // (a line from before dialects were kept may well be in the chosen one already — a player long on Saudi has a
+    // memory full of them: not bought again on a guess)
+    was < now || (was == now && translate::is_llm(source) && !made_dialect(c).is_empty() && !dialect.is_empty() && dialect != made_dialect(c))
 }
 
 /// A line to translate again when the translator is free (see `stale_line`): its text, icons, colours, and
@@ -4015,22 +4043,25 @@ struct Anew {
     en: String,
     icons: Vec<String>,
     phrases: Vec<(String, String)>,
-    fem: bool,
+    /// the woman who says it, when one does
+    woman: Option<String>,
+    /// the language it was remembered in
+    lang: String,
 }
 static ANEW: Mutex<(std::collections::VecDeque<Anew>, Option<std::collections::HashSet<String>>)> = Mutex::new((std::collections::VecDeque::new(), None));
 const ANEW_MOST: usize = 200;
 
 /// Once a session for a line: asked again and still not better (the same words, a translator that fails),
 /// it isn't asked for ever.
-fn ask_anew(en: &str, icons: &[String], phrases: &[(String, String)], fem: bool) {
+fn ask_anew(en: &str, icons: &[String], phrases: &[(String, String)], woman: Option<String>, lang: &str) {
     let mut q = ANEW.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = format!("{}{}", memory::key_of(en), if fem { memory::FEM } else { "" });
+    let key = format!("{lang} {}{}", memory::key_of(en), if woman.is_some() { memory::FEM } else { "" });
     let (queue, asked) = &mut *q;
     let asked = asked.get_or_insert_with(Default::default);
     if asked.len() > 20_000 || !asked.insert(key) {
         return;
     }
-    queue.push_back(Anew { en: en.to_string(), icons: icons.to_vec(), phrases: phrases.to_vec(), fem });
+    queue.push_back(Anew { en: en.to_string(), icons: icons.to_vec(), phrases: phrases.to_vec(), woman, lang: lang.to_string() });
     while queue.len() > ANEW_MOST {
         queue.pop_front();
     }
@@ -4043,13 +4074,23 @@ fn anew_waiting() -> bool {
 /// One waiting line translated again, into the memory only (what's on screen stays as it is).
 fn translate_anew(tr: &mut Translator, c: &Config, memory: &Arc<Mutex<memory::Memory>>, status: &dyn Fn(String)) {
     let Some(a) = ANEW.lock().unwrap_or_else(std::sync::PoisonError::into_inner).0.pop_back() else { return };
-    // (on its own, out of its conversation; as a woman's when it was one's)
-    let got = tr.translate_alone(c, &a.en, &a.phrases, &a.icons, a.fem.then_some("Woman"), status);
+    // (remembered in another language than the one in use now: not this memory's line)
+    if a.lang != c.target_lang {
+        return;
+    }
+    // (on its own, out of its conversation; as its speaker's when a woman said it)
+    let got = tr.translate_alone(c, &a.en, &a.phrases, &a.icons, a.woman.as_deref(), status);
     let fell_back = tr.take_fell_back();
-    if let (Ok(segs), false) = (got, fell_back) {
+    // (Apple not answering — its language not downloaded, its helper down: the rest would only run the offline
+    // model again for lines it already made. Asked again another session)
+    if fell_back || got.is_err() {
+        ANEW.lock().unwrap_or_else(std::sync::PoisonError::into_inner).0.clear();
+        return;
+    }
+    if let Ok(segs) = got {
         let mut m = memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if m.lang() == c.target_lang && translate::keeps_terms(&a.en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
-            m.put_as(&a.en, &segs, c.engine.as_str(), made_dialect(c), a.fem);
+            m.put_as(&a.en, &segs, c.engine.as_str(), made_dialect(c), a.woman.is_some());
         }
     }
 }
@@ -4229,7 +4270,13 @@ mod stale_line_tests {
         let a = "There's a stash of pills somewhere in the Lost Vista trailer park.";
         assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer parк."));
         assert!(same_text_read(a, "Theres a stash of pills somewhere in the Lost Vista trailer park"));
-        assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer pork."));
+        assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer parx."));
+        // a letter that makes another word is another text
+        assert!(!same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer pork."));
+        assert!(!same_text_read("Ride the bike to the safehouse.", "Hide the bike to the safehouse."));
+        assert!(!same_text_read("Walk to the marker on the map.", "Talk to the marker on the map."));
+        assert!(!same_text_read("Select a male character model", "Select a female character model"));
+        assert!(!same_text_read("Set the max speed of the camera", "Set the min speed of the camera"));
         // another number, a turned sense, a short label, another sentence: not the same
         assert!(!same_text_read("Deliver the car within 3 minutes for a bonus.", "Deliver the car within 5 minutes for a bonus."));
         assert!(!same_text_read("You can't enter the garage with this car.", "You can enter the garage with this car."));
@@ -4250,9 +4297,9 @@ mod stale_line_tests {
         assert!(!stale_line(&with("deepl", "msa"), "deepl", ""));
         assert!(!stale_line(&with("local", "saudi"), "local", ""));
         // a language model's in another dialect than the chosen one: again; one from before dialects were kept
-        // is Standard Arabic's
+        // may be in the chosen one: left
         assert!(stale_line(&with("claude", "saudi"), "claude", "msa"));
-        assert!(stale_line(&with("claude", "saudi"), "claude", ""));
+        assert!(!stale_line(&with("claude", "saudi"), "claude", ""));
         assert!(stale_line(&with("openai", "gulf"), "claude", "saudi"));
         assert!(!stale_line(&with("claude", "saudi"), "claude", "saudi"));
         assert!(!stale_line(&with("claude", "msa"), "openai", ""));
@@ -4260,10 +4307,10 @@ mod stale_line_tests {
         assert!(!stale_line(&with("memory", "saudi"), "local", ""));
         // asked once a session for a line, a woman's line apart
         let n = || ANEW.lock().unwrap_or_else(std::sync::PoisonError::into_inner).0.iter().filter(|a| a.en == "Stale line test, one of a kind.").count();
-        ask_anew("Stale line test, one of a kind.", &[], &[], false);
-        ask_anew("Stale line test, one of a kind.", &[], &[], false);
+        ask_anew("Stale line test, one of a kind.", &[], &[], None, "ar");
+        ask_anew("Stale line test, one of a kind.", &[], &[], None, "ar");
         assert_eq!(n(), 1);
-        ask_anew("Stale line test, one of a kind.", &[], &[], true);
+        ask_anew("Stale line test, one of a kind.", &[], &[], Some("Lucia".into()), "ar");
         assert_eq!(n(), 2);
     }
 }
@@ -4296,14 +4343,20 @@ mod english_icon_tests {
 /// Two readings of the same text on a page: a sentence (not a short label: "Bet $50" isn't "Bet $500", "ON" isn't
 /// "OFF") read alike but for a letter or its punctuation, with the same numbers and no word that turns its sense.
 fn same_text_read(a: &str, b: &str) -> bool {
-    // (letters and digits only: "There's" and "Theres", a full stop read or not)
-    let key = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect::<Vec<char>>();
-    let (x, y) = (key(a), key(b));
-    if a == b || x.len() < 16 || x.len().abs_diff(y.len()) > 2 || !crate::memory::same_sense(a, b) {
+    // (cheap first: this is asked of every text on the page against every text asked before)
+    let (na, nb) = (a.len(), b.len());
+    if a == b || na < 16 || na.abs_diff(nb) > 4 {
         return false;
     }
-    // (two letters apart at the most — a letter misread, one lost — whatever `ocr::similar` allows a spoken
-    // line: two cards a word apart, "a stash of pills" and "a crate of guns", are two texts)
+    // (letters and digits only: "There's" and "Theres", a full stop read or not)
+    let key = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect::<String>();
+    let (ka, kb) = (key(a), key(b));
+    let (x, y): (Vec<char>, Vec<char>) = (ka.chars().collect(), kb.chars().collect());
+    if x.len() < 16 || x.len().abs_diff(y.len()) > 1 || !crate::memory::same_sense(a, b) {
+        return false;
+    }
+    // (one letter apart at the most — a letter misread or lost — whatever `ocr::similar` allows a spoken line:
+    // two cards a word apart, "a stash of pills" and "a crate of guns", are two texts)
     let mut row: Vec<usize> = (0..=y.len()).collect();
     for (i, cx) in x.iter().enumerate() {
         let mut prev = row[0];
@@ -4314,7 +4367,21 @@ fn same_text_read(a: &str, b: &str) -> bool {
             prev = cur;
         }
     }
-    row[y.len()] <= 2
+    if row[y.len()] > 1 {
+        return false;
+    }
+    // (and not when the letter makes another word of the language: "male" and "female" are caught by their
+    // length, "Ride the bike" and "Hide the bike", "Walk to" and "Talk to", "max" and "min" by this — a misreading
+    // makes a word that isn't one, "trailer parx")
+    let (wa, wb): (Vec<&str>, Vec<&str>) = (ka.split(' ').filter(|w| !w.is_empty()).collect(), kb.split(' ').filter(|w| !w.is_empty()).collect());
+    if wa.len() == wb.len() {
+        if let Some((p, q)) = wa.iter().zip(&wb).find(|(p, q)| p != q) {
+            if crate::english::is_word(p) && crate::english::is_word(q) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// The fixed words of a game page that the script or the layout's words didn't translate: each from

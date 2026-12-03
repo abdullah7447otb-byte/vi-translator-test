@@ -304,18 +304,27 @@ fn english_leak(line: &str, out: &str, native: &str) -> bool {
 /// True when a translation has far more letters than the line (3× and 12 more): made up, not translated.
 /// A translation runs about as long as its English, give or take; names kept as they are count alike.
 /// An answer that is the model speaking for itself, not the line's translation.
-fn said_no(out: &str) -> bool {
-    const NOTES: &[&str] = &[
-        "لا أستطيع ترجمة", "لا يمكنني ترجمة", "لا استطيع ترجمة", "لا أستطيع المساعدة", "لا يمكنني المساعدة", "لا يمكن ترجمة", "كنموذج لغوي", "كمساعد ذكاء", "بصفتي مساعد",
-        "هذا النص غير", "النص غير واضح", "لا يوجد نص", "يرجى تقديم", "الرجاء تقديم", "إليك الترجمة", "اليك الترجمة", "الترجمة هي",
+fn said_no(line: &str, out: &str) -> bool {
+    // (each with the English words that do call for it: "Please provide a valid ID." is "يرجى تقديم هوية صالحة",
+    // a line of the game and no note)
+    const NOTES: &[(&str, &[&str])] = &[
+        ("لا أستطيع ترجمة", &["translat"]), ("لا يمكنني ترجمة", &["translat"]), ("لا استطيع ترجمة", &["translat"]), ("لا يمكن ترجمة", &["translat"]),
+        ("لا أستطيع المساعدة", &["help", "assist"]), ("لا يمكنني المساعدة", &["help", "assist"]),
+        ("كنموذج لغوي", &["model"]), ("كمساعد ذكاء", &["assistant"]), ("بصفتي مساعد", &["assistant"]),
+        ("هذا النص غير", &["text"]), ("النص غير واضح", &["text"]), ("لا يوجد نص", &["text"]),
+        ("يرجى تقديم", &["provide", "present", "submit", "show", "give", "please"]), ("الرجاء تقديم", &["provide", "present", "submit", "show", "give", "please"]),
+        ("إليك الترجمة", &["translat"]), ("اليك الترجمة", &["translat"]), ("الترجمة هي", &["translat"]),
         // (not "الترجمة:" alone: a settings row may well be just that)
     ];
-    NOTES.iter().any(|n| out.contains(n))
+    let en = line.to_lowercase();
+    NOTES.iter().any(|(n, calls)| out.contains(n) && !calls.iter().any(|w| en.contains(w)))
 }
 
-fn made_up(line: &str, out: &str) -> bool {
+/// `roomy`: a language model's answer, which may rightly spell out a few letters ("HDR": "النطاق الديناميكي
+/// العالي") — its notes and refusals are far longer still.
+fn made_up(line: &str, out: &str, roomy: bool) -> bool {
     let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
-    letters(out) > 3 * letters(line) + 12
+    letters(out) > 3 * letters(line) + if roomy { 30 } else { 12 }
 }
 
 /// Crude or offensive Arabic words a machine translator can make of an innocent or misread line, each with the
@@ -479,6 +488,10 @@ pub fn chat_completions(http: &reqwest::blocking::Client, base: &str, key: &str,
         bail!("{base} answered HTTP {code}: {snippet}");
     }
     let v: Value = serde_json::from_str(&text).with_context(|| format!("{base} didn't answer in the OpenAI format"))?;
+    // (an answer cut short by the limit is half a line: not shown, not remembered)
+    if v["choices"][0]["finish_reason"] == "length" {
+        bail!("the answer was cut short, not shown");
+    }
     let content = v["choices"][0]["message"]["content"].as_str().ok_or_else(|| anyhow!("{base}: no message in the answer"))?;
     // (a reasoning model's thinking, <think>…</think>, before its answer: not the translation)
     let content = match content.rfind("</think>") {
@@ -570,7 +583,17 @@ impl Translator {
 
     /// The speaker of the next line is a woman, as far as the game's list says.
     pub fn speaker_is_woman(&self) -> bool {
-        self.speaker.as_deref().and_then(crate::speaker::gender) == Some('f')
+        self.context == LineContext::Spoken && self.speaker.as_deref().and_then(crate::speaker::gender) == Some('f')
+    }
+
+    /// The next lines are spoken ones (not a menu's or the phone's text, nor a line done out of its order).
+    pub fn spoken(&self) -> bool {
+        self.context == LineContext::Spoken
+    }
+
+    /// Who says the next line, as set.
+    pub fn speaker(&self) -> Option<&str> {
+        self.speaker.as_deref()
     }
 
     /// True once after a line Apple's translator failed on and the offline model answered.
@@ -691,12 +714,12 @@ impl Translator {
         // The offline model makes up a whole sentence for a few stray letters (a licence plate's edge
         // read as "I.JGO" -> a heading about an anti-corruption expert group): far longer than the line.
         // (every translator: a language model's note on why it won't translate a line is far longer than it too)
-        if made_up(line, &out) {
+        if made_up(line, &out, is_llm(&cfg.engine)) {
             bail!("the translation is far longer than the line, not shown: {out}");
         }
         // A model's refusal or note in the target language itself ("لا أستطيع ترجمة هذا السطر") passes the English
         // test: never drawn over the game, nor kept in the memory as the line's translation.
-        if said_no(&out) {
+        if said_no(line, &out) {
             bail!("the answer is a note, not a translation, not shown: {out}");
         }
         // A crude or offensive word the English doesn't call for (a misread "Respray" -> "سحاقيات"): never
@@ -715,6 +738,8 @@ impl Translator {
         icons: &[String],
         status: &dyn Fn(String),
     ) -> Result<Segments> {
+        // (said anew by this line's own translating: see `take_fell_back`)
+        self.fell_back = false;
         // Slang machine translators mistake for a name ("C'mon" -> "سيد (كومون)"): give them plain words.
         let expanded = expand_slang(line);
         let line = expanded.as_str();
@@ -730,7 +755,7 @@ impl Translator {
         // (the player's notes for the language models change their answer too)
         let notes = if is_llm(&cfg.engine) { cfg.llm_notes.trim() } else { "" };
         // (a line a woman says is hers: "I'm ready" isn't the same word from Lucia as from Jason)
-        let voice = if is_llm(&cfg.engine) && self.context == LineContext::Spoken && self.speaker_is_woman() { "f" } else { "" };
+        let voice = if is_llm(&cfg.engine) && self.speaker_is_woman() { "f" } else { "" };
         let key = format!("{}\u{1}{}\u{1}{}\u{1}{notes}\u{1}{}\u{1}{:?}\u{1}{icon_sig}\u{1}{around}\u{1}{glossary}\u{1}{voice}", cfg.engine, cfg.target_lang, cfg.dialect, line, phrases);
         if let Some(s) = self.cache.get(&key) {
             return Ok(s.clone());
@@ -1404,8 +1429,9 @@ impl Translator {
         // Button icons: "<b1/>" -> icon segment (an icon the model dropped is added at the end).
         let segs = split_icon_tags(segs, icons);
         let plain: String = segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect();
-        // (only spoken lines are the next spoken line's context: a menu word or a phone message isn't)
-        self.heard(line, &plain);
+        // (what the next spoken lines take for their context is said by the engine, once the answer has passed
+        // its checks: see `heard`)
+        let _ = (line, &plain);
         segs
     }
 }
@@ -1949,7 +1975,10 @@ mod openai_tests {
         assert_eq!(tr.history.len(), 1);
         // spoken again: it is a context again
         tr.set_context(LineContext::Spoken);
+        // (said by the engine once the answer has passed its checks, not by the reply itself: a refusal isn't context)
         tr.llm_reply("أيوه.", &HashMap::new(), &[], "Yeah.");
+        assert_eq!(tr.history.back().map(|h| h.0.as_str()), Some("Hello?"));
+        tr.heard("Yeah.", "أيوه.");
         assert_eq!(tr.history.back().map(|h| h.0.as_str()), Some("Yeah."));
     }
 
@@ -2027,13 +2056,19 @@ mod openai_tests {
 
     #[test]
     fn a_whole_sentence_for_a_few_letters_is_made_up() {
-        assert!(super::made_up("I.JGO", "أولاً - فريق الخبراء المشترك بين الوكالات المعني بمكافحة الفساد"));
-        assert!(super::said_no("عذرًا، لا أستطيع ترجمة هذا السطر.") && super::said_no("إليك الترجمة: اذهب إلى السجن") && !super::said_no("الترجمة:"));
-        assert!(!super::said_no("لا أستطيع الانتظار أكثر!") && !super::said_no("اذهب إلى السجن."));
-        assert!(!super::made_up("Go", "اذهب"));
-        assert!(!super::made_up("J26 4B7", "طراز J26 4B7"));
-        assert!(!super::made_up("Hey! Eyes open!", "انتبهوا! افتحوا أعينكم!"));
-        assert!(!super::made_up("You got something you gotta say?", "عندك شيء تريد قوله؟"));
+        assert!(super::made_up("I.JGO", "أولاً - فريق الخبراء المشترك بين الوكالات المعني بمكافحة الفساد", false));
+        assert!(super::made_up("I.JGO", "أولاً - فريق الخبراء المشترك بين الوكالات المعني بمكافحة الفساد وغسل الأموال", true));
+        assert!(super::said_no("Go to jail.", "عذرًا، لا أستطيع ترجمة هذا السطر.") && super::said_no("Go to jail.", "إليك الترجمة: اذهب إلى السجن") && !super::said_no("Translation:", "الترجمة:"));
+        assert!(!super::said_no("I can't wait!", "لا أستطيع الانتظار أكثر!") && !super::said_no("Go to jail.", "اذهب إلى السجن."));
+        // (the game's own lines that read like a note: the English calls for the words)
+        assert!(!super::said_no("Please provide a valid ID.", "يرجى تقديم هوية صالحة."));
+        assert!(!super::said_no("I can't help you with that.", "لا أستطيع المساعدة في ذلك."));
+        assert!(super::said_no("Head to the docks.", "يرجى تقديم النص المراد ترجمته."));
+        assert!(!super::made_up("Go", "اذهب", false));
+        assert!(!super::made_up("HDR", "النطاق الديناميكي العالي", true));
+        assert!(!super::made_up("J26 4B7", "طراز J26 4B7", false));
+        assert!(!super::made_up("Hey! Eyes open!", "انتبهوا! افتحوا أعينكم!", false));
+        assert!(!super::made_up("You got something you gotta say?", "عندك شيء تريد قوله؟", false));
     }
 }
 
