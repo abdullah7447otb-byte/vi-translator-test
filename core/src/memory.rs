@@ -845,7 +845,9 @@ impl Memory {
             .filter(|l| {
                 let gone = secure::open(&kind, l)
                     .and_then(|j| serde_json::from_str::<Entry>(&j).ok())
-                    .is_some_and(|e| keys.contains(e.en.as_str()));
+                    // (not the player's own corrections: they stand over the pack's line in the memory, and taken out of
+                    // the file here they were gone at the next start, the pack's line in their place)
+                    .is_some_and(|e| keys.contains(e.en.as_str()) && rank(&e.source) <= rank("reviewed"));
                 removed += gone as usize;
                 !gone
             })
@@ -892,6 +894,25 @@ fn append_sealed(path: &std::path::Path, kind: &str, records: impl IntoIterator<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_pack_from_the_server_leaves_the_players_corrections_in_the_file() {
+        let dir = std::env::temp_dir().join(format!("vit-mem-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let seg = |t: &str| vec![(t.to_string(), None)];
+        let mut m = Memory::load(dir.clone(), "ar");
+        m.put("Get in the car.", &seg("اركب السيارة يا رجال."), "player");
+        m.put("Open the door.", &seg("افتح الباب (آلي)."), "local");
+        let pack = |en: &str, ar: &str| Entry { en: key_of(en), ar: ar.into(), source: "reviewed".into(), dialect: String::new() };
+        m.set_shared("ar", vec![pack("Get in the car.", "اركب السيارة."), pack("Open the door.", "افتح الباب.")]);
+        // now: the player's line over the pack's, the pack's over the machine's
+        assert_eq!(m.get("Get in the car.", &[], &[]).unwrap().0[0].0, "اركب السيارة يا رجال.");
+        assert_eq!(m.get("Open the door.", &[], &[]).unwrap().0[0].0, "افتح الباب.");
+        // and after a restart, before the pack is downloaded again: the player's correction is still in the file
+        let again = Memory::load(dir.clone(), "ar");
+        assert_eq!(again.get("Get in the car.", &[], &[]).map(|g| g.0[0].0.clone()).as_deref(), Some("اركب السيارة يا رجال."));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_womans_line_beside_the_line_and_its_dialect() {
         let dir = std::env::temp_dir().join(format!("vit-mem-fem-{}", std::process::id()));
