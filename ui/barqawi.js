@@ -244,15 +244,16 @@
     if (why.startsWith("failed")) return [t("The translator failed on this line"), why.replace(/^failed:\s*/, "")];
     return [t("Not shown"), why];
   }
-  async function drawWhy() {
-    const pop = document.getElementById("bq-why-pop");
-    const lines = (await call("line_trace", { secs: 30 })) || [];
+  // (`only`: one read area's lines — the one whose text was clicked on the picture)
+  async function drawWhy(pop = document.getElementById("bq-why-pop"), only = null) {
+    let lines = (await call("line_trace", { secs: 30 })) || [];
+    if (only) lines = lines.filter((l) => l.area === only);
     const checks = (await call("area_debug")) || {};
     pop.textContent = "";
-    pop.append(el("h4", { text: t("Why wasn't it translated?") }), el("p", { class: "muted small", text: t("Every line the app read in the last 30 seconds, and what became of it.") }));
+    pop.append(el("h4", { text: t("Why wasn't it translated?") }), el("p", { class: "muted small", text: only ? t("What the app read here in the last 30 seconds, and what became of it.") : t("Every line the app read in the last 30 seconds, and what became of it.") }));
     // (text on screen now that the reader left out, with the reason, when the check mode is on)
     for (const [id, a] of Object.entries(checks)) {
-      if (!a || !a.drop || !a.read) continue;
+      if (!a || !a.drop || !a.read || (only && id !== only)) continue;
       const reason = typeof DROP_WHY !== "undefined" && DROP_WHY[a.drop] ? t(DROP_WHY[a.drop]) : a.drop;
       pop.append(el("div", { class: "bq-line bq-bad" }, el("div", { class: "bq-en", dir: "ltr", text: String(a.read).slice(0, 140) }), el("b", { text: t("Read but left out: {reason}", { reason }) }), el("div", { class: "muted small", text: t(AREA[id] || id) })));
     }
@@ -342,7 +343,7 @@
       const why = el("button", { id: "bq-why", class: "link bq-why", type: "button", text: t("Why wasn't it translated?") });
       const head = document.querySelector(".log-head");
       (head || mid).append(why);
-      popover("bq-why-pop", why, drawWhy);
+      popover("bq-why-pop", why, () => drawWhy());
       // a newer Barqawi (its own releases, asked once): said at the top, with a button to its page
       call("barqawi_news").then((n) => {
         if (!n || !n.version) return;
@@ -375,6 +376,34 @@
       btn.addEventListener("click", () => set(!document.body.classList.contains("bq-drawer")));
       vp.append(btn);
       set(stored("bq.drawer") === "1");
+    }
+
+    // "why?" by pressing the game's text on the picture: the read area under the pointer, its lines of the last
+    // half minute and what became of each (not while the areas are being placed: there a press moves a box)
+    if (vp && !document.getElementById("bq-why-here")) {
+      const pop = el("div", { id: "bq-why-here", class: "bq-pop", hidden: true });
+      document.body.append(pop);
+      pop.addEventListener("click", (e) => e.stopPropagation());
+      document.addEventListener("click", () => { pop.hidden = true; });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.hidden = true; });
+      vp.addEventListener("click", (e) => {
+        if (typeof editingAreas === "function" && editingAreas()) return;
+        if (e.target.closest("button, .pic-panel, .bq-start-note, #empty") || typeof shown === "undefined" || !shown.w) return;
+        const fr = document.getElementById("frame-wrap").getBoundingClientRect();
+        const [x, y] = [(e.clientX - fr.left) / fr.width, (e.clientY - fr.top) / fr.height];
+        const under = (cfg.areas || []).filter((a) => a.enabled && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+        if (!under) return;
+        e.stopPropagation();
+        document.querySelectorAll(".bq-pop").forEach((p) => { p.hidden = true; });
+        pop.hidden = false;
+        pop.style.left = `${Math.max(8, Math.min(innerWidth - 446, e.clientX - 215))}px`;
+        const below = e.clientY < innerHeight / 2;
+        pop.style.top = below ? `${e.clientY + 14}px` : "auto";
+        pop.style.bottom = below ? "auto" : `${innerHeight - e.clientY + 14}px`;
+        pop.style.maxHeight = `${Math.max(200, (below ? innerHeight - e.clientY : e.clientY) - 30)}px`;
+        pop.dataset.area = under.id;
+        drawWhy(pop, under.id);
+      });
     }
 
     // the header's four switches behind one button: the header keeps the name, Play / Setup, the lights

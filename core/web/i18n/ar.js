@@ -596,6 +596,7 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "What the app read here in the last 30 seconds, and what became of it.": "اللي قرأه التطبيق هنا في آخر 30 ثانية، ووش صار فيه.",
   "Waking the PS5 and waiting for its picture…": "نشغّل الـ PS5 وننتظر صورته…",
   "The PS5 did not send its picture. It may be off at the wall, or on another network.": "الـ PS5 ما أرسل صورته. يمكن مفصول من الكهرباء، أو على شبكة ثانية.",
   "No picture came.": "ما وصلت صورة.",

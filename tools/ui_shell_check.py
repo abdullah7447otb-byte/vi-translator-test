@@ -184,6 +184,17 @@ return [...new Set(bad)]})()"""
       if(!band(ids[0]).innerText.includes('سطر جديد'))return 'the new line is not drawn: '+band(ids[0]).innerText;
       for(const id of ids){lastSegs[id]=[];}drawLayer();return 'ok'})()""")
     if keepq != "ok": fails.append(f"the picture's translations: {keepq}")
+    # "why?" by pressing the game's text on the picture: the lines of the read area under the pointer
+    here = pg.evaluate("""(async()=>{shown.w=1280;shown.h=720;const a=cfg.areas.find(a=>a.id==='subtitles'&&a.enabled)||cfg.areas.find(a=>a.enabled);const fw=document.getElementById('frame-wrap');const old=fw.style.cssText;fw.style.cssText+=';display:block;width:800px;height:450px;position:relative';const fr=fw.getBoundingClientRect();
+      if(fr.width<50)return 'no picture box';const x=fr.left+(a.x+a.w/2)*fr.width,y=fr.top+(a.y+a.h/2)*fr.height;
+      document.getElementById('viewport').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}));await new Promise(r=>setTimeout(r,500));
+      const p=document.getElementById('bq-why-here');if(!p||p.hidden)return 'a press on the area\u2019s text opened nothing';const r=p.getBoundingClientRect();
+      if(r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)return 'the list runs off the window';
+      const t=p.innerText;shown.w=0;shown.h=0;fw.style.cssText=old;document.body.click();return p.dataset.area+'|'+t})()""")
+    if "|" not in here: fails.append(f"why by pressing the text: {here}")
+    else:
+        area, text = here.split("|", 1); seen["pop-why-here"] = text
+        if area == "subtitles" and ("Where are you going?" not in text or "Press X to enter" in text): fails.append(f"why by pressing the dialogue: not that area's lines alone: {text[:200]!r}")
     # every control has a name, and nothing the player reads is under 12 px
     small = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<11.5&&!e.closest('#tab-debug,.fps-badge,.stream-stats,#layer,#screen-layer')).map(e=>(e.id||e.className||e.tagName)+':'+getComputedStyle(e).fontSize+':'+e.textContent.trim().slice(0,24)).slice(0,8)""")
     if small: fails.append(f"text under 12 px: {small}")
