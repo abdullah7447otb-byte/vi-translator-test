@@ -55,11 +55,13 @@ jobs:
       - name: Test
         run: |
           cargo test --target ${{ matrix.target }}
+          # (the core is a workspace of its own since the developer's 2.0, kept in core/: its tests are run there)
+          (cd core && cargo test --release --target ${{ matrix.target }})
           # (the real-frame test must have run, not skipped)
-          cargo test --release --target ${{ matrix.target }} -p vi-translator-core --test phone_frames -- --nocapture 2>&1 | tee phone-frames.txt
+          (cd core && cargo test --release --target ${{ matrix.target }} --test phone_frames -- --nocapture) 2>&1 | tee phone-frames.txt
           grep -q "test result: ok" phone-frames.txt && ! grep -q "skipped" phone-frames.txt
           # (the anchor on a shaken, turning 30 s clip made from the real phone frames)
-          cargo test --release --target ${{ matrix.target }} -p vi-translator-core --test phone_stress -- --nocapture 2>&1 | tee phone-stress.txt
+          (cd core && cargo test --release --target ${{ matrix.target }} --test phone_stress -- --nocapture) 2>&1 | tee phone-stress.txt
           grep -q "frames tracked" phone-stress.txt
           # (the computer's own video decoder against OpenH264 on a 1080p clip made in the test)
           mkdir -p video-bench
