@@ -1688,11 +1688,16 @@ impl Reader {
                 if let Some(layout) = found.as_mut() {
                     // (the lock, not a copy of the cache: the translator only waits a moment to add to it)
                     let cache = ctx.live.menu_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    // (a card's text read a letter off from one reading to the next is the text asked before: its
+                    // translation, not a second one in other words that the card then went back and forth between.
+                    // The same numbers and the same sense only: see `same_text_read`)
                     let mut ask = |en: &str| {
-                        if menu_asked.insert(en.to_string()) {
-                            seq_counter += 1;
-                            let _ = jobs.send(Job { area: MENU_TEXT.into(), seq: seq_counter, en: en.to_string(), phrases: Vec::new(), icons: Vec::new(), line_h: 0.0, en_start: Instant::now(), text_box: None, game_box: None, parts: Vec::new(), context: None });
+                        if menu_asked.contains(en) || menu_asked.iter().any(|a| same_text_read(a, en)) {
+                            return;
                         }
+                        menu_asked.insert(en.to_string());
+                        seq_counter += 1;
+                        let _ = jobs.send(Job { area: MENU_TEXT.into(), seq: seq_counter, en: en.to_string(), phrases: Vec::new(), icons: Vec::new(), line_h: 0.0, en_start: Instant::now(), text_box: None, game_box: None, parts: Vec::new(), context: None });
                     };
                     // (this session's translations, else the memory's: a page seen before shows translated
                     // at once after the app starts again, not word by word as the translator answers)
@@ -1703,7 +1708,7 @@ impl Reader {
                         }
                         m.get(k, &[], &[]).map(|(segs, _)| segs.iter().map(|s| s.0.as_str()).collect::<String>().trim().to_string()).filter(|a| !a.is_empty() && translate::keeps_terms(k, a))
                     };
-                    let look = |k: &str| cache.map.get(k).cloned().or_else(|| remembered(k));
+                    let look = |k: &str| cache.map.get(k).cloned().or_else(|| remembered(k)).or_else(|| cache.map.iter().find(|(have, _)| same_text_read(have, k)).map(|(_, ar)| ar.clone()));
                     screen_missing = localize_screen(layout, &look, &mut ask);
                     // (the mission cards where the settings put them: in their place, or a copy beside)
                     for card in &mut layout.cards {
@@ -4162,6 +4167,20 @@ mod stale_line_tests {
     use super::*;
 
     #[test]
+    fn a_cards_text_read_a_letter_off_is_the_same_text() {
+        let a = "There's a stash of pills somewhere in the Lost Vista trailer park.";
+        assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer parк."));
+        assert!(same_text_read(a, "Theres a stash of pills somewhere in the Lost Vista trailer park"));
+        assert!(same_text_read(a, "There's a stash of pills somewhere in the Lost Vista trailer pork."));
+        // another number, a turned sense, a short label, another sentence: not the same
+        assert!(!same_text_read("Deliver the car within 3 minutes for a bonus.", "Deliver the car within 5 minutes for a bonus."));
+        assert!(!same_text_read("You can't enter the garage with this car.", "You can enter the garage with this car."));
+        assert!(!same_text_read("Bet $50", "Bet $500"));
+        assert!(!same_text_read(a, "There's a crate of guns somewhere in the Lost Vista trailer park."));
+        assert!(!same_text_read(a, a));
+    }
+
+    #[test]
     fn a_remembered_line_the_chosen_translator_would_do_better() {
         let with = |engine: &str, dialect: &str| Config { engine: engine.into(), dialect: dialect.into(), target_lang: "ar".into(), ..Config::default() };
         // made by a weaker translator: again (the offline model's under Apple's, Apple's under Claude's)
@@ -4214,6 +4233,30 @@ mod english_icon_tests {
         assert_eq!(english_segments("Meet me at the docks.", &icons), vec![("Meet me at the docks.".to_string(), None)]);
         assert!(english_segments("", &icons).is_empty());
     }
+}
+
+/// Two readings of the same text on a page: a sentence (not a short label: "Bet $50" isn't "Bet $500", "ON" isn't
+/// "OFF") read alike but for a letter or its punctuation, with the same numbers and no word that turns its sense.
+fn same_text_read(a: &str, b: &str) -> bool {
+    // (letters and digits only: "There's" and "Theres", a full stop read or not)
+    let key = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect::<Vec<char>>();
+    let (x, y) = (key(a), key(b));
+    if a == b || x.len() < 16 || x.len().abs_diff(y.len()) > 2 || !crate::memory::same_sense(a, b) {
+        return false;
+    }
+    // (two letters apart at the most — a letter misread, one lost — whatever `ocr::similar` allows a spoken
+    // line: two cards a word apart, "a stash of pills" and "a crate of guns", are two texts)
+    let mut row: Vec<usize> = (0..=y.len()).collect();
+    for (i, cx) in x.iter().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cy) in y.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(cx != cy)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[y.len()] <= 2
 }
 
 /// The fixed words of a game page that the script or the layout's words didn't translate: each from
