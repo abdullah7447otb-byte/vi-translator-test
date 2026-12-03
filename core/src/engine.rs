@@ -4017,8 +4017,11 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             // Arabic for the rest of its stay. Only for an error that passes — `worth_asking_on` — and only while no
             // other line waits behind this one: a newer line of the area ends it, a line of another area too)
             let mut told = false;
-            for (n, wait) in [200u64, 400].into_iter().chain(std::iter::repeat(600).take(100)).enumerate() {
-                // (after the two quick tries: every 0.6 s — a line up for two or three seconds gets three or four
+            // (the first again at once, then 150 ms: an answer of "the service failed" comes back at once, and with a
+            // translator that takes 300 ms a line up two seconds had time for three tries only — three in a hundred
+            // lines of a translator failing three times in ten went without their Arabic; five tries fit now)
+            for (n, wait) in [0u64, 150, 300, 300].into_iter().chain(std::iter::repeat(600).take(100)).enumerate() {
+                // (after the two quick tries: 0.3 s twice, then every 0.6 s — a line up for two or three seconds gets three or four
                 // more tries, not one; a minute at the most)
                 let long = n >= 2;
                 let up = || {
