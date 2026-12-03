@@ -788,6 +788,12 @@ impl Presenter {
         if seq <= self.cleared_upto {
             return false;
         }
+        // (a line's translation that comes once a newer line of the area is up or waiting — a failed line asked
+        // again, its answer coming just after the next line's: it went up over the next line, ended already, and
+        // was taken down the same moment, a flash of the wrong Arabic)
+        if self.showing.get(area).is_some_and(|s| s.seq > seq) || self.pending.get(area).is_some_and(|p| p.0 > seq) {
+            return false;
+        }
         self.pending.insert(area.into(), (seq, en_start)); // only the newest ready line waits
         true
     }
@@ -1042,6 +1048,21 @@ mod presenter_tests {
         assert_eq!(p.tick(t + ms(3100)), vec![]); // Arabic only up 2.5 s: stays
         assert_eq!(p.tick(t + ms(3590)), vec![]);
         assert_eq!(p.tick(t + ms(3600)), vec![Act::Hide { area: A.into() }]); // 3 s after it appeared
+    }
+
+    #[test]
+    fn a_translation_that_comes_after_a_newer_line_is_up_is_not_shown() {
+        let t = Instant::now();
+        let mut p = Presenter::default();
+        p.ended(A, 1, t + ms(2000)); // line 1 up 0..2 s, its translation failing
+        p.ready(A, 2, t + ms(2000)); // line 2 known: shown at once
+        assert_eq!(p.tick(t + ms(2010)), vec![Act::Show { area: A.into(), seq: 2 }]);
+        assert!(!p.ready(A, 1, t)); // line 1 asked again, its answer just now: not over line 2
+        assert_eq!(p.tick(t + ms(2200)), vec![]);
+        // (nor over a newer line still waiting)
+        let mut p = Presenter::default();
+        p.ready(A, 5, t + ms(1000));
+        assert!(!p.ready(A, 4, t));
     }
 
     #[test]

@@ -418,6 +418,7 @@ pub fn run(o: Opts) -> Stats {
                 Some(_) => {
                     if *t < l.off {
                         wrong_text += 1;
+                        println!("ANOTHER line's text over #{li} {:?} (on {} ms, off {} ms): {:?} at {} ms", l.text, l.on.duration_since(start).as_millis(), l.off.duration_since(start).as_millis(), what, t.duration_since(start).as_millis());
                     }
                     l.cleared_at.push(*t)
                 }
