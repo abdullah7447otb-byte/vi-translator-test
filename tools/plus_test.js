@@ -18,3 +18,15 @@ for (const [a, want] of cases) {
 }
 if (bad) process.exit(1);
 console.log(`plus_test: ${cases.length} cases ok`);
+
+// The base script's functions the add-on replaces by name are still there, each still a plain `function name(`: a new
+// version of the developer's script that renames or drops one would leave Barqawi's fix for it silently unused.
+const base = fs.readFileSync(require("path").join(__dirname, "../core/pages/gta6.js"), "utf8");
+const replaced = new Set();
+for (const m of src.matchAll(/globalThis\.([A-Za-z_]\w*) = function/g)) replaced.add(m[1]);
+for (const m of src.matchAll(/for \(const \w+ of \[([^\]]+)\]\) \{\s*(?:const \w+ = globalThis\[\w+\];)?/g)) for (const n of m[1].matchAll(/"([A-Za-z_]\w*)"/g)) replaced.add(n[1]);
+for (const m of src.matchAll(/const names = \[([^\]]+)\]/g)) for (const n of m[1].matchAll(/"([A-Za-z_]\w*)"/g)) replaced.add(n[1]);
+const gone = [...replaced].filter((n) => !new RegExp(`(^|\\n)\\s*(async\\s+)?function\\s+${n}\\s*\\(`).test(base));
+if (replaced.size < 5) { console.error(`only ${replaced.size} replaced functions found in gta6-plus.js: the check itself is broken`); process.exit(1); }
+if (gone.length) { console.error(`gta6.js no longer defines: ${gone.join(", ")} (replaced by gta6-plus.js)`); process.exit(1); }
+console.log(`plus_test: ${replaced.size} replaced functions still defined by gta6.js (${[...replaced].join(", ")})`);

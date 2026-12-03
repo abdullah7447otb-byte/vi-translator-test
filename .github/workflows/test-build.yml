@@ -162,6 +162,8 @@ jobs:
           (cd core && cargo run --release --target ${{ matrix.target }} --example schema_dump > "$RUNNER_TEMP/schema.json")
           python3 -m playwright install webkit
           python3 tools/ui_shell_check.py "$RUNNER_TEMP/schema.json" ui-renders/window webkit
+          # (a translation over the game's own text stays inside that text's box: the instruction by the minimap)
+          python3 tools/fit_over_test.py webkit
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'macos'
