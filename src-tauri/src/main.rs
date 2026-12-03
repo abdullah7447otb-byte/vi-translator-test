@@ -1358,10 +1358,12 @@ fn ocr_loop(app: AppHandle, ctx: engine::Context, shared: Arc<Shared>) {
         // (2 ms at a time, up to a capture's worth), so a reading starts on a new frame, not on one
         // up to a frame old, and not twice on the same one. (No new frame for that long: the same
         // one again, for what's timed: a line that's gone, a page's checks.)
+        let mut heard = capture::wait_ring(u64::MAX, Duration::ZERO);
         let mut frame = shared.latest();
         let give_up = Instant::now() + Duration::from_millis(120);
         while frame.as_ref().is_some_and(|f| f.seq == last_seq) && Instant::now() < give_up {
-            std::thread::sleep(Duration::from_millis(2));
+            // (woken by the frame itself, see capture::ring: not a look every 2 ms)
+            heard = capture::wait_ring(heard, give_up.saturating_duration_since(Instant::now()));
             frame = shared.latest();
         }
         if let Some(f) = &frame {
@@ -1381,6 +1383,7 @@ fn ocr_loop(app: AppHandle, ctx: engine::Context, shared: Arc<Shared>) {
 fn anchor_loop(app: AppHandle, shared: Arc<Shared>) {
     use vi_translator_core::phone_anchor;
     vi_translator_core::perf::lower_this_thread();
+    let mut heard = capture::wait_ring(u64::MAX, Duration::ZERO);
     let mut last = 0u64;
     loop {
         if !phone_anchor::with(|a| a.is_set()) {
@@ -1388,7 +1391,7 @@ fn anchor_loop(app: AppHandle, shared: Arc<Shared>) {
             continue;
         }
         let Some(f) = shared.latest().filter(|f| f.seq != last) else {
-            std::thread::sleep(Duration::from_millis(2));
+            heard = capture::wait_ring(heard, Duration::from_millis(15));
             continue;
         };
         last = f.seq;

@@ -114,6 +114,7 @@ fn preview_frame(shared: &Shared, s: &mut TcpStream, query: &str, origin: Option
         None => String::new(),
     };
     let start = std::time::Instant::now();
+    let mut heard = crate::capture::wait_ring(u64::MAX, Duration::ZERO);
     loop {
         shared.mark_preview_pulled();
         let jpeg = shared.preview_jpeg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
@@ -158,7 +159,8 @@ fn preview_frame(shared: &Shared, s: &mut TcpStream, query: &str, origin: Option
             let head = format!("HTTP/1.1 204 No Content\r\nCache-Control: no-store\r\n{expose}Content-Length: 0\r\nConnection: keep-alive\r\n\r\n");
             return s.write_all(head.as_bytes()).is_ok();
         }
-        std::thread::sleep(Duration::from_millis(3));
+        // (until the next picture is there, not a look every 3 ms)
+        heard = crate::capture::wait_ring(heard, Duration::from_millis(50));
     }
 }
 

@@ -84,6 +84,31 @@ pub use platform::{client_rect, find_window, focused_client_rect, foreground_win
 pub use vi_translator_core::frame::FrameData;
 
 #[derive(Default)]
+/// A bell rung whenever a new frame or a new picture for the window is there. The threads that follow the
+/// frames wait on it instead of looking every 2 to 4 ms: several hundred wake-ups a second went on looking,
+/// playing or not.
+static BELL: (Mutex<u64>, std::sync::Condvar) = (Mutex::new(0), std::sync::Condvar::new());
+
+/// A new frame is there.
+pub fn ring() {
+    *BELL.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+    BELL.1.notify_all();
+}
+
+/// Waits until the bell has rung since `heard` (the count returned last time), or `most` has passed: the count now.
+pub fn wait_ring(heard: u64, most: Duration) -> u64 {
+    let until = Instant::now() + most;
+    let mut n = BELL.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    while *n == heard {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        n = BELL.1.wait_timeout(n, left).unwrap_or_else(std::sync::PoisonError::into_inner).0;
+    }
+    *n
+}
+
 pub struct Shared {
     /// What the overlays show now, the game page on screen, the lines for the home-network page and
     /// the connected TVs: the core's (vi_translator_core::live), shared with its reading. Its fields
@@ -453,6 +478,7 @@ impl Shared {
         let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
         remember(&self.frame_times, seq);
         *self.frame.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(FrameData { w, h, rgba, seq }));
+        ring();
     }
     /// Store a preview frame (small RGBA; the preview thread turns it into JPEG).
     pub fn put_preview(&self, f: FrameData) {
@@ -472,11 +498,13 @@ impl Shared {
         let seq = self.preview_seq.fetch_add(1, Ordering::Relaxed) + 1;
         remember(&self.preview_times, seq);
         *self.preview_yuv.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((seq, Arc::new(f)));
+        ring();
     }
     /// Store a ready-made preview JPEG (OBS sends one).
     pub fn put_preview_jpeg(&self, jpeg: Vec<u8>) {
         let seq = self.preview_seq.fetch_add(1, Ordering::Relaxed) + 1;
         *self.preview_jpeg.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((seq, Arc::new(jpeg)));
+        ring();
     }
     pub fn set_status(&self, s: impl Into<String>) {
         *self.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = s.into();
@@ -961,6 +989,26 @@ mod yuv_tests {
 
 #[cfg(test)]
 mod preview_size_tests {
+    /// The bell wakes a waiting thread at once when it rings, and lets it go after `most` when it doesn't: at most
+    /// 20 wake-ups a second with nothing happening, where looking every 3 ms made 333.
+    #[test]
+    fn the_bell_wakes_at_once_and_seldom_when_nothing_comes() {
+        use std::time::{Duration, Instant};
+        let heard = super::wait_ring(u64::MAX, Duration::ZERO);
+        let t = Instant::now();
+        let ringer = std::thread::spawn(|| { std::thread::sleep(Duration::from_millis(30)); super::ring(); });
+        let now = super::wait_ring(heard, Duration::from_secs(5));
+        assert!(now != heard && t.elapsed() < Duration::from_secs(2), "woken by the bell, not by the clock: {:?}", t.elapsed());
+        ringer.join().unwrap();
+        // nothing rings: a second of waiting 50 ms at a time is about 20 wake-ups
+        let (t, mut wakes, mut heard) = (Instant::now(), 0, now);
+        while t.elapsed() < Duration::from_millis(500) {
+            heard = super::wait_ring(heard, Duration::from_millis(50));
+            wakes += 1;
+        }
+        assert!(wakes <= 14, "{wakes} wake-ups in half a second of nothing");
+    }
+
     use super::*;
 
     #[test]
