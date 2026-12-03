@@ -2472,6 +2472,13 @@ impl Reader {
                 // Subtitles are centred in the picture: text off-centre (a menu's "Browse" at the bottom
                 // right) is not a subtitle, and a panel at the side of the area (a garage's car stats) is
                 // left out of the line instead of pushing it off-centre.
+                // (a sign read along with the line, in the band above it: the line's own stack first, see `centered_stack`)
+                if let Some(cr) = crop.as_ref().filter(|_| area.centered_only && stacks && !words.is_empty()) {
+                    if let Some(kept) = ocr::centered_stack(&words, area.x.clamp(0.0, 1.0) * fw as f64, fw as f64, cr.h as f64) {
+                        words = kept;
+                        text = ocr::clean(&words);
+                    }
+                }
                 if area.centered_only && !words.is_empty() {
                     let kept = ocr::centered_words(&words, area.x.clamp(0.0, 1.0) * fw as f64, fw as f64);
                     if kept.len() != words.len() {

@@ -1006,6 +1006,20 @@ fn agreed(words: &[Word], other: &str) -> usize {
     words.iter().map(|w| norm(&w.text)).filter(|t| seen.contains(t)).map(|t| t.chars().count()).sum()
 }
 
+/// The dialogue's own lines, centred, when a sign or a board is read along with them in the band above: the
+/// lines stacked up from line 1 first (`bottom_stack`, which leaves out what stands off to the side above it),
+/// then the centring asked of those alone. Asked of everything the band held, the sign and the line made one
+/// off-centre block and the whole reading was thrown away: the subtitle stayed in English while the sign was
+/// in view. None when there's no such stack or it isn't centred (the caller's own way then).
+pub fn centered_stack(words: &[Word], crop_x: f64, frame_w: f64, crop_h: f64) -> Option<Vec<Word>> {
+    let stack = bottom_stack(words, crop_h);
+    if stack.is_empty() || stack.len() == words.len() {
+        return None;
+    }
+    let kept = centered_words(&stack, crop_x, frame_w);
+    (!kept.is_empty()).then_some(kept)
+}
+
 /// Areas that read only centred text (subtitles): the words of the centred part. Another block of text at
 /// the side of the area (a garage's or shop's panel on the right: "STRENGTH", "RATING") is dropped, so it
 /// doesn't push the subtitle off-centre and lose it. Words are grouped in columns (a gap wider than three
@@ -2983,6 +2997,15 @@ mod centered_tests {
         // a line off to the side above line 1 isn't joined to it
         let side = [line(&[("Locals:", 24), ("again!", 24)], 374), vec![at("Garage", 100, 330, 24), at("menu", 180, 330, 24)]].concat();
         assert_eq!(texts(&bottom_stack(&side, 389.0)), "Locals: again!");
+        // a sign up at the left with a centred line under it: the line, though the two together are off-centre
+        let line1 = line(&[("Jason:", 24), ("We", 24), ("gotta", 24), ("move", 24), ("now.", 24)], 374);
+        let frame_w = 1920.0;
+        let sign = vec![at("LIQUOR", 520, 250, 24), at("STORE", 600, 250, 24), at("OPEN", 670, 250, 24), at("24/7", 730, 250, 24), at("BEER", 790, 250, 24)];
+        let both = [line1.clone(), sign].concat();
+        assert!(centered_words(&both, 0.0, frame_w).len() != line1.len(), "the old way kept the sign or lost the line");
+        assert_eq!(centered_stack(&both, 0.0, frame_w, 389.0).map(|w| texts(&w)).as_deref(), Some("Jason: We gotta move now."));
+        // nothing but the line: the caller's own way; nothing at line 1: none
+        assert!(centered_stack(&line1, 0.0, frame_w, 389.0).is_none());
     }
 
     #[test]
