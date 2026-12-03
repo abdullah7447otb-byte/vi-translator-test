@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 a16e1c633149e660c27738fe5448c3bb66be2e9125947e30163438e92b862fad): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 dc8c0db2d81328ef6caef3ab2990691b677faf52fe1f1a9e086f1e17b38e5ea7): don't edit by hand
 ;
 /**
  * core-js 3.39.0

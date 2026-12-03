@@ -20,6 +20,14 @@ window.AS = (() => {
   const lineDir = (t) => (rtlLine(t) ? "rtl" : "");
   const bidiCss = (t) => (rtlLine(t) ? "direction:rtl;unicode-bidi:isolate" : "unicode-bidi:plaintext");
   const fonts = () => `${SCRIPT_FONTS[lang] ? SCRIPT_FONTS[lang] + ", " : ""}"Segoe UI", Tahoma, sans-serif`;
+  // (the Arabic fonts the pages are drawn in, asked for as the page starts: the first menu was measured in the
+  // fallback font while its own was still loading, and laid out for the wrong widths until something redrew it)
+  try {
+    if (typeof document !== "undefined" && document.fonts && document.fonts.load) {
+      for (const f of ["Noto Sans Arabic", "Noto Sans Arabic Condensed", "Noto Sans Arabic Medium", "Tajawal", "Lalezar"]) document.fonts.load(`16px "${f}"`, "ابجد هوز").catch(() => {});
+    }
+  } catch (e) {}
+
   // A page font by its name, as CSS: "… Condensed" is the font's own narrow width (Noto Sans Arabic's width
   // axis: the narrow capitals of GTA VI's headings and tabs, an Arabic word as narrow as the English one).
   const famOf = (name) => {

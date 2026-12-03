@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 a16e1c633149e660c27738fe5448c3bb66be2e9125947e30163438e92b862fad): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 dc8c0db2d81328ef6caef3ab2990691b677faf52fe1f1a9e086f1e17b38e5ea7): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -56,6 +56,14 @@ window.AS = function () {
   var fonts = function fonts() {
     return "".concat(SCRIPT_FONTS[lang] ? SCRIPT_FONTS[lang] + ", " : "", "\"Segoe UI\", Tahoma, sans-serif");
   };
+  try {
+    if (typeof document !== "undefined" && document.fonts && document.fonts.load) {
+      for (var _i = 0, _arr = ["Noto Sans Arabic", "Noto Sans Arabic Condensed", "Noto Sans Arabic Medium", "Tajawal", "Lalezar"]; _i < _arr.length; _i++) {
+        var f = _arr[_i];
+        document.fonts.load("16px \"".concat(f, "\""), "ابجد هوز").catch(function () {});
+      }
+    }
+  } catch (e) {}
   var famOf = function famOf(name) {
     var n = String(name || "");
     var narrow = /\sCondensed$/.test(n);
@@ -368,8 +376,8 @@ window.AS = function () {
     if (bgMode === "none") {
       var _o = style.outline_width * k;
       var ring = [];
-      for (var _i = 0; _o > 0 && _i < 16; _i++) {
-        var _a = _i / 16 * Math.PI * 2;
+      for (var _i2 = 0; _o > 0 && _i2 < 16; _i2++) {
+        var _a = _i2 / 16 * Math.PI * 2;
         ring.push("".concat((Math.cos(_a) * _o).toFixed(2), "px ").concat((Math.sin(_a) * _o).toFixed(2), "px 0 ").concat(style.outline_color || "#000"));
       }
       if (style.shadow) ring.push("0 ".concat(2 * k, "px ").concat(5 * k, "px rgba(0,0,0,0.9)"));
@@ -523,8 +531,8 @@ window.AS = function () {
   function nearKey(base, b, colW) {
     var best = null,
       bestD = colW * 0.08;
-    for (var _i2 = 0, _Object$keys = Object.keys(PHONE_BOX); _i2 < _Object$keys.length; _i2++) {
-      var k = _Object$keys[_i2];
+    for (var _i3 = 0, _Object$keys = Object.keys(PHONE_BOX); _i3 < _Object$keys.length; _i3++) {
+      var k = _Object$keys[_i3];
       if (!k.startsWith(base + "#")) continue;
       var c = PHONE_BOX[k].b;
       var d = Math.max(Math.abs(c[0] - b[0]), Math.abs(c[1] - b[1]));
@@ -596,9 +604,9 @@ window.AS = function () {
       if (Math.abs(A[c][c]) < 1e-12) return "none";
       for (var _r3 = 0; _r3 < 8; _r3++) {
         if (_r3 === c) continue;
-        var f = A[_r3][c] / A[c][c];
-        for (var k = c; k < 8; k++) A[_r3][k] -= f * A[c][k];
-        bv[_r3] -= f * bv[c];
+        var _f = A[_r3][c] / A[c][c];
+        for (var k = c; k < 8; k++) A[_r3][k] -= _f * A[c][k];
+        bv[_r3] -= _f * bv[c];
       }
     }
     var h = bv.map(function (b, i) {
@@ -996,8 +1004,8 @@ window.AS = function () {
       });
     }
     var NS = "http://www.w3.org/2000/svg";
-    for (var _i3 = 0, _tailed = tailed; _i3 < _tailed.length; _i3++) {
-      var _tailed$_i = _slicedToArray(_tailed[_i3], 2),
+    for (var _i4 = 0, _tailed = tailed; _i4 < _tailed.length; _i4++) {
+      var _tailed$_i = _slicedToArray(_tailed[_i4], 2),
         d = _tailed$_i[0],
         _tailed$_i$ = _slicedToArray(_tailed$_i[1], 2),
         colour = _tailed$_i$[0],
@@ -1187,8 +1195,8 @@ window.AS = function () {
       });
       var med = shifts.length ? shifts[Math.floor(shifts.length / 2)] : 0;
       if (Math.abs(med) > 0.015 * qh) {
-        for (var _i4 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i4 < _Object$keys2.length; _i4++) {
-          var k = _Object$keys2[_i4];
+        for (var _i5 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i5 < _Object$keys2.length; _i5++) {
+          var k = _Object$keys2[_i5];
           if (k.startsWith(chatId + "|")) delete PHONE_BOX[k];
         }
         PHONE_PIECE[chatId] = [];
@@ -2069,7 +2077,7 @@ window.AS = function () {
           if (fits(d, size)) continue;
           var lo = fs * 0.4,
             hi = size;
-          for (var _i5 = 0; _i5 < 9; _i5++) {
+          for (var _i6 = 0; _i6 < 9; _i6++) {
             var mid = (lo + hi) / 2;
             if (fits(d, mid)) lo = mid;else hi = mid;
           }
@@ -2133,12 +2141,12 @@ window.AS = function () {
       return "".concat(id, "|").concat(nth[id]);
     };
     var _loop6 = function _loop6() {
-      var kind = _arr[_i6];
+      var kind = _arr2[_i7];
       (L[kind] || []).forEach(function (it, i) {
         if (it.rect) it.rect = steady(sk(kind, it, i), it.rect);
       });
     };
-    for (var _i6 = 0, _arr = ["labels", "menu", "cards"]; _i6 < _arr.length; _i6++) {
+    for (var _i7 = 0, _arr2 = ["labels", "menu", "cards"]; _i7 < _arr2.length; _i7++) {
       _loop6();
     }
     (L.buttons || []).forEach(function (b, i) {
@@ -2798,7 +2806,7 @@ window.AS = function () {
         return item;
       };
       var _loop7 = function _loop7() {
-        var row = _rows[_i7];
+        var row = _rows[_i8];
         var covers = row.list.map(function (b) {
           return paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect, b.patch);
         });
@@ -2872,7 +2880,7 @@ window.AS = function () {
           _iterator31.f();
         }
       };
-      for (var _i7 = 0, _rows = rows; _i7 < _rows.length; _i7++) {
+      for (var _i8 = 0, _rows = rows; _i8 < _rows.length; _i8++) {
         if (_loop7()) continue;
       }
     }
@@ -3234,9 +3242,9 @@ window.AS = function () {
         _step36;
       try {
         for (_iterator36.s(); !(_step36 = _iterator36.n()).done;) {
-          var f = _step36.value;
-          if (f.id === lead.id || !f.enabled || !fxOf(fxAll, f.id).ride || !has(shown[f.id])) continue;
-          bottom -= measure(f, shown[f.id]) + RIDE_GAP * lh;
+          var _f2 = _step36.value;
+          if (_f2.id === lead.id || !_f2.enabled || !fxOf(fxAll, _f2.id).ride || !has(shown[_f2.id])) continue;
+          bottom -= measure(_f2, shown[_f2.id]) + RIDE_GAP * lh;
         }
       } catch (err) {
         _iterator36.e(err);
@@ -3397,8 +3405,8 @@ window.AS = function () {
       cx: R.cx,
       maxW: R.maxW
     }, P, 0);
-    for (var _i8 = 0, _els = els; _i8 < _els.length; _i8++) {
-      var _els$_i = _slicedToArray(_els[_i8], 3),
+    for (var _i9 = 0, _els = els; _i9 < _els.length; _i9++) {
+      var _els$_i = _slicedToArray(_els[_i9], 3),
         _slot = _els$_i[0],
         _el = _els$_i[1],
         live = _els$_i[2];
@@ -3594,8 +3602,8 @@ window.AS = function () {
     if (INPLACE.raf) return;
     INPLACE.raf = requestAnimationFrame(function () {
       INPLACE.raf = 0;
-      for (var _i9 = 0, _arr2 = _toConsumableArray(INPLACE.layers); _i9 < _arr2.length; _i9++) {
-        var L = _arr2[_i9];
+      for (var _i0 = 0, _arr3 = _toConsumableArray(INPLACE.layers); _i0 < _arr3.length; _i0++) {
+        var L = _arr3[_i0];
         if (!L.el.isConnected) INPLACE.layers.delete(L);else placeLayer(L);
       }
     });
@@ -3718,8 +3726,8 @@ window.AS = function () {
         return d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1;
       };
       var fit = function fit() {
-        for (var _i0 = 0, _boxes = boxes; _i0 < _boxes.length; _i0++) {
-          var d = _boxes[_i0];
+        for (var _i1 = 0, _boxes = boxes; _i1 < _boxes.length; _i1++) {
+          var d = _boxes[_i1];
           d.style.fontSize = "";
           d.style.padding = "".concat(0.012 * INPLACE_W, "px ").concat(0.025 * INPLACE_W, "px");
         }
@@ -3730,8 +3738,8 @@ window.AS = function () {
         }
         fs = Math.max(fs, base * 0.75);
         el.style.fontSize = "".concat(fs, "px");
-        for (var _i1 = 0, _boxes2 = boxes; _i1 < _boxes2.length; _i1++) {
-          var _d6 = _boxes2[_i1];
+        for (var _i10 = 0, _boxes2 = boxes; _i10 < _boxes2.length; _i10++) {
+          var _d6 = _boxes2[_i10];
           var own = fs;
           while (!fits(_d6) && own > base * 0.4) {
             own *= 0.93;
@@ -3756,8 +3764,8 @@ window.AS = function () {
         H: H
       };
     }
-    for (var _i10 = 0, _arr3 = _toConsumableArray(INPLACE.layers); _i10 < _arr3.length; _i10++) {
-      var o = _arr3[_i10];
+    for (var _i11 = 0, _arr4 = _toConsumableArray(INPLACE.layers); _i11 < _arr4.length; _i11++) {
+      var o = _arr4[_i11];
       if (o.el === el || !o.el.isConnected) INPLACE.layers.delete(o);
     }
     var L = {

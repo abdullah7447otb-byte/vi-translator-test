@@ -6,5 +6,10 @@
 @font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-Bold.ttf") format("truetype"); font-weight: 700; }
 @font-face { font-family: "Tajawal"; src: url("fonts/Tajawal-ExtraBold.ttf") format("truetype"); font-weight: 800 900; }
 @font-face { font-family: "Noto Sans Arabic"; src: url("fonts/NotoSansArabic.ttf") format("truetype"); font-weight: 100 900; font-stretch: 62.5% 100%; }
+/* The same font at its narrow width under a name of its own: the face says it is 75 % wide and nothing else, so text
+   set in "Noto Sans Arabic Condensed" with nothing said of its width is drawn narrow. Before, the name was a family
+   only where the drawing code turned it into a width itself (the pages' own texts): chosen for a read area or a card,
+   no such family was found and the text came out in the fallback font at full width. */
+@font-face { font-family: "Noto Sans Arabic Condensed"; src: url("fonts/NotoSansArabic.ttf") format("truetype"); font-weight: 100 900; font-stretch: 75%; }
 /* The same font at one weight, 500 (regular or bold asked, 500 drawn): the weight of GTA VI's subtitles */
 @font-face { font-family: "Noto Sans Arabic Medium"; src: url("fonts/NotoSansArabic.ttf") format("truetype"); font-weight: 500; }
