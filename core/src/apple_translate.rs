@@ -275,11 +275,24 @@ pub fn health() -> Value {
 /// The engine's state on this Mac for English → `dst`: "installed" (ready), "supported" (its language pack
 /// to download first), "unsupported", "no-os" (before macOS 26), or "missing" (no helper in this build).
 pub fn status(dst: &str) -> String {
-    let Some(path) = helper_path() else { return "missing".into() };
-    match Command::new(path).args(["--status", "en", dst]).output() {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
-        Err(_) => "missing".into(),
-    }
+    let got = match helper_path() {
+        None => "missing".into(),
+        Some(path) => match Command::new(path).args(["--status", "en", dst]).output() {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+            Err(_) => "missing".into(),
+        },
+    };
+    USABLE.store(if matches!(got.as_str(), "installed" | "supported") { 1 } else { 2 }, std::sync::atomic::Ordering::Relaxed);
+    got
+}
+
+/// What the last `status` found: 0 not asked yet, 1 Apple's translation can be used on this Mac (its language
+/// there or to download), 2 it can't (an older macOS, a language it doesn't have, no helper).
+static USABLE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Whether the translator chosen by the app itself may be Apple's: on a Mac, unless `status` found it can't be.
+pub fn may_be_chosen() -> bool {
+    cfg!(target_os = "macos") && USABLE.load(std::sync::atomic::Ordering::Relaxed) != 2
 }
 
 /// Apple failing again and again: the offline translator takes over for a while, then Apple is tried

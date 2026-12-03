@@ -2612,8 +2612,25 @@ fn main() {
     if loaded.engine == "apple" {
         apple_warm_up(loaded.target_lang.clone());
     }
+    let (auto_apple, auto_lang) = (loaded.engine_auto && loaded.engine == "apple", loaded.target_lang.clone());
     SHARED_DB.store(loaded.shared_memory, std::sync::atomic::Ordering::Relaxed);
     let cfg = Arc::new(Mutex::new(loaded));
+    if auto_apple && cfg!(target_os = "macos") {
+        // the app chose Apple's translation itself: on a Mac that can't use it (an older macOS, a language it
+        // doesn't have) the offline translator is chosen instead, once that's known — asked off this thread
+        let cfg = cfg.clone();
+        let mut lang = Some(auto_lang);
+        vi_translator_core::log::spawn_supervised("apple-status", move || {
+            let Some(lang) = lang.take() else { return };
+            let found = vi_translator_core::apple_translate::status(vi_translator_core::langs::get(&lang).code);
+            if !vi_translator_core::apple_translate::may_be_chosen() {
+                let mut c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                c.normalize();
+                vi_translator_core::vlog!("[apple] {found}: the app's own choice of translator is now \"{}\"", c.engine);
+                let _ = c.save(&config_path());
+            }
+        });
+    }
     let saver = Arc::new(debug_frames::SaverState::default());
     let memory = Arc::new(Mutex::new(memory::Memory::load(db_dir(), &cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).target_lang)));
     let shared = Arc::new(Shared::default());

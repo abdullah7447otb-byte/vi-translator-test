@@ -279,6 +279,12 @@ pub struct Config {
     pub snap_hotkey: String,
     /// local | deepl | azure | google | libre | claude | openai
     pub engine: String,
+    /// The translator chosen by the app itself (`auto_engine`): the smart translator when the player gave
+    /// its key, else Apple's on a Mac that has it, else the offline one. Off once the player picks one by hand.
+    /// (A file from before this setting: off, and Barqawi's step 3 turns it on where the file's choice is
+    /// the one the app would make anyway.)
+    #[serde(default)]
+    pub engine_auto: bool,
     /// VI Translator's ready translations first (the shared pack downloaded for the game: reviewed
     /// lines, shown at once); a line it hasn't goes to `engine`. Off: the pack isn't used, and every
     /// line the player's own memory doesn't know goes to the translator (much slower). On in a
@@ -468,6 +474,10 @@ pub struct Config {
     pub shown: std::collections::BTreeMap<String, Shown>,
     /// The home-network page may switch the overlays, the live translations and what is shown.
     pub lan_control: bool,
+    /// The pairing code a device types once before the home-network page may change anything (6 digits, made
+    /// when changes are first allowed; shown in the app's window only).
+    #[serde(default)]
+    pub lan_code: String,
     /// The dialogue's translation bigger or smaller than the game profile makes it (1 = as the profile has it; 0.7
     /// to 1.6): the one size a player wants to change without copying a built-in profile, whose areas are the
     /// app's and can't be edited. Applied to the subtitles area of a built-in profile each time the profile's
@@ -1040,6 +1050,7 @@ impl Default for Config {
             card_sound_volume: 100,
             snap_hotkey: String::new(),
             engine: "local".into(),
+            engine_auto: true,
             shared_translations: true,
             deepl_key: String::new(),
             azure_key: String::new(),
@@ -1118,6 +1129,7 @@ impl Default for Config {
             // (off until the player turns it on: a page anyone on the home network can open shouldn't change the
             // app's settings unasked)
             lan_control: false,
+            lan_code: String::new(),
             subtitle_scale: 1.0,
             snap_save: true,
             snap_lan: true,
@@ -1156,7 +1168,39 @@ impl Default for Config {
 /// choppy next to the card's own app).
 pub const DEFAULTS_VERSION: u32 = 9;
 /// Barqawi's own count of such steps (1: the timing of 1.7.2).
-pub const BARQAWI_VERSION: u32 = 2;
+pub const BARQAWI_VERSION: u32 = 3;
+
+/// Six digits nobody can guess from the outside: from the system's own randomness (the keys std gives each
+/// `RandomState`), not the clock.
+fn new_pairing_code() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut n = 0u64;
+    for _ in 0..2 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(n);
+        n ^= h.finish();
+    }
+    format!("{:06}", n % 1_000_000)
+}
+
+impl Config {
+    /// An OpenAI-style translator set up: a key, or a server of the player's own (which needs none).
+    fn has_openai(&self) -> bool {
+        !self.openai_key.trim().is_empty() || !self.openai_url.trim().is_empty()
+    }
+    /// The translator the app would choose: the smart one the player gave a key for (the one already chosen
+    /// if both are set up), else Apple's where it `apple` can be used, else the offline one.
+    pub fn auto_engine(&self, apple: bool) -> &'static str {
+        let (claude, openai) = (!self.claude_key.trim().is_empty(), self.has_openai());
+        match (claude, openai) {
+            (true, true) if self.engine == "openai" => "openai",
+            (true, _) => "claude",
+            (false, true) => "openai",
+            _ if apple => "apple",
+            _ => "local",
+        }
+    }
+}
 
 /// The app's timing (Source → Timing): frames captured and shown per second, how often the areas are
 /// read, the wait for text to settle, and when the English counts as gone (ms). Fast enough for GTA
@@ -1369,6 +1413,15 @@ impl Config {
                 moved = true;
             }
         }
+        if self.barqawi_version < 3 && !self.phone && !self.engine_auto {
+            // Barqawi 2.1, once: the translator is the app's to choose where the file names the offline one, Apple's
+            // or a smart one whose key is there — a service the player set up by hand (DeepL, Google…) is theirs
+            let smart = (self.engine == "claude" && !self.claude_key.trim().is_empty()) || (self.engine == "openai" && self.has_openai());
+            if matches!(self.engine.as_str(), "local" | "apple") || smart {
+                self.engine_auto = true;
+                moved = true;
+            }
+        }
         let bumped = self.defaults_version < DEFAULTS_VERSION || self.barqawi_version < BARQAWI_VERSION;
         self.defaults_version = self.defaults_version.max(DEFAULTS_VERSION);
         self.barqawi_version = self.barqawi_version.max(BARQAWI_VERSION);
@@ -1460,6 +1513,15 @@ impl Config {
     ///    that profile's: a built-in one exactly as it is (it can't be changed), one of the
     ///    player's as they last saved it.
     pub fn normalize(&mut self) {
+        // (the translator, where it's the app's to choose: chosen again whenever the settings change — a key
+        // typed in, Apple's found missing)
+        // (changes from the home-network page: only with its pairing code, made here the first time)
+        if self.lan_control && !(self.lan_code.len() == 6 && self.lan_code.bytes().all(|b| b.is_ascii_digit())) {
+            self.lan_code = new_pairing_code();
+        }
+        if self.engine_auto && !self.phone {
+            self.engine = self.auto_engine(crate::apple_translate::may_be_chosen()).into();
+        }
         if !matches!(self.phone_display.as_str(), "panel" | "inplace" | "both") {
             self.phone_display = "panel".into();
         }
@@ -1729,7 +1791,7 @@ impl Config {
     /// to windows other than the main one, and in events (any window can listen to those).
     pub fn redacted(&self) -> Config {
         let mut c = self.clone();
-        for s in [&mut c.deepl_key, &mut c.azure_key, &mut c.google_key, &mut c.libre_key, &mut c.claude_key, &mut c.openai_key, &mut c.snap_azure_key, &mut c.snap_gemini_key, &mut c.obs_password, &mut c.install_id] {
+        for s in [&mut c.deepl_key, &mut c.azure_key, &mut c.google_key, &mut c.libre_key, &mut c.claude_key, &mut c.openai_key, &mut c.snap_azure_key, &mut c.snap_gemini_key, &mut c.obs_password, &mut c.install_id, &mut c.lan_code] {
             s.clear();
         }
         c

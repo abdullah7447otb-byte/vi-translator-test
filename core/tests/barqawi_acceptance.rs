@@ -191,3 +191,37 @@ fn the_accuracy_items_hold() {
     // short things said are lines; a button's label isn't
     assert!(ocr::short_utterance("No.") && ocr::short_utterance("Hey!") && !ocr::short_utterance("OK"));
 }
+
+/// The translator is the app's to choose until the player picks one: the smart one once its key is there, else
+/// Apple's where it can be used, else the offline one — and a service the player set up by hand stays theirs.
+#[test]
+fn the_translator_chosen_by_the_app() {
+    let mut c = Config::default();
+    assert!(c.engine_auto);
+    assert_eq!((c.auto_engine(false), c.auto_engine(true)), ("local", "apple"));
+    c.claude_key = "k".into();
+    assert_eq!(c.auto_engine(true), "claude");
+    c.normalize();
+    assert_eq!(c.engine, "claude", "a key typed in: the smart translator from the next save");
+    c.claude_key.clear();
+    c.openai_url = "http://localhost:1234/v1".into();
+    assert_eq!(c.auto_engine(true), "openai", "a server of the player's own needs no key");
+    c.openai_url.clear();
+    c.normalize();
+    assert!(matches!(c.engine.as_str(), "local" | "apple"), "the key gone: back off the smart one, got {}", c.engine);
+
+    // files from before the setting: the app's choice where the file's was the one it would make, never over a
+    // service set up by hand, and never again once the player chose
+    let old = |json: &str| {
+        let mut c: Config = serde_json::from_str(json).expect("read");
+        c.move_to_new_defaults();
+        c.normalize();
+        c
+    };
+    assert!(old(r#"{"engine":"local","barqawi_version":2}"#).engine_auto);
+    assert_eq!(old(r#"{"engine":"local","claude_key":"k","barqawi_version":2}"#).engine, "claude");
+    let deepl = old(r#"{"engine":"deepl","deepl_key":"k","barqawi_version":2}"#);
+    assert_eq!((deepl.engine.as_str(), deepl.engine_auto), ("deepl", false));
+    let chosen = old(r#"{"engine":"local","claude_key":"k","engine_auto":false,"barqawi_version":3}"#);
+    assert_eq!((chosen.engine.as_str(), chosen.engine_auto), ("local", false), "the player's own choice stays");
+}

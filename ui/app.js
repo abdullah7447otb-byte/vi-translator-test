@@ -1112,7 +1112,8 @@ async function updateLan() {
     }
     box.innerHTML = `<div>${AS.esc(t("Open this address on a phone, tablet or computer on the same Wi-Fi:"))}</div>
       <a href="#" class="lan-url" dir="ltr" title="${AS.esc(t("Open in your browser"))}">${AS.esc(i.url)}</a>
-      <div class="lan-qr">${i.qr || ""}</div>`;
+      <div class="lan-qr">${i.qr || ""}</div>
+      ${i.code ? `<div class="lan-code">${AS.esc(t("Pairing code (asked once on each device before it can change anything):"))} <b dir="ltr">${AS.esc(i.code)}</b></div>` : ""}`;
     const svg = box.querySelector("svg");
     if (svg) Object.assign(svg.style, { width: "132px", height: "132px" });
   } catch (e) { box.textContent = String(e); }
@@ -1124,7 +1125,7 @@ $("lan-info").addEventListener("click", (e) => {
   invoke("open_lan_page").catch((err) => log({ error: String(err) }));
 });
 $("lan-on").addEventListener("change", (e) => { cfg.lan_page = e.target.checked; save(false); setTimeout(updateLan, 900); });
-$("lan-control").addEventListener("change", (e) => { cfg.lan_control = e.target.checked; save(false); });
+$("lan-control").addEventListener("change", (e) => { cfg.lan_control = e.target.checked; save(false); setTimeout(updateLan, 600); });
 setInterval(() => { if (cfg && !$("tab-show").classList.contains("hidden")) updateLan(); if (cfg) updateTvs(); }, 3000);
 
 // TVs (the VI Translator app on the TV): find the ones waiting on the home network, connect one with the
@@ -1613,9 +1614,36 @@ $("apple-check")?.addEventListener("click", checkApple);
 // (downloaded in System Settings while the app is open: seen when its window is looked at again)
 window.addEventListener("focus", () => { if (cfg && cfg.engine === "apple" && appleStatus !== "installed") checkApple(); });
 
+// The translator the app would choose itself (Config::auto_engine): the smart one whose key is there, else
+// Apple's where this Mac has it, else the offline one.
+function autoEngine() {
+  const has = (k) => !!(cfg[k] || "").trim();
+  const [claude, openai] = [has("claude_key"), has("openai_key") || has("openai_url")];
+  if (claude && openai && cfg.engine === "openai") return "openai";
+  if (claude) return "claude";
+  if (openai) return "openai";
+  return ["installed", "supported"].includes(appleStatus) || (appleStatus === "missing" && cfg.engine === "apple") ? "apple" : "local";
+}
+
 function renderEngines() {
+  if (cfg.engine_auto && cfg.engine !== autoEngine()) cfg.engine = autoEngine();
   renderAppleBar();
   $("engines").innerHTML = "";
+  {
+    // the app's own choice, first: on until the player picks a translator below
+    const el = document.createElement("label");
+    el.className = `engine${cfg.engine_auto ? " active" : ""}`;
+    const name = (ENGINES.find((e) => e.id === autoEngine()) || { name: autoEngine() }).name;
+    el.innerHTML = `<input type="checkbox" ${cfg.engine_auto ? "checked" : ""} />
+      <div><b>${t("Let the app choose")}</b><span class="badge">${t("Recommended")}</span></div><div class="d">${t("The smart translator once its key is entered, else Apple's, else the small offline one. Now: {name}.", { name: t(name) })}</div>`;
+    el.querySelector("input").addEventListener("change", (ev) => {
+      cfg.engine_auto = ev.target.checked;
+      renderEngines();
+      renderSnapForm();
+      save(false);
+    });
+    $("engines").appendChild(el);
+  }
   for (const e of ENGINES.filter((e) => !e.apple || appleStatus === "installed" || appleStatus === "supported")) {
     const el = document.createElement("label");
     el.className = `engine${cfg.engine === e.id ? " active" : ""}`;
@@ -1623,6 +1651,7 @@ function renderEngines() {
       <div><b>${t(e.name)}</b><span class="badge">${t(e.badge)}</span></div><div class="d">${t(e.d)}</div>`;
     el.querySelector("input").addEventListener("change", () => {
       cfg.engine = e.id;
+      cfg.engine_auto = false;
       renderEngines();
       renderSnapForm();
       save(false);

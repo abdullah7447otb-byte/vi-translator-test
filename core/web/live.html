@@ -335,7 +335,7 @@
         const ar = $("fix-ar").value.trim();
         if (!ar) return;
         try {
-          const r = await fetch("correct", { method: "POST", cache: "no-store", body: JSON.stringify({ id: fixing.id, ar }) });
+          const r = await change("correct", { id: fixing.id, ar });
           if (!r.ok) throw new Error(await r.text());
           // every line of the same English shows the correction
           for (const l of session.values()) if (l.en === fixing.en) { l.text = ar; l.segs = [[ar, null]]; }
@@ -434,6 +434,23 @@
         if (c.pages.length) html += `<h4>${esc(t("Game pages"))}</h4>` + c.pages.map((p) => row("page", p.id, pick(p.name) || p.id, p.on)).join("");
         $("ctl-panel").innerHTML = html + `<div class="err" id="ctl-err" hidden></div>`;
       }
+      // A change sent to the app, with this device's pairing code (typed once, shown in the app's window): asked
+      // for when the app says it's needed, and forgotten when the app no longer takes it.
+      const CODE_KEY = "vit.lan.code";
+      const codeNow = () => { try { return localStorage.getItem(CODE_KEY) || ""; } catch (e) { return change.code || ""; } };
+      const keepCode = (c) => { change.code = c; try { c ? localStorage.setItem(CODE_KEY, c) : localStorage.removeItem(CODE_KEY); } catch (e) { /* kept for this visit */ } };
+      async function change(path, body) {
+        const send = () => fetch(path, { method: "POST", cache: "no-store", body: JSON.stringify({ ...body, code: codeNow() }) });
+        let r = await send();
+        if (r.status === 401) {
+          const typed = (window.prompt(t("Type the 6-digit code shown in the app (Show on → Live translations on other devices):"), "") || "").replace(/\D/g, "");
+          if (!typed) return r;
+          keepCode(typed);
+          r = await send();
+          if (r.status === 401) keepCode("");
+        }
+        return r;
+      }
       $("ctl-panel").addEventListener("change", async (e) => {
         const el = e.target.closest("input[data-what], select[data-what]");
         if (!el) return;
@@ -441,7 +458,7 @@
         const lang = el.tagName === "SELECT";
         try {
           const body = lang ? { what: "lang", id: el.value, on: true } : { what: el.dataset.what, id: el.dataset.id, on: el.checked };
-          const r = await fetch("control", { method: "POST", cache: "no-store", body: JSON.stringify(body) });
+          const r = await change("control", body);
           if (!r.ok) throw new Error(await r.text());
           ctlBusy = false;
           control = null;
@@ -451,7 +468,7 @@
           if (lang) el.value = control ? control.lang : el.value;
           else el.checked = !el.checked;
           const m = $("ctl-err");
-          if (m) { m.hidden = false; m.textContent = t("Could not change it: {e}", { e: err.message || err }); }
+          if (m) { m.hidden = false; m.textContent = t("Could not change it: {e}", { e: t(String(err.message || err)) }); }
         }
       });
 

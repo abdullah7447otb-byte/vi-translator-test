@@ -42,6 +42,37 @@ pub struct LanInfo {
     pub qr: Option<String>,
     /// why the page isn't running although it's on (the port is taken …)
     pub error: Option<String>,
+    /// the pairing code a device types before it may change anything (while changes are allowed)
+    pub code: Option<String>,
+}
+
+/// Wrong pairing codes in a row, and until when no code is listened to: five wrong ones close the door for a
+/// minute, so the million codes can't be tried one after another.
+static WRONG: Mutex<(u8, Option<std::time::Instant>)> = Mutex::new((0, None));
+const WRONG_MAX: u8 = 5;
+const WRONG_REST: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether a change asked for with `given` as its code goes through: Err with the answer's status and words
+/// otherwise. (`now` given so a test needn't wait.)
+pub fn paired(code: &str, given: &str, now: std::time::Instant) -> Result<(), (&'static str, &'static str)> {
+    let mut w = WRONG.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(until) = w.1 {
+        if now < until {
+            return Err(("429 Too Many Requests", "Too many wrong codes. Wait a minute."));
+        }
+        *w = (0, None);
+    }
+    // (compared whole, without stopping at the first wrong digit)
+    let same = code.len() == 6 && given.len() == code.len() && code.bytes().zip(given.bytes()).fold(0u8, |d, (a, b)| d | (a ^ b)) == 0;
+    if same {
+        w.0 = 0;
+        return Ok(());
+    }
+    w.0 += 1;
+    if w.0 >= WRONG_MAX {
+        *w = (0, Some(now + WRONG_REST));
+    }
+    Err(("401 Unauthorized", "The pairing code is needed: it is shown in the app, under Show on."))
 }
 
 /// The page's address (with a QR code of it) while it's on and served.
@@ -53,7 +84,7 @@ pub fn info(c: &Config, live: &Live) -> LanInfo {
         Some(code.render::<qrcode::render::svg::Color>().min_dimensions(180, 180).quiet_zone(true).build())
     });
     let error = (c.lan_page && !running).then(|| live.lan_error.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()).flatten();
-    LanInfo { enabled: c.lan_page, running, url, qr, error }
+    LanInfo { enabled: c.lan_page, running, url, qr, error, code: (c.lan_page && c.lan_control).then(|| c.lan_code.clone()) }
 }
 
 impl LivePage {
@@ -136,6 +167,10 @@ impl LivePage {
                     respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Changes from this page are switched off in VI Translator.");
                     return None;
                 }
+                if let Err((status, why)) = paired(&c.lan_code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
+                    respond(s, status, "text/plain; charset=utf-8", why.as_bytes());
+                    return None;
+                }
                 let ok = match what {
                     "overlays" => {
                         c.overlays_enabled = on;
@@ -182,6 +217,11 @@ impl LivePage {
                     return None;
                 }
                 let v: serde_json::Value = serde_json::from_slice(&req.body).unwrap_or_default();
+                let code = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).lan_code.clone();
+                if let Err((status, why)) = paired(&code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
+                    respond(s, status, "text/plain; charset=utf-8", why.as_bytes());
+                    return None;
+                }
                 let (Some(id), Some(ar)) = (v["id"].as_u64(), v["ar"].as_str().map(str::trim).filter(|a| !a.is_empty() && a.chars().count() <= 500)) else {
                     respond(s, "400 Bad Request", "text/plain", b"bad request");
                     return None;
@@ -422,6 +462,31 @@ mod tests {
         let div: Vec<bool> = items.iter().map(|i| i["divider"].as_bool() == Some(true)).collect();
         assert_eq!(me, vec![false, false, true, false, false]);
         assert_eq!(div, vec![false, false, false, true, false]);
+    }
+
+    #[test]
+    fn a_change_needs_the_pairing_code_and_guessing_is_shut_out() {
+        let t0 = std::time::Instant::now();
+        assert!(paired("123456", "123456", t0).is_ok());
+        assert_eq!(paired("123456", "", t0).unwrap_err().0, "401 Unauthorized", "no code: no change");
+        assert!(paired("", "", t0).is_err(), "no code made yet: nothing matches it");
+        assert!(paired("123456", "123456", t0).is_ok(), "a right one clears the count");
+        for _ in 0..WRONG_MAX {
+            assert_eq!(paired("123456", "000000", t0).unwrap_err().0, "401 Unauthorized");
+        }
+        assert_eq!(paired("123456", "123456", t0).unwrap_err().0, "429 Too Many Requests", "five wrong: even the right one waits");
+        assert!(paired("123456", "123456", t0 + WRONG_REST).is_ok(), "and is taken again after the minute");
+        // the code is made when changes are first allowed, and never leaves with the settings other pages get
+        let mut c = Config::default();
+        c.normalize();
+        assert!(c.lan_code.is_empty());
+        c.lan_control = true;
+        c.normalize();
+        assert!(c.lan_code.len() == 6 && c.lan_code.bytes().all(|b| b.is_ascii_digit()), "{}", c.lan_code);
+        let kept = c.lan_code.clone();
+        c.normalize();
+        assert_eq!(c.lan_code, kept, "the same code from then on");
+        assert!(c.redacted().lan_code.is_empty());
     }
 
     #[test]
