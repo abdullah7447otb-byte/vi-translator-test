@@ -466,6 +466,14 @@ fn learned(line: &str) -> bool {
     LEARNED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|s| s.contains(&memory::key_of(line)))
 }
 
+/// The readings a new line counts as having: over a picture that hasn't changed (the reader isn't run again,
+/// `fresh` false) the line holding still for `LEARN_HOLD` is what three readings would have said. Counted only
+/// by real readings, an instruction that came up over a still scene — the game paused on a tutorial — was not
+/// taken until the picture behind it moved, two seconds or more later.
+pub fn reads_counted(reads: u32, fresh: bool, held: Duration) -> u32 {
+    if !fresh && held >= LEARN_HOLD { reads.max(LEARN_READS) } else { reads }
+}
+
 /// Whether a new line not in the reviewed list may be taken now (see LEARN_READS).
 pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
     let plain = strip_icon_tokens(line);
@@ -483,6 +491,12 @@ pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
         && !ocr::mostly_capitals(line)
         && ocr::looks_like_words(line)
         && crate::english::word_share(&plain) >= LEARN_WORDS
+}
+
+/// Whether the line up is read now: the same text, or (a block of stacked lines) one of its lines at least.
+fn line_still_up(text: &str, lines_now: &[String], current: &str, current_lines: &[String]) -> bool {
+    same_text(text, lines_now, current, current_lines)
+        || (!lines_now.is_empty() && current_lines.iter().any(|c| !c.is_empty() && lines_now.iter().any(|l| l == c || ocr::similar(l, c))))
 }
 
 /// Two readings that are one line read two ways: not alike enough to pass for the same text (`ocr::similar`),
@@ -2752,9 +2766,12 @@ impl Reader {
                     // The line on screen read again; or other text read in its place for as long as it takes
                     // the English to count as gone: it's gone (an instruction replaced by the next, which
                     // isn't translated yet: the old translation went on showing over it).
-                    if same_text(&text, &lines_now, &st.current, &st.current_lines) {
+                    // (stacked lines too: a block none of whose lines is read any more, other text in its place
+                    // that never holds long enough to be translated — the old Arabic stayed up for as long as that
+                    // went on. A block that only gained or lost a line still has the others: still up.)
+                    if line_still_up(&text, &lines_now, &st.current, &st.current_lines) {
                         st.current_seen = Some(now);
-                    } else if !stacks && st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
+                    } else if st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
                         let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: st.current_seen.unwrap_or(now), gone: false });
                         st.current_ended = true;
                     }
@@ -2907,7 +2924,7 @@ impl Reader {
                         // (a new mission line, not in the reviewed list: taken once it holds and reads as English)
                         let held = st.candidate_since.map_or(Duration::ZERO, |t| now.saturating_duration_since(t));
                         let learn = c.fx(&area.id).learns(&area.id);
-                        let new_ok = learn && (learned(&st.candidate) || learn_ok(&st.candidate, st.candidate_reads, held));
+                        let new_ok = learn && (learned(&st.candidate) || learn_ok(&st.candidate, reads_counted(st.candidate_reads, fresh, held), held));
                         if !ok && new_ok && !learned(&st.candidate) {
                             LEARNED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(Default::default).insert(memory::key_of(&st.candidate));
                             crate::vlog!("[read] {}: a new line taken (not in the reviewed list): {:?}", area.id, st.candidate);
@@ -4410,6 +4427,12 @@ mod stale_line_tests {
         for l in ["I'm going to the", "I'm going to the store.", "Jason: Wait, what", "Jason: Wait, what are you doing?", "No.", "No. Not again."] {
             seen.note(l);
         }
+        // a block of stacked lines: up while one of its lines is read, gone when text that shares none replaces it
+        let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let up = l(&["Jason: Get in the car.", "Lucia: I'm driving."]);
+        assert!(line_still_up("x", &l(&["Lucia: I'm driving.", "Jason: Fine, whatever."]), "y", &up), "a line came, a line went");
+        assert!(!line_still_up("x", &l(&["03:12 remaining", "Wave 4"]), "y", &up), "other text altogether: no longer up");
+        assert!(!line_still_up("03:11 remaining", &[], "Get in the car.", &[]) && line_still_up("Get in the car", &[], "Get in the car.", &[]));
         // a displayed line and a reading near it: one wrong reading among right ones never replaces it
         let (up, wrong) = ("Jason: We need to get out of here right now.", "Jason: We need to get cut of here night now.");
         assert!(near_reading(wrong, up) && !near_reading(up, up) && !near_reading("Jason: Where are you going?", up) && !near_reading("Go now!", "Go, go!"));
@@ -4981,6 +5004,13 @@ mod learn_tests {
         let held = Duration::from_millis(450);
         assert!(learn_ok("Follow the truck to the docks.", 3, held));
         assert!(learn_ok("Press ⟦1⟧ to sprint.", 4, held));
+        // over a still picture the reader runs once: the line is taken once it has held, within half a second
+        let still = Duration::from_millis(410);
+        assert!(!learn_ok("Follow the truck to the docks.", 1, still), "one reading alone is not enough");
+        assert!(learn_ok("Follow the truck to the docks.", reads_counted(1, false, still), still));
+        assert_eq!(reads_counted(1, false, Duration::from_millis(200)), 1, "not before it has held");
+        assert_eq!(reads_counted(1, true, still), 1, "a changing picture is counted by its readings");
+        assert!(!learn_ok("Drive tofthe pr.iSoi7", reads_counted(1, false, still), still), "junk stays out however still");
         // not yet: too few reads, or not long enough
         assert!(!learn_ok("Follow the truck to the docks.", 2, held));
         assert!(!learn_ok("Follow the truck to the docks.", 5, Duration::from_millis(200)));
