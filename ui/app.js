@@ -1525,6 +1525,14 @@ let hasOffline = true;
 // (useSchema), as the phone apps have them.
 let ENGINES = [];
 let ENGINE_ITEMS = [];
+// Barqawi's own, beside the schema's: Apple's translation on this Mac (macOS 26 or later only: shown when the
+// app's helper says this Mac has it), and the narrow face of the bundled Noto Sans Arabic.
+const BARQAWI_ENGINES = [
+  { id: "apple", name: "Apple (on this Mac, offline)", badge: "Free", apple: true, d: "Apple's own translation, on this Mac's Neural Engine: no account, no internet once its language is downloaded. Usually more natural than the local one. If it fails on a line, the local translator takes it." },
+];
+const BARQAWI_FONTS = [{ name: "Noto Sans Arabic Condensed", note: "narrow, like GTA VI's menu headings and tabs" }];
+// Apple's translation on this Mac: "installed", "supported" (its language to download first), or none
+let appleStatus = "missing";
 
 let LANGS = [];
 
@@ -4197,13 +4205,13 @@ function useSchema(sc) {
   if (!sc) return;
   const items = (id) => (sc.sections.find((x) => x.id === id) || { items: [] }).items;
   const pairs = (list) => (list || []).map((o) => [o.value, o.label]);
-  ENGINES = sc.engines.map((e) => ({ id: e.id, name: e.name, badge: e.badge, d: e.about }));
+  ENGINES = sc.engines.map((e) => ({ id: e.id, name: e.name, badge: e.badge, d: e.about })).concat(BARQAWI_ENGINES);
   ENGINE_ITEMS = items("engine_fields");
   PLACEMENTS = pairs(sc.placements);
   TEXT_POS = pairs(sc.text_pos);
   if (sc.pos_labels?.length === 4) POS_LABELS = { x: sc.pos_labels[0], y: sc.pos_labels[1], w: sc.pos_labels[2], h: sc.pos_labels[3] };
   FX_ITEMS = items("fx");
-  BUNDLED_FONTS = sc.fonts.map((f) => ({ name: f.name, note: f.note }));
+  BUNDLED_FONTS = sc.fonts.map((f) => ({ name: f.name, note: f.note })).concat(BARQAWI_FONTS);
   STYLE_FIELDS = items("style").map((i) => [i.key, i.label, i.kind, i.min, i.max, i.step]);
   TIMING_ITEMS = items("timing");
   STREAM_ITEMS = items("streaming");
