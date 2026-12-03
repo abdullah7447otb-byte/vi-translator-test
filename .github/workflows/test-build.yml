@@ -56,7 +56,6 @@ jobs:
         run: |
           # (the page add-on's helpers)
           node tools/plus_test.js
-          python3 tools/design_tokens_check.py
           node tools/ar_mac_check.js
           cargo test --target ${{ matrix.target }}
           # (every text of the window has its Arabic — 4 are names left as they are; after the build, which copies the
@@ -164,6 +163,7 @@ jobs:
           python3 -m playwright install webkit
           python3 tools/ui_shell_check.py "$RUNNER_TEMP/schema.json" ui-renders/window webkit
           python3 tools/settings_covered.py "$RUNNER_TEMP/schema.json"
+          python3 tools/design_tokens_check.py
           # (a translation over the game's own text stays inside that text's box: the instruction by the minimap)
           python3 tools/fit_over_test.py webkit
           # (the phone's chat with more messages than its screen holds: whole bubbles, the newest there, a mark for the older)
