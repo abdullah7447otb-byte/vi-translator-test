@@ -404,10 +404,12 @@
   globalThis.readTabs = function (f, area, tabBox, selected, names, minH, own, fades) {
     const labels = base.apply(this, arguments);
     try {
-      // (only the hub's row, four tabs far apart: the Settings and Help rows, boxed tabs side by side with
-      // an icon at each end and a tab cut by the fade, Vision reads as tabs of their own, and a match by
-      // widths there put a name one box off now and then)
-      if (labels.length >= 2 || own || fades) return labels;
+      // (only a row the reader gave as fewer than two tabs: the page is dropped then, its whole body read
+      // and thrown away. The Settings and Help rows — boxed tabs side by side, an icon at each end, a tab cut
+      // by the fade — Vision mostly reads as tabs of their own, and those stand; when it doesn't — a fade, a
+      // compressed frame — the tabs found by their ink keep the page, a name one box off now and then being
+      // far better than a page left in English.)
+      if (labels.length >= 2) return labels;
       for (const s of segments(f, area, { scale: 2 }, 0.9)) {
         const want = spell(s.words.map((w) => w.text).join(" "));
         if (!want) continue;
