@@ -586,9 +586,31 @@ function vitMoney(t) {
   if (typeof infoCard !== "function") return;
   const base = infoCard;
   globalThis.infoCard = function (f, box, part) {
-    const out = base(f, box, part);
+    // (what the card's reader was given for each piece of text, kept as it reads: a figure's place in the picture)
+    const seen = [];
+    const realSegments = typeof segments === "function" ? segments : null;
+    if (realSegments) {
+      globalThis.segments = function () {
+        const r = realSegments.apply(this, arguments);
+        try {
+          for (const s of r) seen.push(s);
+        } catch (e) {
+          // (not kept)
+        }
+        return r;
+      };
+    }
+    let out;
+    try {
+      out = base(f, box, part);
+    } finally {
+      if (realSegments) globalThis.segments = realSegments;
+    }
     if (!out) return out;
     try {
+      // (a figure in the card's table — a price, a distance, a count — is not typed again from its reading, where
+      // "$1,000" comes out "S1.000": the game's own figure is cut out of the picture and shown as it is)
+      vitFigures(f, out.rows, seen);
       if (out.title_fixed && ((out.pic && !out.head_en) || /[?!]$/.test(String(out.title_en).trim()))) {
         out.title_fixed = false;
         out.title_ar = "";
@@ -687,3 +709,27 @@ function vitStore(f, k) {
     return base(f, k);
   };
 })();
+
+// ------------------------------------------------------------------ a card's figures, from the picture
+// A value in a card's table that is a figure and nothing else ("$1,800 - $2,200", "3.5 mi" is not: it has a word):
+// the piece of the picture it was read from is found among what the reader was given (`seen`: the segments, each
+// with its words and its box), cut out to its shape and put in the row in the text's place.
+function vitFigure(t) {
+  const s = String(t || "").trim();
+  return /\d/.test(s) && /^[\s$€£¥\d.,:%+\-–×x/#SsOoIl]+$/.test(s) && /^[\s$€£¥\d.,:%+\-–×x/#]+$/.test(vitMoney(s));
+}
+function vitFigures(f, rows, seen) {
+  for (const r of rows || []) {
+    if (!r || !r.value_en || (r.value_icons || []).length || !vitFigure(r.value_en)) continue;
+    const text = (s) => s.words.map((w) => w.text).join(" ").replace(/\s+/g, " ").trim();
+    const at = (seen || []).filter((s) => s && s.words && text(s) === r.value_en);
+    if (at.length !== 1) continue;
+    const s = at[0];
+    const cut = typeof shapeIcon === "function" ? shapeIcon(f, { x: s.x0 - 2, y: s.y0 - 3, w: s.x1 - s.x0 + 4, h: s.y1 - s.y0 + 6 }) : "";
+    if (!cut) continue;
+    r.value_icons = [cut];
+    r.value_cut = true;
+    r.value_en = "";
+    r.value_ar = "";
+  }
+}

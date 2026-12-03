@@ -52,3 +52,24 @@ console.log(`plus_test: ${replaced.size} replaced functions still defined by gta
   if (store(f, null) !== null || store(f, {}) !== null) fail("no line: not the Store");
   console.log("plus_test: the Store's pack page ok");
 }
+
+// A card's figures: a value that is a figure alone is cut out of the picture (the game's own digits), a value with a
+// word in it stays text for the translator, and a figure found at two places or none is left as it was.
+{
+  const grab = (name) => { const m = new RegExp("function " + name + "[\\s\\S]*?\\n}\\r?\\n").exec(src); if (!m) throw new Error(name + " not found in gta6-plus.js"); return m[0]; };
+  const cuts = [];
+  const mk = new Function("shapeIcon", grab("vitMoney") + grab("vitFigure") + grab("vitFigures") + "; return { vitFigure, vitFigures };");
+  const { vitFigure, vitFigures } = mk((f, r) => { cuts.push(r); return "data:image/png;base64,AAAA"; });
+  const fail = (m) => { console.error("vitFigures: " + m); process.exit(1); };
+  for (const [t, want] of [["$1,000", true], ["S1.000", true], ["$1,800 - $2,200", true], ["3/4", true], ["LOW", false], ["$175,540 LOW", false], ["3.5 mi", false], ["OFF-ROAD", false], ["", false], ["S", false]])
+    if (vitFigure(t) !== want) fail(`vitFigure(${JSON.stringify(t)}) is not ${want}`);
+  const seg = (t, x0) => ({ words: t.split(" ").map((w) => ({ text: w })), x0, y0: 100, x1: x0 + 80, y1: 120 });
+  const rows = [{ en: "PRICE", value_en: "S1.000", value_ar: "S1.000", value_icons: [] }, { en: "CLASS", value_en: "LOW", value_ar: "منخفض", value_icons: [] }, { en: "RANGE", value_en: "12", value_ar: "12", value_icons: [] }, { en: "FEATURES", value_en: "", value_icons: ["x"] }];
+  vitFigures({}, rows, [seg("PRICE", 10), seg("S1.000", 300), seg("12", 300), seg("12", 500), seg("LOW", 300)]);
+  if (!(rows[0].value_cut && rows[0].value_icons.length === 1 && rows[0].value_en === "" && rows[0].value_ar === "")) fail("a price read with a slip was not replaced by the picture's own: " + JSON.stringify(rows[0]));
+  if (cuts.length !== 1 || cuts[0].x !== 298 || cuts[0].w !== 84) fail("cut from the wrong place: " + JSON.stringify(cuts));
+  if (rows[1].value_cut || rows[1].value_ar !== "منخفض") fail("a word was taken for a figure");
+  if (rows[2].value_cut || rows[2].value_en !== "12") fail("a figure read at two places was cut from one of them on a guess");
+  if (rows[3].value_icons[0] !== "x") fail("a row of icons was touched");
+  console.log("plus_test: a card's figures come from the picture");
+}

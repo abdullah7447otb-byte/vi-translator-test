@@ -1710,7 +1710,7 @@ window.AS = (() => {
         row.appendChild(el({ fontFamily: titleFont, fontWeight: "700", fontSize: `${rh * 1.25}px` }, r.ar || r.en));
         if ((r.value_icons || []).length) {
           const icons = el({ display: "flex", alignItems: "center", gap: `${rh * 0.45}px`, direction: "ltr" });
-          for (const src of r.value_icons) icons.appendChild(img(src, 0, rh * 1.3));
+          for (const src of r.value_icons) icons.appendChild(img(src, 0, rh * (r.value_cut ? 0.95 : 1.3)));
           row.appendChild(icons);
         } else if (r.value_en) row.appendChild(el({ fontFamily: titleFont, fontWeight: "700", fontSize: `${rh * 1.25}px`, color: r.value_fg || "#ffffff", direction: "ltr" }, r.value_ar || r.value_en));
         card.appendChild(row);

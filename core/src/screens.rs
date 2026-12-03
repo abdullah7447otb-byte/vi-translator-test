@@ -188,6 +188,9 @@ pub struct CardRow {
     pub value_fg: String,
     /// a value that is only icons ("👕🔫"): the game's, each cut out to its shape (PNG data URLs)
     pub value_icons: Vec<String>,
+    /// the value is a number or a sum of money the script cut out of the game's own picture (in `value_icons`):
+    /// drawn as tall as the row's letters, not as an icon — the game's own figure, never one read wrong and typed
+    pub value_cut: bool,
 }
 
 /// A text box: a menu's list item or paragraph covered by a translated replica, or any text a script

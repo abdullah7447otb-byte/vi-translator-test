@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 844a5d9963705595cd4a151f6b5dc41e1d4a8ddfc3f93b48f079289a1c71e152): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 bda689eea51308f7dfaacb28550469932ee978eb1513382cf3b23c024f641744): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -2380,7 +2380,7 @@ window.AS = function () {
           try {
             for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
               var src = _step21.value;
-              icons.appendChild(img(src, 0, rh * 1.3));
+              icons.appendChild(img(src, 0, rh * (r.value_cut ? 0.95 : 1.3)));
             }
           } catch (err) {
             _iterator21.e(err);
