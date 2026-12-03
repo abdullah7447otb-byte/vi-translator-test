@@ -3398,6 +3398,9 @@ function yuvInit() {
   // desynchronized: the canvas goes to the screen without waiting for the rest of the page
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, desynchronized: true, preserveDrawingBuffer: false });
   if (!gl) return false;
+  // (still taken away: nothing can be made in it yet — a shader made now fails with no reason given, and that was
+  // thrown as "Error: null" at every frame. The frame is passed over; the next one tries again)
+  if (gl.isContextLost()) return false;
   // (the graphics context taken away — the Mac woke, another app took the card — and given back: everything made in
   // it is gone, so it is all made again at the next frame. Without this the picture stayed black until a restart)
   if (!canvas.dataset.lossWatched) {
@@ -3449,6 +3452,7 @@ function yuvInit() {
 }
 /** Draw one YUY2 frame (`data`: w × h × 2 bytes). */
 function yuvDraw(data, w, h, bt709, fullRange) {
+  if (YUV.gl && YUV.gl.isContextLost()) return false;
   if (!YUV.gl && !yuvInit()) return false;
   // (a capture card's picture: the PS5's night and motion measures don't hold here)
   Object.assign(LEVELS, { night: 0, motion: 0, prev: null });
@@ -3489,6 +3493,7 @@ const I420 = { prog: null, tex: [], w: 0, h: 0, u: {} };
 function i420Init() {
   if (!YUV.gl && !yuvInit()) return false;
   const gl = YUV.gl;
+  if (gl.isContextLost()) return false;
   const sh = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -3581,6 +3586,8 @@ function i420Init() {
 }
 /** Draw one I420 frame (`data`: w × h luma, then w/2 × h/2 U, then V; w and h even). */
 function i420Draw(data, w, h, bt709, fullRange, stretch) {
+  // (the graphics context away: nothing is drawn, the frame passed over — not "drawn" onto nothing)
+  if (YUV.gl && YUV.gl.isContextLost()) return false;
   if (!I420.prog && !i420Init()) return false;
   const gl = YUV.gl;
   const canvas = $("frame-gl");
