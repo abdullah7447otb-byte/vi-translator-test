@@ -1584,7 +1584,24 @@ function renderShared() {
   });
 }
 
+// Apple's translation chosen and its language not downloaded: said at the top of the window, not only inside
+// Settings — the offline model was translating in its place and nothing on the main window said so.
+function renderAppleBar() {
+  const bar = $("apple-bar");
+  if (!bar) return;
+  bar.classList.toggle("hidden", !(cfg && cfg.engine === "apple" && appleStatus === "supported"));
+}
+async function checkApple() {
+  appleStatus = (await invoke("apple_status").catch(() => "missing")) || "missing";
+  renderEngines();
+}
+$("apple-get")?.addEventListener("click", () => invoke("open_translation_settings").catch(() => {}));
+$("apple-check")?.addEventListener("click", checkApple);
+// (downloaded in System Settings while the app is open: seen when its window is looked at again)
+window.addEventListener("focus", () => { if (cfg && cfg.engine === "apple" && appleStatus !== "installed") checkApple(); });
+
 function renderEngines() {
+  renderAppleBar();
   $("engines").innerHTML = "";
   for (const e of ENGINES.filter((e) => !e.apple || appleStatus === "installed" || appleStatus === "supported")) {
     const el = document.createElement("label");

@@ -536,7 +536,17 @@ pub struct Translator {
     pub lines: u64,
     /// the offline model failed to download or load, when and why: not tried again on every line
     local_failed: Option<(Instant, String)>,
+    /// who says the next spoken line, when the game's subtitle names them (`set_speaker`)
+    speaker: Option<String>,
+    /// when the last spoken line was heard: after a silence the lines before it are another conversation's
+    last_heard: Option<Instant>,
+    /// Apple's translator failed on the last line and the small offline model answered: not Apple's work
+    fell_back: bool,
 }
+
+/// How many spoken lines before a new one go to the translator with it, and how long a silence ends a conversation.
+const HISTORY: usize = 8;
+const SILENCE: Duration = Duration::from_secs(20);
 
 impl Translator {
     pub fn new(model_dir: PathBuf) -> Self {
@@ -545,12 +555,50 @@ impl Translator {
             .timeout(Duration::from_secs(20))
             .build()
             .expect("http client");
-        Self { http, model_dir, local: None, cache: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), context: LineContext::Spoken, cost_usd: 0.0, lines: 0, local_failed: None }
+        Self { http, model_dir, local: None, cache: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), context: LineContext::Spoken, cost_usd: 0.0, lines: 0, local_failed: None, speaker: None, last_heard: None, fell_back: false }
     }
 
     /// What the next lines are said in, until it's set again.
     pub fn set_context(&mut self, c: LineContext) {
         self.context = c;
+    }
+
+    /// Who says the next spoken line (the name in the game's subtitle), or nobody known.
+    pub fn set_speaker(&mut self, name: Option<&str>) {
+        self.speaker = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    }
+
+    /// The speaker of the next line is a woman, as far as the game's list says.
+    pub fn speaker_is_woman(&self) -> bool {
+        self.speaker.as_deref().and_then(crate::speaker::gender) == Some('f')
+    }
+
+    /// True once after a line Apple's translator failed on and the offline model answered.
+    pub fn take_fell_back(&mut self) -> bool {
+        std::mem::take(&mut self.fell_back)
+    }
+
+    /// A spoken line and its translation, whoever made it (the memory's too): the next lines' context. With
+    /// its speaker's name in front when known. After a silence the conversation before is forgotten.
+    pub fn heard(&mut self, line: &str, shown: &str) {
+        if self.context != LineContext::Spoken || line.trim().is_empty() || shown.trim().is_empty() {
+            return;
+        }
+        if self.last_heard.is_some_and(|t| t.elapsed() > SILENCE) {
+            self.history.clear();
+        }
+        self.last_heard = Some(Instant::now());
+        let en = match &self.speaker {
+            Some(n) => format!("{n}: {line}"),
+            None => line.to_string(),
+        };
+        if self.history.back().is_some_and(|(e, _)| *e == en) {
+            return;
+        }
+        self.history.push_back((en, shown.to_string()));
+        while self.history.len() > HISTORY {
+            self.history.pop_front();
+        }
     }
 
     /// `line` may contain button-icon placeholders "⟦n⟧" (see `ocr::text_with_icons`); `icons[n-1]` is
@@ -681,7 +729,9 @@ impl Translator {
         let glossary = if cfg.engine == "local" || cfg.engine == "apple" || cfg.target_lang == "ar" { cfg.glossary.as_str() } else { "" };
         // (the player's notes for the language models change their answer too)
         let notes = if is_llm(&cfg.engine) { cfg.llm_notes.trim() } else { "" };
-        let key = format!("{}\u{1}{}\u{1}{}\u{1}{notes}\u{1}{}\u{1}{:?}\u{1}{icon_sig}\u{1}{around}\u{1}{glossary}", cfg.engine, cfg.target_lang, cfg.dialect, line, phrases);
+        // (a line a woman says is hers: "I'm ready" isn't the same word from Lucia as from Jason)
+        let voice = if is_llm(&cfg.engine) && self.context == LineContext::Spoken && self.speaker_is_woman() { "f" } else { "" };
+        let key = format!("{}\u{1}{}\u{1}{}\u{1}{notes}\u{1}{}\u{1}{:?}\u{1}{icon_sig}\u{1}{around}\u{1}{glossary}\u{1}{voice}", cfg.engine, cfg.target_lang, cfg.dialect, line, phrases);
         if let Some(s) = self.cache.get(&key) {
             return Ok(s.clone());
         }
@@ -752,7 +802,10 @@ impl Translator {
             }
         };
         self.lines += 1;
-        self.cache.insert(key, segs.clone());
+        // (not the offline model's answer in Apple's place: Apple is asked again the next time)
+        if !self.fell_back {
+            self.cache.insert(key, segs.clone());
+        }
         Ok(segs)
     }
 
@@ -834,6 +887,28 @@ impl Translator {
         }
     }
 
+    /// A spoken line translated out of its conversation (one from the memory, done again): no lines before it,
+    /// and none after it take it for their context. `speaker`: who says it, when that matters.
+    pub fn translate_alone(&mut self, cfg: &Config, line: &str, phrases: &[(String, String)], icons: &[String], speaker: Option<&str>, status: &dyn Fn(String)) -> Result<Segments> {
+        let kept = (std::mem::take(&mut self.history), self.last_heard, self.speaker.take(), std::mem::replace(&mut self.context, LineContext::Spoken));
+        self.set_speaker(speaker);
+        let got = self.translate(cfg, line, phrases, icons, status);
+        (self.history, self.last_heard, self.speaker, self.context) = kept;
+        got
+    }
+
+    /// " (said by Lucia, a woman)": who says the new line, for the prompt; nothing when the game doesn't name them.
+    fn said_by(&self) -> String {
+        match &self.speaker {
+            Some(n) => match crate::speaker::gender(n) {
+                Some('f') => format!(" (said by {n}, a woman)"),
+                Some(_) => format!(" (said by {n}, a man)"),
+                None => format!(" (said by {n})"),
+            },
+            None => String::new(),
+        }
+    }
+
     fn mt_batch(&mut self, cfg: &Config, texts: &[String], status: &dyn Fn(String)) -> Result<Vec<String>> {
         match cfg.engine.as_str() {
             // Apple's on-device translation (macOS 26): on any failure the offline translator takes the line,
@@ -852,6 +927,7 @@ impl Translator {
                             APPLE_BREAKER.lock().unwrap_or_else(std::sync::PoisonError::into_inner).failed(now);
                         }
                         crate::vlog!("[apple] {e:#}: the offline translator takes this line");
+                        self.fell_back = true;
                         let mut local = cfg.clone();
                         local.engine = "local".into();
                         self.mt_batch(&local, texts, status)
@@ -1017,10 +1093,12 @@ impl Translator {
             }
         }
         let prompt = match &self.context {
-            LineContext::Spoken if !self.history.is_empty() => {
+            // (the lines before it, each with who said it; not after a silence: another conversation's)
+            LineContext::Spoken if !self.history.is_empty() && self.last_heard.is_none_or(|t| t.elapsed() <= SILENCE) => {
                 let earlier: Vec<String> = self.history.iter().map(|(en, ar)| format!("EN: {en}\nAR: {ar}")).collect();
-                format!("Earlier lines:\n{}\n\nNEW line:\n{tagged}", earlier.join("\n"))
+                format!("Earlier lines:\n{}\n\nNEW line{}:\n{tagged}", earlier.join("\n"), self.said_by())
             }
+            LineContext::Spoken => format!("NEW line{}:\n{tagged}", self.said_by()),
             LineContext::Given(around) => {
                 format!("The line is on a screen in the game. What the screen shows, for context only (do not translate it):\n{around}\n\nNEW line:\n{tagged}")
             }
@@ -1327,12 +1405,7 @@ impl Translator {
         let segs = split_icon_tags(segs, icons);
         let plain: String = segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect();
         // (only spoken lines are the next spoken line's context: a menu word or a phone message isn't)
-        if self.context == LineContext::Spoken {
-            self.history.push_back((line.to_string(), plain));
-            while self.history.len() > 3 {
-                self.history.pop_front();
-            }
-        }
+        self.heard(line, &plain);
         segs
     }
 }
@@ -1844,6 +1917,29 @@ mod openai_tests {
         let (_, user, _) = tr.llm_prompt(&cfg, "Settings", &[], &[]);
         assert_eq!(user, "NEW line:\nSettings");
         tr.llm_reply("الإعدادات", &HashMap::new(), &[], "Settings");
+        assert_eq!(tr.history.len(), 1);
+        // who says the new line, a woman or a man when the game's list knows; the lines before with their speakers
+        tr.set_context(LineContext::Spoken);
+        tr.set_speaker(Some("Lucia"));
+        let (_, user, _) = tr.llm_prompt(&cfg, "I'm good to go.", &[], &[]);
+        assert!(user.ends_with("NEW line (said by Lucia, a woman):\nI'm good to go."), "{user}");
+        assert!(tr.speaker_is_woman());
+        tr.heard("I'm good to go.", "أنا جاهزة.");
+        tr.set_speaker(Some("Jason"));
+        let (_, user, _) = tr.llm_prompt(&cfg, "Then let's roll.", &[], &[]);
+        assert!(user.contains("EN: Lucia: I'm good to go.\nAR: أنا جاهزة.") && user.contains("(said by Jason, a man)"), "{user}");
+        // eight lines at the most, the oldest gone; a line heard twice is there once
+        for i in 0..12 {
+            tr.heard(&format!("Line {i}."), "سطر");
+        }
+        tr.heard("Line 11.", "سطر");
+        assert_eq!(tr.history.len(), 8);
+        // after a long silence it's another conversation: nothing from before
+        tr.last_heard = Some(Instant::now() - Duration::from_secs(25));
+        tr.set_speaker(None);
+        let (_, user, _) = tr.llm_prompt(&cfg, "Hello?", &[], &[]);
+        assert_eq!(user, "NEW line:\nHello?");
+        tr.heard("Hello?", "ألو؟");
         assert_eq!(tr.history.len(), 1);
         // the phone's chat: the screen round it, not the spoken lines
         tr.set_context(LineContext::Given("Title: Lucia\nSent to the player's character: Where are you?".into()));

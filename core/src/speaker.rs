@@ -190,10 +190,29 @@ static NAMES_AR: std::sync::LazyLock<std::collections::HashMap<String, &'static 
     include_str!("speaker_names_ar.tsv")
         .lines()
         .filter_map(|l| l.split_once('\t'))
-        .map(|(en, ar)| (en.trim().to_lowercase(), ar.trim()))
+        // (the Arabic alone: a third column says whether the speaker is a woman or a man, see `gender`)
+        .map(|(en, ar)| (en.trim().to_lowercase(), ar.split('\t').next().unwrap_or("").trim()))
         .filter(|(en, ar)| !en.is_empty() && !ar.is_empty())
         .collect()
 });
+
+/// The speakers the list says are women ('f') or men ('m'): speaker_names_ar.tsv's third column.
+static GENDERS: std::sync::LazyLock<std::collections::HashMap<String, char>> = std::sync::LazyLock::new(|| {
+    include_str!("speaker_names_ar.tsv")
+        .lines()
+        .filter_map(|l| {
+            let mut cols = l.split('\t');
+            let (en, _, g) = (cols.next()?, cols.next()?, cols.next()?.trim());
+            matches!(g, "f" | "m").then(|| (en.trim().to_lowercase(), g.chars().next().unwrap_or('m')))
+        })
+        .collect()
+});
+
+/// Whether a speaker of the game is a woman ('f') or a man ('m'), when the list says: Arabic's "I'm ready"
+/// is "جاهز" from Jason and "جاهزة" from Lucia, and a translator not told who speaks writes the man's.
+pub fn gender(name: &str) -> Option<char> {
+    GENDERS.get(&name.trim().to_lowercase()).copied()
+}
 
 /// A speaker of the game in Arabic, from the list (`low`: the name in lower case).
 fn listed_ar(low: &str) -> Option<&'static str> {
@@ -885,6 +904,9 @@ mod tests {
         assert_eq!(plain_name("Jason..: Hold up."), Some(("Jason".to_string(), "Hold up.")));
         assert!(plain_name("In Spanish: Hola, amigo.").is_none());
         assert!(is_known("Jason") && !is_known("Tip"));
+        // (who is a woman and who a man, for the translator; the Arabic name without that column)
+        assert_eq!((gender("Lucia"), gender("jason"), gender("Cop")), (Some('f'), Some('m'), None));
+        assert_eq!(name_in("ar", "Lucia", None), "لوسيا");
     }
 
     #[test]

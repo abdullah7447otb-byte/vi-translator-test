@@ -1,14 +1,14 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 1e3a21a67d64ea71a612c065facb3dfa87bb35acf75337a3702ee0e53dee272f): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 ff6c6901b003e12dccbdcaebe28004395f5588bf77f9f97ad12ecc311722b377): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
 function _toConsumableArray(r) { var a = _iterableToArray(r); return a === r ? _arrayLikeToArray(r) : a || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
 function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
 function _iterableToArray(r) { var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value); return o; } }
-function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
 function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
 function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
 function _createForOfIteratorHelper(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (!t) { if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var _n = 0, F = function F() {}; return { s: F, n: function n() { return _n >= r.length ? { done: !0 } : { done: !1, value: r[_n++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var o, a = !0, u = !1; return { s: function s() { t = t.call(r); }, n: function n() { var r = t.next(); return a = r.done, r; }, e: function e(r) { u = !0, o = r; }, f: function f() { try { a || null == t.return || t.return(); } finally { if (u) throw o; } } }; }
 function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
@@ -773,21 +773,28 @@ window.AS = function () {
       transformOrigin: placed ? "0 0" : screenBottom != null ? "left bottom" : "center center",
       pointerEvents: "none"
     });
-    var WHITE = "rgba(255,255,255,0.72)",
-      BLUE = "rgba(196,219,247,0.72)";
+    var glassLook = P.look !== "phone";
+    var WHITE = glassLook ? "rgba(22,24,34,0.66)" : "rgba(255,255,255,0.72)",
+      BLUE = glassLook ? "rgba(64,58,140,0.66)" : "rgba(196,219,247,0.72)";
+    var INK = glassLook ? {
+      color: "#fbfbfd",
+      textShadow: "0 1px 2px rgba(0,0,0,.55)"
+    } : {};
     var LOOK = {
-      msg: {
+      msg: _objectSpread(_objectSpread({
         alignSelf: "flex-start",
         background: "none",
-        boxShadow: "none",
+        boxShadow: "none"
+      }, INK), {}, {
         tail: [WHITE, "left"]
-      },
-      me: {
+      }),
+      me: _objectSpread(_objectSpread({
         alignSelf: "flex-end",
         background: "none",
-        boxShadow: "none",
+        boxShadow: "none"
+      }, INK), {}, {
         tail: [BLUE, "right"]
-      },
+      }),
       choice: {
         alignSelf: "flex-end",
         background: "rgba(28,44,150,0.85)",
@@ -923,7 +930,7 @@ window.AS = function () {
         if (it.from) el(_d, {
           fontWeight: "700",
           fontSize: "0.9em",
-          color: /^#[0-9a-f]{6}$/i.test(it.color || "") ? it.color : "#5b46b0"
+          color: /^#[0-9a-f]{6}$/i.test(it.color || "") ? it.color : glassLook ? "#d6ccff" : "#5b46b0"
         }, it.from);
         if (it.k === "note" && /encrypt/i.test(it.en || "")) {
           Object.assign(_d.style, {
@@ -1025,6 +1032,10 @@ window.AS = function () {
   }
   function renderPhone(root, P, fit, again) {
     root.innerHTML = "";
+    if (P && "read" in P) {
+      if (P.chat) renderChat(root, P.chat);
+      return renderPhoneRead(root, P);
+    }
     if (!(typeof window !== "undefined" && window.VIT_SIDE_PHONE)) {
       var chat = P && P.pieces && !P.list && P.pieces.some(function (p) {
         return !p.title && p.ar && ["incoming", "outgoing", "message", "note"].includes(p.role);

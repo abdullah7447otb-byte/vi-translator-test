@@ -596,6 +596,7 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "Apple's Arabic isn't downloaded on this Mac yet: until it is, the small offline translator translates (weaker).": "عربية آبل ما تحمّلت على هذا الماك للحين: إلى أن تتحمّل، المترجم الصغير بدون نت هو اللي يترجم (أضعف).",
   "As the game's: white and blue bubbles": "مثل اللعبة: فقاعات بيضاء وزرقاء",
   "Jason": "جيسون",
   "Lucia": "لوسيا",
