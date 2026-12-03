@@ -2571,7 +2571,9 @@ impl Reader {
                         let ocr = ocr.reader(c.reader_paddle(&format!("area:{}", area.id)));
                         let accurate = ocr.is_accurate();
                         let crop = Crop::from_frame(&frame.rgba, fw, fh, area.x, area.y, area.w, area.h);
-                        let (words, sure) = match (accurate.then(|| same_read(&area.id, &frame.rgba, fw, fh, area)).flatten(), &crop) {
+                        // (the same picture as at the last reading: its words again, with any reader — an area with nothing
+                        // in it was read anew on every pass, sixty times a second)
+                        let (words, sure) = match (same_read(&area.id, &frame.rgba, fw, fh, area), &crop) {
                             (Some(again), _) => {
                                 // (its words again, not a new reading: see `fresh`)
                                 fresh = false;
@@ -2587,9 +2589,7 @@ impl Reader {
                                         w.rect = (w.rect.0, w.rect.1 + (w.rect.3 - inner) / 2, w.rect.2, inner.max(1));
                                     }
                                 }
-                                if accurate {
-                                    keep_read(&area.id, &frame.rgba, fw, fh, area, &got.0, got.1);
-                                }
+                                keep_read(&area.id, &frame.rgba, fw, fh, area, &got.0, got.1);
                                 got
                             }
                             (None, None) => (Vec::new(), true),
@@ -4520,6 +4520,24 @@ mod stale_line_tests {
         assert!(line_still_up("x", &l(&["Lucia: I'm driving.", "Jason: Fine, whatever."]), "y", &up), "a line came, a line went");
         assert!(!line_still_up("x", &l(&["03:12 remaining", "Wave 4"]), "y", &up), "other text altogether: no longer up");
         assert!(!line_still_up("03:11 remaining", &[], "Get in the car.", &[]) && line_still_up("Get in the car", &[], "Get in the car.", &[]));
+        // an area whose picture hasn't changed is not read again (any reader): its last words stand; a letter's
+        // worth of new light in it is a new picture
+        {
+            let (fw, fh) = (640u32, 360u32);
+            let area = crate::config::Area { id: "gate-test".into(), x: 0.1, y: 0.7, w: 0.8, h: 0.2, ..Default::default() };
+            let mut rgba = vec![18u8; (fw * fh * 4) as usize];
+            assert!(same_read("gate-test", &rgba, fw, fh, &area).is_none(), "never read: read now");
+            keep_read("gate-test", &rgba, fw, fh, &area, &[], true);
+            let reads = (0..60).filter(|_| same_read("gate-test", &rgba, fw, fh, &area).is_none()).count();
+            assert_eq!(reads, 0, "an empty area, sixty passes: no reading asked again (it was sixty)");
+            for y in 270..290 {
+                for x in 300..312 {
+                    let k = ((y * fw + x) * 4) as usize;
+                    rgba[k..k + 3].copy_from_slice(&[240, 240, 240]);
+                }
+            }
+            assert!(same_read("gate-test", &rgba, fw, fh, &area).is_none(), "a letter came up: read");
+        }
         // a menu up, then frames where it isn't found: one bad frame (or a second of them at 4 a second, each
         // counted once) never hides it; three in a row over 300 ms do
         let ms0 = Duration::from_millis;

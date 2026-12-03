@@ -2253,6 +2253,28 @@ fn icon_png_plain(c: &Crop, r: (u32, u32, u32, u32)) -> Option<String> {
 /// Also returns the box (crop pixels: x, y, w, h) the whole text block occupies, words and icons
 /// together: GTA's instructions box hugs this block, so the Arabic box can line up with it.
 pub fn text_with_icons(c: &Crop, words: &[Word]) -> (String, Vec<String>, Option<(u32, u32, u32, u32)>) {
+    // (asked five times over for the same reading of the same picture within one pass of the engine — the icons
+    // matched against the game's pictures each time: the last answer is kept, by the words and the picture)
+    use std::hash::{Hash, Hasher};
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(u64, (String, Vec<String>, Option<(u32, u32, u32, u32)>))>> = const { std::cell::RefCell::new(None) };
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (c.w, c.h, c.rgba.len()).hash(&mut h);
+    c.rgba.iter().step_by(61).for_each(|b| b.hash(&mut h));
+    for w in words {
+        (&w.text, w.rect, w.line).hash(&mut h);
+    }
+    let key = h.finish();
+    if let Some(got) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return got;
+    }
+    let got = text_with_icons_now(c, words);
+    LAST.with(|l| *l.borrow_mut() = Some((key, got.clone())));
+    got
+}
+
+fn text_with_icons_now(c: &Crop, words: &[Word]) -> (String, Vec<String>, Option<(u32, u32, u32, u32)>) {
     if words.is_empty() {
         return (String::new(), Vec::new(), None);
     }
@@ -2951,6 +2973,19 @@ mod centered_tests {
             .collect();
         assert!(bottom_stack(&app, 497.0).is_empty());
         assert_eq!(texts(&lifted_stack(&app, 497.0)), "Mia: of little dogs, and snakes, and shit.");
+    }
+
+    #[test]
+    fn the_icons_of_a_reading_are_worked_out_once_per_picture() {
+        let mut c = Crop { w: 64, h: 16, rgba: vec![20; 64 * 16 * 4] };
+        let words = vec![Word { text: "Press".into(), rect: (2, 2, 20, 10), line: 0 }, Word { text: "now".into(), rect: (30, 2, 14, 10), line: 0 }];
+        let first = text_with_icons(&c, &words);
+        assert_eq!(first, text_with_icons(&c, &words));
+        assert_eq!(first, text_with_icons_now(&c, &words), "the kept answer is the answer");
+        // another picture under the same words is worked out anew (here: the same answer, by another key)
+        c.rgba.iter_mut().for_each(|b| *b = 200);
+        assert_eq!(text_with_icons(&c, &words), text_with_icons_now(&c, &words));
+        assert_eq!(text_with_icons(&c, &[]).0, "");
     }
 
     #[test]
