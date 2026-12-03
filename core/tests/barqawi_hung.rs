@@ -12,6 +12,7 @@ use core::ocr::{Crop, Word};
 
 static SIX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static NEVER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static BLANK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static THRICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// One engine at a time in this process: its translators share state.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -64,6 +65,15 @@ fn translator() -> u16 {
                         if six || never {
                             let out = "{\"error\":\"on purpose\"}";
                             let resp = format!("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
+                            if s.write_all(resp.as_bytes()).is_err() {
+                                return;
+                            }
+                            continue;
+                        }
+                        // (a line with "BLANK" in it: answered with nothing twice, then answered)
+                        if qs.iter().any(|q| q.contains("BLANK")) && BLANK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2 {
+                            let out = if body["q"].is_array() { serde_json::json!({ "translatedText": qs.iter().map(|_| "").collect::<Vec<_>>() }) } else { serde_json::json!({ "translatedText": "" }) }.to_string();
+                            let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
                             if s.write_all(resp.as_bytes()).is_err() {
                                 return;
                             }
@@ -238,6 +248,16 @@ fn a_line_still_up_is_asked_again_after_three_failures() {
         let t = ev.iter().find(|(_, name, v)| name == "translation" && v["error"].is_null() && v["en"].as_str().is_some_and(|e| e.contains("SIXFOLD")) && v["segments"].as_array().is_some_and(|s| !s.is_empty())).map(|(t, _, _)| t.duration_since(from));
         println!("refused six times: its Arabic {:?} after it came up", t);
         assert!(t.is_some_and(|t| t <= Duration::from_millis(11000)), "twelve seconds up, refused six times, and no Arabic");
+    }
+    // (a line answered with nothing, twice: asked again like a failure — it was left without its Arabic, nothing said)
+    feed(&mut reader, "", 1200);
+    let from = Instant::now();
+    feed(&mut reader, "Raul: A BLANK answer is no answer at all.", 4000);
+    {
+        let ev = sink.0.lock().unwrap();
+        let t = ev.iter().find(|(_, name, v)| name == "translation" && v["error"].is_null() && v["en"].as_str().is_some_and(|e| e.contains("BLANK")) && v["segments"].as_array().is_some_and(|s| !s.is_empty())).map(|(t, _, _)| t.duration_since(from));
+        println!("answered with nothing twice: its Arabic {:?} after it came up", t);
+        assert!(t.is_some_and(|t| t <= Duration::from_millis(3000)), "four seconds up, answered with nothing twice, and no Arabic");
     }
     // (a line that is always refused is asked for while it is up, and no more once it has gone)
     feed(&mut reader, "", 1200);

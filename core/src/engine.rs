@@ -1360,6 +1360,31 @@ fn line_seen_lately(area: &str) -> bool {
     let at = LINE_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(area).copied());
     at.is_some_and(|at| ms_now().saturating_sub(at) < 1000)
 }
+/// When each area's line up was last read (`.0`), and when other text was last read in its place (`.1`), `ms_now`:
+/// other text read since the line was — the next line, not yet taken as one — and a translation of the line up that
+/// comes just then waits to see which it is. See `other_in_place`.
+static UP_OR_OTHER: Mutex<Option<HashMap<String, (u64, u64)>>> = Mutex::new(None);
+fn read_in_area(area: &str, the_line_up: bool) {
+    let mut m = UP_OR_OTHER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let e = m.get_or_insert_with(HashMap::new).entry(area.to_string()).or_insert((0, 0));
+    if the_line_up {
+        e.0 = ms_now();
+    } else {
+        e.1 = ms_now();
+    }
+}
+fn other_in_place(area: &str) -> bool {
+    UP_OR_OTHER.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(area).copied()).is_some_and(|(up, other)| other > up)
+}
+/// An answer with nothing in it for a line that has words is a failure, asked for again like one: it went on as a
+/// translation — nothing shown, nothing said, nothing asked again, the line without its Arabic for all its stay.
+fn nothing_is_a_failure(r: (anyhow::Result<translate::Segments>, bool), en: &str) -> (anyhow::Result<translate::Segments>, bool) {
+    let blank = r.0.as_ref().is_ok_and(|segs| segs.iter().all(|s| s.0.trim().is_empty()));
+    if blank && en.chars().filter(|c| c.is_alphabetic()).count() >= 2 {
+        return (Err(anyhow::anyhow!("the translator answered with nothing")), r.1);
+    }
+    r
+}
 /// Jobs put on the first translator's queue, and jobs it has taken off it: more sent than taken is a line waiting
 /// behind the one in hand.
 static LINES_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1368,7 +1393,7 @@ static LINES_TAKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 /// a moment — not an answer that will be the same every time (not in the memory, no model, a bad request).
 fn worth_asking_on(err: &str) -> bool {
     let m = err.to_lowercase();
-    ["500", "502", "503", "504", "timed out", "timeout", "connection", "network", "dns", "reset", "unreachable", "temporar", "overloaded", "busy", "broken pipe", "eof"].iter().any(|w| m.contains(w))
+    ["answered with nothing", "500", "502", "503", "504", "timed out", "timeout", "connection", "network", "dns", "reset", "unreachable", "temporar", "overloaded", "busy", "broken pipe", "eof"].iter().any(|w| m.contains(w))
 }
 static SIDE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static LINES_BUSY_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -2933,7 +2958,11 @@ impl Reader {
                     // went on. A block that only gained or lost a line still has the others: still up.)
                     if line_still_up(&text, &lines_now, &st.current, &st.current_lines) {
                         st.current_seen = Some(now);
-                    } else if st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
+                        read_in_area(&area.id, true);
+                    } else if st.current_seq != 0 {
+                        read_in_area(&area.id, false);
+                    }
+                    if !line_still_up(&text, &lines_now, &st.current, &st.current_lines) && st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
                         let _ = present.send(PMsg::Ended { area: area.id.clone(), seq: st.current_seq, at: st.current_seen.unwrap_or(now), gone: false });
                         st.current_ended = true;
                     }
@@ -3202,6 +3231,7 @@ impl Reader {
                         seq_counter += 1;
                         latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(area.id.clone(), seq_counter);
                         line_seen(&area.id);
+                        read_in_area(&area.id, true);
                         // the previous English line ended when this one appeared
                         let en_start = if recolor { st.current_start.unwrap_or(now) } else { st.candidate_since.unwrap_or(now) };
                         // (stacked lines: the block up isn't over, a line joined or left it; the new block's
@@ -4011,7 +4041,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             // (a translation that failed — the network for a moment, the service busy — is asked again
             // while its line is still the one up: it was asked once, and the line stayed without its
             // translation for as long as it was on screen)
-            let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
+            let mut r = nothing_is_a_failure(translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status), &job.en);
             // (and then every 0.6 s for as long as the line is still being read on screen — a minute
             // at the most: a line up for four seconds whose three first tries all failed was left without its
             // Arabic for the rest of its stay. Only for an error that passes — `worth_asking_on` — and only while no
@@ -4054,7 +4084,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                     break;
                 }
                 crate::vlog!("[translate] asked again after an error: {}", r.0.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default());
-                r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
+                r = nothing_is_a_failure(translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status), &job.en);
             }
             r
         };
@@ -4068,6 +4098,20 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
         // (done later: it's in the memory now; it isn't on screen any more)
         if later {
             continue;
+        }
+        // (other text is being read where this line was — the next line, not yet taken as one: its Arabic went up over
+        // the next line's English for a moment. It waits to see: the line read again, it is shown; a new line taken,
+        // it is not — it is in the memory for the next time)
+        if job.area != MENU_TEXT && job.area != SCREEN_REASON && result.is_ok() && other_in_place(&job.area) {
+            let from = Instant::now();
+            let newer = || latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() != Some(job.seq);
+            while other_in_place(&job.area) && !newer() && from.elapsed() < Duration::from_millis(400) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if newer() {
+                crate::trace::note(&job.area, job.seq, &job.en, crate::trace::Step::Dropped, "the next line came before its translation", 0);
+                continue;
+            }
         }
         let hit_from = if hit { "memory" } else { "" };
         // time from the English line appearing to its Arabic being ready
@@ -4658,6 +4702,24 @@ mod size_lock_tests {
 #[cfg(test)]
 mod stale_line_tests {
     use super::*;
+
+    #[test]
+    fn an_answer_with_nothing_in_it_is_a_failure_and_other_text_in_a_lines_place_is_known() {
+        let blank: (anyhow::Result<translate::Segments>, bool) = (Ok(vec![(" ".into(), None)]), false);
+        assert!(nothing_is_a_failure(blank, "Drive toward the beach.").0.is_err());
+        let full: (anyhow::Result<translate::Segments>, bool) = (Ok(vec![("قد".into(), None)]), false);
+        assert!(nothing_is_a_failure(full, "Drive toward the beach.").0.is_ok());
+        assert!(worth_asking_on("the translator answered with nothing"));
+        // (the line up read, then other text in its place, then the line again)
+        read_in_area("t-area", true);
+        assert!(!other_in_place("t-area"));
+        std::thread::sleep(Duration::from_millis(3));
+        read_in_area("t-area", false);
+        assert!(other_in_place("t-area"));
+        std::thread::sleep(Duration::from_millis(3));
+        read_in_area("t-area", true);
+        assert!(!other_in_place("t-area"));
+    }
 
     #[test]
     fn only_a_passing_error_is_asked_for_as_long_as_the_line_is_up() {
