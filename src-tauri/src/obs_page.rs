@@ -218,7 +218,8 @@ const PORTS_TRIED: u16 = 5;
 
 /// The first port from `port` on that can be opened on this computer alone, with its number.
 pub fn first_free(port: u16) -> Option<(TcpListener, u16)> {
-    (0..PORTS_TRIED).filter_map(|i| port.checked_add(i)).find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok().map(|l| (l, p)))
+    // (not the very next ports: the home-network page and the TV's are there by default — ten on, then one by one)
+    std::iter::once(0u16).chain(10..10 + PORTS_TRIED - 1).filter_map(|i| port.checked_add(i)).find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok().map(|l| (l, p)))
 }
 
 /// The port to ask the picture of: the one in use once the page is up, the settings' until then.
@@ -264,11 +265,11 @@ mod tests {
         // (a port the system picks, so the test never meets a port in real use)
         let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let taken = held.local_addr().unwrap().port();
-        if taken > u16::MAX - 8 {
+        if taken > u16::MAX - 20 {
             return;
         }
         let (other, port) = super::first_free(taken).expect("a free port after the taken one");
-        assert!(port > taken && port < taken + super::PORTS_TRIED, "{taken} taken, {port} opened");
+        assert!(port >= taken + 10 && port < taken + 10 + super::PORTS_TRIED, "{taken} taken, {port} opened");
         drop(other);
         assert_eq!(super::port_in_use(taken), match super::PORT_USED.load(std::sync::atomic::Ordering::Relaxed) { 0 => taken, p => p });
         let (again, same) = super::first_free(port).expect("free again");

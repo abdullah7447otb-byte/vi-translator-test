@@ -690,6 +690,9 @@ function vitStore(f, k) {
   const text = textBoxes(f, segments(f, px(0.008, 0.135, 0.36, 0.33), { scale: 2 }), 0).filter((t) => t && t.en && t.en.length > 20);
   if (!text.length) return null;
   const x0 = Math.max(L.x - Math.round(f.w * 0.05), 0);
+  // (a question written under the line is a dialog's, whatever stands above it: the Store has its tiles there)
+  const under = segments(f, { x: x0, y: L.y + 3, w: Math.round(f.w * 0.6), h: Math.round(f.h * 0.1) }, { scale: 2 });
+  if (under.reduce((n, s) => n + s.words.filter((w) => /\p{L}{2}/u.test(w.text)).length, 0) >= 3) return null;
   const row = textBoxes(f, segments(f, { x: x0, y: Math.max(L.y - Math.round(f.h * 0.075), 0), w: Math.round(L.w * 1.4), h: Math.round(f.h * 0.07) }, { scale: 2 }), 0);
   return {
     tabs: [],

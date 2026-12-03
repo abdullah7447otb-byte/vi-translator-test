@@ -95,7 +95,7 @@ html.fullscreen .bq-drawer-btn { display: none; }
 /* reach and comfort: a ring on whatever the keyboard is on, nothing smaller than 12 px, no motion when the Mac
    is set to reduce it */
 :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent-ui); outline-offset: 2px; }
-.small, .muted.small, .bq-reset, .bq-why, .bq-rail-label, .bq-lights, nav.rail button span { font-size: var(--fs-xs); }
+.small, .muted.small, .bq-reset, .bq-why, .bq-rail-label, .bq-lights, nav.rail button span { font-size: max(var(--fs-xs), 1em); }
 .bq-rail-label, nav.rail button span, .bq-lights { font-size: var(--fs-xs); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .brand .version { font-size: var(--fs-xs); }

@@ -2078,7 +2078,7 @@ fn read_phone(dir: &str) -> anyhow::Result<()> {
         if std::env::args().any(|a| a == "--whole") {
             use vi_translator_core::phone_read as pr;
             let frame = capture::FrameData { w, h, rgba: img.into_raw(), seq: 0 };
-            let Some(shot) = vi_translator_core::phone::find_phone(&frame.rgba, w, h).and_then(|scr| pr::shot(&frame, scr)) else {
+            let Some(shot) = vi_translator_core::phone::find_phone_at(&frame.rgba, w, h, true).and_then(|scr| pr::shot(&frame, scr)) else {
                 println!("{name}: no phone ({} ms)", t.elapsed().as_millis());
                 continue;
             };

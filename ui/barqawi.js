@@ -392,8 +392,16 @@
         const fr = document.getElementById("frame-wrap").getBoundingClientRect();
         const [x, y] = [(e.clientX - fr.left) / fr.width, (e.clientY - fr.top) / fr.height];
         const under = (cfg.areas || []).filter((a) => a.enabled && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
-        if (!under) return;
+        if (!under || e.detail > 1) return;
         e.stopPropagation();
+        // (a moment's wait: the first press of a double press — the picture's full screen — opens nothing)
+        const [cx, cy] = [e.clientX, e.clientY];
+        clearTimeout(vp.bqWhy);
+        vp.bqWhy = setTimeout(() => openWhy(cx, cy, under.id), 260);
+      });
+      vp.addEventListener("dblclick", () => clearTimeout(vp.bqWhy));
+      const openWhy = (clientX, clientY, areaId) => {
+        const e = { clientX, clientY }, under = { id: areaId };
         document.querySelectorAll(".bq-pop").forEach((p) => { p.hidden = true; });
         pop.hidden = false;
         pop.style.left = `${Math.max(8, Math.min(innerWidth - 446, e.clientX - 215))}px`;
@@ -403,7 +411,7 @@
         pop.style.maxHeight = `${Math.max(200, (below ? innerHeight - e.clientY : e.clientY) - 30)}px`;
         pop.dataset.area = under.id;
         drawWhy(pop, under.id);
-      });
+      };
     }
 
     // the header's four switches behind one button: the header keeps the name, Play / Setup, the lights

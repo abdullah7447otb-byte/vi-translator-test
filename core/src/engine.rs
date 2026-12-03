@@ -545,11 +545,6 @@ pub fn chat_context(title: &str, items: &[(&str, &str, &str)]) -> Option<String>
     Some(text)
 }
 
-/// A chat's first or last message that reads cut by the screen's edge (see `half_read`): not one to keep.
-pub fn edge_cut(i: usize, n: usize, k: &str, en: &str) -> bool {
-    (i == 0 || i + 1 == n) && matches!(k, "msg" | "me") && half_read(en)
-}
-
 /// What a menu's row is shown among, for the language models: the screen's name and up to three rows on each
 /// side of it (each cut to 60 letters). None for a row with no others: its words are all there is.
 pub fn row_context(screen: &str, rows: &[String], row: &str) -> Option<String> {
@@ -1710,7 +1705,10 @@ impl Reader {
                             }
                             // (not known for two seconds on end — a script that fails whenever its page is away —
                             // is as good as not there: the menu's Arabic must not stay over the game)
-                            let unknown = unknown && {
+                            // (the clock runs for as long as the checks go on being cut: it starts again only when one
+                            // finishes — found or not — never because its own two seconds ran out)
+                            let cut = unknown;
+                            let unknown = cut && {
                                 let since = MENU_UNKNOWN_SINCE.load(std::sync::atomic::Ordering::Relaxed);
                                 let now_ms = ms_now();
                                 if since == 0 {
@@ -1718,7 +1716,7 @@ impl Reader {
                                 }
                                 unknown_stands(since, now_ms)
                             };
-                            if there || !unknown {
+                            if there || !cut {
                                 MENU_UNKNOWN_SINCE.store(0, std::sync::atomic::Ordering::Relaxed);
                             }
                             if unknown {
@@ -3446,17 +3444,6 @@ fn phone_page(c: &Config, memory: &Arc<Mutex<memory::Memory>>, model_dir: PathBu
             asked.into_iter().map(|h| h.map(|h| h.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the translator stopped"))))).collect()
         })
     };
-    // (the first and the last message may be cut by the screen's edge — "I'll meet you at the" — and were kept as
-    // read: taken back out of the memory, the whole message is asked when it has scrolled into sight)
-    {
-        let n = items.len();
-        let mut m = memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for (i, it) in items.iter().enumerate() {
-            if edge_cut(i, n, it.k, &it.en) {
-                m.forget(&it.en, false);
-            }
-        }
-    }
     let mut failed = None;
     let mut out = Vec::new();
     for (it, got) in items.iter().zip(got.drain(..)) {
@@ -4648,13 +4635,11 @@ mod stale_line_tests {
         assert!(near_swap_ok(true, true, ms(0), 1), "a reading the memory knows goes up at once");
         // one reading that misses the phone (16 ms, 300 ms later) keeps its translation up; gone for a second, it goes
         assert!(phone_kept_through_a_miss(Duration::from_millis(16)) && phone_kept_through_a_miss(Duration::from_millis(300)) && !phone_kept_through_a_miss(Duration::from_millis(1000)));
-        // a chat's messages go to the language models as a conversation; one cut by the screen's edge is not kept
+        // a chat's messages go to the language models as a conversation
         let chat = [("note", "", "Messages encrypted"), ("msg", "Cal", "Where are you?"), ("me", "", "On my way"), ("msg", "Cal", "Ok")];
         let cx = chat_context("Cal", &chat).expect("a chat");
         assert!(cx.contains("with Cal") && cx.contains("Cal: Where are you?\nme: On my way\nCal: Ok") && !cx.contains("encrypted"), "{cx}");
         assert_eq!(chat_context("Cal", &chat[..2]), None, "one message: nothing round it");
-        assert!(edge_cut(2, 3, "msg", "I'll meet you at the") && edge_cut(0, 3, "me", "and then we go to"));
-        assert!(!edge_cut(1, 3, "msg", "I'll meet you at the") && !edge_cut(2, 3, "msg", "I'll meet you at the marina.") && !edge_cut(2, 3, "card", "Drive to the"));
         // a menu's row goes to the language models with the rows beside it
         let rows: Vec<String> = ["Brakes", "Engine", "Back", "", "Exit"].map(String::from).to_vec();
         let got = row_context("mods/Upgrades", &rows, "Back").expect("context");
@@ -5102,6 +5087,9 @@ fn alongside_pages(ctx: &Context, c: &Config, pages: Option<&pagescript::Pages>,
 /// Take the profile page down right away (the game's own page is gone).
 fn hide_screen(sink: &dyn Sink, shared: &Live, latest: &Mutex<HashMap<String, u64>>, screen: &mut Option<screens::ScreenLayout>) {
     *screen = None;
+    // (what was noted of the page's patches and of its cut checks goes with it: the next page starts afresh)
+    screens::forget_patches();
+    MENU_UNKNOWN_SINCE.store(0, std::sync::atomic::Ordering::Relaxed);
     // its reason may still be with the translator: translate_loop drops it when it comes
     latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(SCREEN_REASON);
     shared.screen_active.store(false, std::sync::atomic::Ordering::Relaxed);

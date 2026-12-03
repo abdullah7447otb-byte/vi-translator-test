@@ -522,7 +522,22 @@ pub fn button_word(en: &str) -> Option<&'static str> {
 /// of an old scene standing still on a new one: it is taken out, and the soft flat cover the windows draw without
 /// one takes its place — and stays the cover for a while, so the button doesn't go from one to the other at each
 /// reading.
-static PATCHES: std::sync::Mutex<Option<std::collections::HashMap<String, (Vec<u8>, Option<std::time::Instant>)>>> = std::sync::Mutex::new(None);
+static PATCHES: std::sync::Mutex<Option<std::collections::HashMap<String, (Vec<u8>, Option<std::time::Instant>, u64)>>> = std::sync::Mutex::new(None);
+
+/// The page has gone: nothing of its patches is kept for the next one (opened over another scene, its patches
+/// would be measured against this one's ground).
+pub fn forget_patches() {
+    *PATCHES.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+}
+
+/// Which patch this is: its length and a sample of it (a new reading's patch is another one).
+fn patch_mark(patch: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    patch.len().hash(&mut h);
+    patch.as_bytes().iter().step_by(97).for_each(|b| b.hash(&mut h));
+    h.finish()
+}
 const MOVING_FOR: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// The patches of `l` whose ground has moved since they were made are taken out (see `PATCHES`). True when the
@@ -542,20 +557,23 @@ pub fn drop_stale_patches(l: &mut ScreenLayout, f: &FrameData, now: std::time::I
         // (the word's box and a letter's height round it: the word itself stands still, the ground round it moves)
         let ring = Rect { x: (at.x - at.h * 0.6).max(0.0), y: (at.y - at.h * 0.6).max(0.0), w: at.w + at.h * 1.2, h: at.h * 2.2 };
         let key = format!("{id}/{kind}/{en}/{:.3}/{:.3}", at.x, at.y);
+        let mark = patch_mark(patch);
         match all.get_mut(&key) {
-            Some((_, Some(until))) if now < *until => {
+            Some((_, Some(until), _)) if now < *until => {
                 patch.clear();
                 changed = true;
             }
-            Some((sig, moving)) if moving.is_none() && !sig.is_empty() => {
+            // (the same patch as was measured: its ground now against its ground then)
+            Some((sig, None, was)) if *was == mark && !sig.is_empty() => {
                 if !region_same(f, &ring, sig) {
-                    *moving = Some(now + MOVING_FOR);
+                    all.insert(key, (Vec::new(), Some(now + MOVING_FOR), mark));
                     patch.clear();
                     changed = true;
                 }
             }
+            // (first seen, a new reading's patch, or the ground's rest over: measured from now)
             _ => {
-                all.insert(key, (region_sig(f, &ring), None));
+                all.insert(key, (region_sig(f, &ring), None, mark));
             }
         }
     };
@@ -564,10 +582,8 @@ pub fn drop_stale_patches(l: &mut ScreenLayout, f: &FrameData, now: std::time::I
             check("button", &b.en, &c, &mut b.patch);
         }
     }
-    for m in l.menu.iter_mut() {
-        let r = m.rect.clone();
-        check("text", &m.en, &r, &mut m.patch);
-    }
+    // (a menu's own texts are not looked at: a highlight sliding onto a row changes the picture round it, and
+    // that is the menu, not the scene behind it)
     changed
 }
 

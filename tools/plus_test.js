@@ -39,8 +39,11 @@ console.log(`plus_test: ${replaced.size} replaced functions still defined by gta
   // (stand-ins for the base script's readers: what an area holds, by where it is)
   const make = (areas) => new Function("textBoxes", "segments", sfn[0] + "; return vitStore;")((f, segs) => segs, (f, a) => areas(a));
   const f = { w: 1920, h: 1080 };
-  const box = (en, y, h) => ({ en, rect: { x: 0.016, y, w: 0.3, h } });
-  const store = make((a) => (a.y < 100 ? [box("VINTAGE VICE CITY PACK", 0.066, 0.054)] : a.y < 300 ? [box("Featuring a timeless sedan and garage alongside Ocean Beach.", 0.135, 0.18), box("ok", 0.4, 0.02)] : [box("VINTAGE VICE CITY PACK PURCHASED", 0.606, 0.05)]));
+  const box = (en, y, h) => ({ en, rect: { x: 0.016, y, w: 0.3, h }, words: en.split(" ").map((text) => ({ text })) });
+  const store = make((a) => (a.y < 100 ? [box("VINTAGE VICE CITY PACK", 0.066, 0.054)] : a.y < 300 ? [box("Featuring a timeless sedan and garage alongside Ocean Beach.", 0.135, 0.18), box("ok", 0.4, 0.02)] : a.y > 720 ? [] : [box("VINTAGE VICE CITY PACK PURCHASED", 0.606, 0.05)]));
+  // (the same page with a question written under its line: a dialog over a page with a big name, left to the dialog's reader)
+  const asked = make((a) => (a.y < 100 ? [box("GAME", 0.066, 0.054)] : a.y < 300 ? [box("Featuring a timeless sedan and garage alongside Ocean Beach.", 0.135, 0.18)] : a.y > 720 ? [box("Are you sure you want to quit?", 0.7, 0.03)] : [box("QUIT", 0.606, 0.05)]));
+  if (asked(f, { line: { x: 76, y: 720, w: 350 } }) !== null) { console.error("vitStore: a dialog with its question under the line was taken for the Store"); process.exit(1); }
   const page = store(f, { line: { x: 76, y: 720, w: 350 } });
   const fail = (m) => { console.error("vitStore: " + m); process.exit(1); };
   if (!page || page.menu.length !== 3) fail("the pack's page was not read: " + JSON.stringify(page));

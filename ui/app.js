@@ -199,13 +199,14 @@ function drawLayer() {
     const old = parts.get(name);
     parts.delete(name);
     if (!on) { if (old) old.remove(); return; }
-    const sig = editingAreas() ? "" : JSON.stringify([payload, shown.w, shown.h, cfg.profile_opts, I18N.lang]);
+    const sig = editingAreas() ? "" : JSON.stringify([payload, shown.w, shown.h, cfg.profile_opts, cfg.style, cfg.phone_look, cfg.phone_display, I18N.lang]);
     if (old && sig && old.dataset.partSig === sig) return;
     const n = document.createElement("div");
     Object.assign(n.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
     if (sig) { n.dataset.part = name; n.dataset.partSig = sig; }
     if (old) { layer.insertBefore(n, old); old.remove(); } else layer.insertBefore(n, layer.querySelector("[data-band-id]"));
-    draw(n);
+    // (drawn wrong, it is not kept: tried again at the next event)
+    try { draw(n); } catch (err) { delete n.dataset.partSig; delete n.dataset.part; console.error("drawLayer", name, err); }
   };
   const sl = $("screen-layer");
   if (!cfg || !shown.w) { sl.innerHTML = ""; return; }

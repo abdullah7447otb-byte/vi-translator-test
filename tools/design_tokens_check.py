@@ -17,7 +17,8 @@ for name, css in (("style.css", style), ("barqawi.css", layer)):
     body = re.sub(r":root[^{]*\{[^}]*\}", "", css)
     for m in re.finditer(r"font-size:\s*([^;}]+)", body):
         v = m.group(1).strip()
-        if not re.fullmatch(r"var\(--fs-[a-z0-9]+\)|inherit|[0-9.]+em|[0-9.]+%", v): fails.append(f"{name}: a text size off the scale: {v}")
+        if v.startswith('max(var(--fs-') and v.endswith(', 1em)'): continue
+        if not re.fullmatch(r"var\(--fs-[a-z0-9]+\)|max\\(var\\(--fs-[a-z0-9]+\\), 1em\\)|inherit|[0-9.]+em|[0-9.]+%", v): fails.append(f"{name}: a text size off the scale: {v}")
     used = set(re.findall(r"var\((--[a-z0-9-]+)", body))
     for u in sorted(used):
         if u + ":" not in style: fails.append(f"{name}: uses {u}, which is defined nowhere")
