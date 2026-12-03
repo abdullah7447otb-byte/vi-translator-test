@@ -22,7 +22,7 @@ EXTRA = """
  const inv=window.__TAURI__.core.invoke; const SC=%s; const DEF=%s;
  const R={
   settings_schema:()=>SC,
-  get_config:async()=>{const c=Object.assign({},DEF,await inv('get_config'));c.window_title='PS5 — Barqawi';c.barqawi_before={cards_in_place:false};return c;},
+  get_config:async()=>{const c=Object.assign({},DEF,await inv('get_config'));c.window_title='PS5 — Barqawi';c.cards_in_place=true;c.barqawi_before={cards_in_place:false};return c;},
   list_fonts:()=>[{name:'Noto Sans Arabic Medium',covers:['ar']}],
   recent_lines:()=>[], list_recordings:()=>[], video_state:()=>null, glossary_built_in:()=>[{en:'Vice City',ar:'فايس سيتي'}], apple_status:()=>'supported', area_debug:()=>({}),
   ps5_status:()=>({signed_in:true,account_id:'AAAAAAAAAAA=',console:{name:'PS5-042',host:'192.168.1.20'},resolution:1080,high_bitrate:false,sound:true,volume:100,smooth:true,fps:60,motion:false,fast_recovery:false,ride_loss:false,motion_supported:true,motion_state:0,motion_ms:0,software_decode:false,read_only:false,hevc:false,decoder:'VideoToolbox',pin_wanted:null}),

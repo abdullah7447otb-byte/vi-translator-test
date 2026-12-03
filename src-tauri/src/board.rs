@@ -21,8 +21,13 @@ pub fn board(health: &Value, ps: &Value, apple: &str, rss_mb: Option<u64>) -> Va
     let decoder = health["decoder"].as_str().unwrap_or("");
     out.push(if ps["console"].is_null() {
         light("stream", "off", "no_ps5", Some("link_ps5"), String::new())
+    } else if !ps["error"].as_str().unwrap_or("").is_empty() {
+        light("stream", "bad", "ps5_error", Some("link_ps5"), ps["error"].as_str().unwrap_or("").chars().take(160).collect())
+    } else if decoder.is_empty() {
+        // (linked, its picture not playing: nothing to judge, and not "fine")
+        light("stream", "off", "not_streaming", None, String::new())
     } else if advice > 0 {
-        light("stream", "warn", "network", Some("network"), health["network"]["advice"][0].as_str().unwrap_or("").to_string())
+        light("stream", "warn", "network", None, health["network"]["advice"][0].as_str().unwrap_or("").to_string())
     } else if decoder.to_lowercase().contains("openh264") {
         light("stream", "warn", "soft_decoder", None, decoder.to_string())
     } else {
@@ -31,13 +36,12 @@ pub fn board(health: &Value, ps: &Value, apple: &str, rss_mb: Option<u64>) -> Va
 
     // the reading: how long a read takes, and the stalls the watchdog told
     let read = &health["perf"]["read"];
-    let stalls: u64 = health["watchdog"]["stalls"].as_object().map(|m| m.values().filter_map(|v| v.as_u64()).sum()).unwrap_or(0);
     out.push(if read.is_null() {
         light("read", "off", "not_reading", None, String::new())
     } else if num(&read["avg"]) > 600.0 {
         light("read", "bad", "read_slow", Some("perf_light"), format!("{} ms", num(&read["avg"])))
-    } else if num(&read["avg"]) > 250.0 || stalls > 3 {
-        light("read", "warn", if stalls > 3 { "read_stalls" } else { "read_slow" }, Some("perf_light"), format!("{} ms · {stalls}", num(&read["avg"])))
+    } else if num(&read["avg"]) > 250.0 {
+        light("read", "warn", "read_slow", Some("perf_light"), format!("{} ms", num(&read["avg"])))
     } else {
         light("read", "ok", "read_ok", None, format!("{} ms", num(&read["avg"])))
     });
@@ -85,11 +89,15 @@ mod tests {
         let b = board(&h, &ps, "supported", Some(900));
         assert_eq!(level(&b, "translator"), ("bad", "apple_pack"));
         assert_eq!(b[2]["fix"], "apple_get");
+        // linked but its picture not playing: off; an error of the connection: red
+        let idle = json!({ "engine": "claude", "decoder": "", "network": { "advice": ["Use a cable"] } });
+        assert_eq!(level(&board(&idle, &ps, "installed", Some(100)), "stream"), ("off", "not_streaming"));
+        assert_eq!(level(&board(&h, &json!({ "console": { "name": "PS5-042" }, "error": "The PS5 refused the connection" }), "installed", Some(100)), "stream"), ("bad", "ps5_error"));
         // no PS5 linked, nothing read yet, no memory figure: off, not red
         let b = board(&json!({ "engine": "claude" }), &json!({ "console": null }), "missing", None);
         assert_eq!((level(&b, "stream").0, level(&b, "read").0, level(&b, "translator").0, level(&b, "system").0), ("off", "off", "ok", "off"));
         // the network's advice, a slow reader, a slow translator, memory high
-        let h = json!({ "engine": "claude", "decoder": "VideoToolbox", "network": { "advice": ["Use a cable"] }, "perf": { "read": { "avg": 700.0 }, "translate": { "avg": 3000.0 } }, "watchdog": { "stalls": { "read": 5 } } });
+        let h = json!({ "engine": "claude", "decoder": "VideoToolbox", "network": { "advice": ["Use a cable"] }, "perf": { "read": { "avg": 700.0 }, "translate": { "avg": 3000.0 } }, "watchdog": { "stalls": { "translator_slow": 9 } } });
         let b = board(&h, &ps, "installed", Some(3500));
         assert_eq!((level(&b, "stream"), level(&b, "read"), level(&b, "translator"), level(&b, "system")), (("warn", "network"), ("bad", "read_slow"), ("bad", "translate_slow"), ("bad", "memory_high")));
         // the processor's decoder: a warning

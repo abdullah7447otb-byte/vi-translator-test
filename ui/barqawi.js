@@ -22,8 +22,7 @@
 
   // ---------------------------------------------------------------- the best settings
   // What "Back to the best" puts each basic setting to: the values Barqawi ships for a Mac with a PS5.
-  const BEST = { subtitle_scale: 1, cards_in_place: true, phone_look: "glass", stream_mode: false, perf_mode: "auto" };
-  const subtitles = () => (cfg.areas || []).find((a) => a.id === "subtitles") || (cfg.areas || [])[0];
+  const BEST = { cards_in_place: true, phone_look: "glass" };
 
   // ---------------------------------------------------------------- the Basics page
   function field(label, help, control, reset) {
@@ -57,7 +56,7 @@
     }
 
     // the translator, and the dialect when it can write one
-    const engines = (typeof ENGINES !== "undefined" ? ENGINES : []).filter((e) => !e.apple || ["installed", "supported"].includes(typeof appleStatus !== "undefined" ? appleStatus : ""));
+    const engines = (typeof ENGINES !== "undefined" ? ENGINES : []).filter((e) => e.id === cfg.engine || !e.apple || ["installed", "supported"].includes(typeof appleStatus !== "undefined" ? appleStatus : ""));
     page.append(field(t("Translator"), t("Claude and ChatGPT understand who is speaking and write a dialect (they need a key, about a dollar a game). Apple's is free and works offline."),
       select(engines.map((e) => [e.id, t(e.name)]), cfg.engine, (v) => { cfg.engine = v; save(false); if (typeof renderEngines === "function") renderEngines(); renderBasics(); }), null));
     if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim()) {
@@ -67,17 +66,7 @@
     if (LLM.includes(cfg.engine) && cfg.target_lang === "ar") {
       const dialects = [["msa", t("Standard Arabic")], ["saudi", t("Saudi")], ["gulf", t("Gulf")], ["egyptian", t("Egyptian")], ["levantine", t("Levantine")]];
       page.append(field(t("Dialect"), t("Lines already translated are shown as they are and made again in the new dialect in the background."),
-        select(dialects, cfg.dialect || "msa", (v) => { cfg.dialect = v; save(false); }), null));
-    }
-
-    // the subtitles' size
-    const sub = subtitles();
-    if (sub) {
-      const val = el("span", { class: "val", text: `${Math.round((sub.font_scale || 1) * 100)}%` });
-      const range = el("input", { type: "range", min: "0.7", max: "1.6", step: "0.05", value: String(sub.font_scale || 1),
-        oninput: (e) => { sub.font_scale = +e.target.value; val.textContent = `${Math.round(sub.font_scale * 100)}%`; save(); } });
-      page.append(field(t("Subtitle size"), t("100% is the size of the game's own subtitles."), el("div", { class: "bq-range" }, range, val),
-        () => { sub.font_scale = BEST.subtitle_scale; save(); renderBasics(); }));
+        select(dialects, cfg.dialect || "msa", (v) => { cfg.dialect = v; save(false); if (typeof renderEngines === "function") renderEngines(); }), null));
     }
 
     // cards and buttons; the phone's bubbles
@@ -131,14 +120,13 @@
   // ---------------------------------------------------------------- the status lights
   const WHY = {
     no_ps5: T("No PS5 is linked yet."), network: T("The Mac's network could be better for the stream."), soft_decoder: T("The picture is decoded by the processor, not the graphics chip: it may stutter."),
-    stream_ok: T("The stream is fine."), not_reading: T("Nothing is being read yet."), read_slow: T("Reading the text is slow on this Mac right now."), read_stalls: T("The reading stopped a few times."),
+    stream_ok: T("The stream is fine."), not_streaming: T("The PS5 is linked but its picture isn't playing."), ps5_error: T("The PS5 connection reported an error."), not_reading: T("Nothing is being read yet."), read_slow: T("Reading the text is slow on this Mac right now."), read_stalls: T("The reading stopped a few times."),
     read_ok: T("The text is read quickly."), apple_pack: T("Apple's Arabic isn't downloaded: the weak offline translator is translating."), translate_slow: T("The translator answers slowly."),
     translator_ok: T("The translator answers quickly."), memory_high: T("Barqawi is using a lot of memory."), system_ok: T("The Mac is fine."), no_memory_figure: T("The memory can't be read."),
   };
   const NAMES = { stream: T("Stream"), read: T("Reading"), translator: T("Translator"), system: T("Mac") };
   const FIX = {
     link_ps5: [T("Link a PS5"), () => { setMode("setup"); openTab("source"); }],
-    network: [T("See the advice"), () => { setMode("setup"); openTab("source"); }],
     perf_light: [T("Open performance settings"), () => { setMode("setup"); openTab("profile"); }],
     apple_get: [T("Download Arabic for Apple translation"), () => call("open_translation_settings")],
     translator: [T("Choose another translator"), () => { setMode("setup"); openTab("basic"); }],
@@ -156,26 +144,33 @@
     bar.dataset.worst = worst;
     if (!document.getElementById("bq-status-pop").hidden) drawStatusPop();
   }
+  let popDrawn = "";
   function drawStatusPop() {
     const pop = document.getElementById("bq-status-pop");
+    // (only when something changed: a button rebuilt under the pointer loses its click)
+    const sig = JSON.stringify(lights);
+    if (sig === popDrawn && pop.childElementCount) return;
+    popDrawn = sig;
     pop.textContent = "";
     pop.append(el("h4", { text: t("What's going on") }));
     for (const l of lights) {
       const fix = l.fix && FIX[l.fix];
       const row = el("div", { class: `bq-row bq-${l.level}` }, el("i"),
         el("div", {}, el("b", { text: t(NAMES[l.id] || l.id) }), el("div", { class: "small", text: t(WHY[l.why] || l.why) }),
-          l.detail ? el("div", { class: "muted small", dir: "auto", text: l.detail }) : null,
+          l.detail ? el("div", { class: "muted small", dir: "auto", text: l.why === "network" ? t(l.detail) : l.detail }) : null,
           fix ? (fix[1] ? el("button", { class: "btn", type: "button", text: t(fix[0]), onclick: () => { pop.hidden = true; fix[1](); } }) : el("div", { class: "small", text: t(fix[0]) })) : null));
       pop.append(row);
     }
   }
   async function pollLights() {
+    // (not while the window is hidden or minimised)
+    if (document.hidden) return;
     const b = await call("status_board");
-    if (Array.isArray(b)) { lights = b; drawLights(); }
+    if (Array.isArray(b) && JSON.stringify(b) !== JSON.stringify(lights)) { lights = b; drawLights(); }
   }
 
   // ---------------------------------------------------------------- why wasn't it translated?
-  const AREA = { subtitles: T("Subtitles"), notes: T("Instructions"), instructions: T("Instructions"), help: T("Help"), objective: T("Objective") };
+  const AREA = { subtitles: T("Subtitles"), notes: T("Notifications"), prompts: T("Prompts"), instructions: T("Instructions"), help: T("Help"), objective: T("Objective") };
   function whyText(line) {
     const last = line.steps[line.steps.length - 1] || {};
     if (line.state === "shown") {
@@ -184,7 +179,8 @@
     }
     if (line.state === "answered") return [t("Translated, waiting its turn to show"), ""];
     if (line.state === "waiting") return [line.ago_ms > 1500 ? t("Still at the translator: it is slow to answer") : t("At the translator"), ""];
-    const why = String(last.why || "");
+    const why = String(line.why || last.why || "");
+    if (why === "half") return [t("Read in pieces: its full line is translated instead"), ""];
     if (why === "replaced") return [t("Not translated: the text changed before the translation was ready"), t("Usually a line read in pieces while it was still appearing. Its full line is translated instead.")];
     if (why === "gone") return [t("Not shown: the text left the screen before its translation came"), t("The translation is kept, so it shows at once the next time.")];
     if (why.startsWith("failed")) return [t("The translator failed on this line"), why.replace(/^failed:\s*/, "")];
@@ -205,7 +201,7 @@
     if (!lines.length) pop.append(el("p", { class: "bq-empty", text: t("Nothing was read in the last 30 seconds. If English is on screen now, the app did not see it as text to translate: check that its area is on, under Advanced › Read areas.") }));
     for (const l of lines.slice(0, 40)) {
       const [head, more] = whyText(l);
-      const level = l.state === "shown" ? "ok" : l.state === "dropped" && String((l.steps[l.steps.length - 1] || {}).why).startsWith("failed") ? "bad" : l.state === "dropped" ? "warn" : "off";
+      const level = l.state === "shown" ? "ok" : l.state === "dropped" && String(l.why || "").startsWith("failed") ? "bad" : l.state === "dropped" ? "warn" : "off";
       pop.append(el("div", { class: `bq-line bq-${level}` },
         el("div", { class: "bq-en", dir: "ltr", text: l.en }),
         el("b", { text: head }), more ? el("div", { class: "small", dir: "auto", text: more }) : null,
@@ -249,14 +245,24 @@
       const b = el("button", { "data-tab": "basic" });
       b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>';
       b.append(el("span", { text: t("Basics") }));
-      b.addEventListener("click", () => openTab("basic"));
+      // (drawn anew each time it is opened: the translator, the stream mode and the rest may have been changed
+      // on their own pages since)
+      b.addEventListener("click", () => { renderBasics(); openTab("basic"); });
       rail.prepend(b, el("div", { class: "bq-rail-label", text: t("Advanced") }));
-      rail.prepend(b);
       aside.prepend(el("div", { class: "tab hidden", id: "tab-basic" }));
-      let last = null;
-      try { last = localStorage.getItem("bq-tab"); } catch {}
-      if (!last) openTab("basic");
-      rail.addEventListener("click", () => { try { localStorage.setItem("bq-tab", document.body.dataset.tab || ""); } catch {} });
+      // (the window opens on Basics)
+      openTab("basic");
+      // (and when what it shows changes under it: Apple's state arriving, the translator or the stream mode
+      // changed from elsewhere)
+      for (const name of ["renderEngines", "setStreamMode"]) {
+        const was = window[name];
+        if (typeof was !== "function") continue;
+        window[name] = function (...a) {
+          const r = was.apply(this, a);
+          Promise.resolve(r).finally(() => { try { if (document.body.dataset.tab === "basic") renderBasics(); } catch {} });
+          return r;
+        };
+      }
     }
     renderBasics();
 
@@ -288,16 +294,18 @@
         document.getElementById("news-bar").classList.remove("hidden");
       });
       pollLights();
-      setInterval(pollLights, 4000);
+      setInterval(pollLights, 8000);
     }
   }
 
+  // Built once app.js has finished starting: its settings loaded, its translators listed (they come with the
+  // settings' schema, after `cfg`) and the window's language set (after that again) — built a moment sooner, this
+  // whole layer came out in English with no translator to choose, for good.
   const wait = setInterval(() => {
-    if (typeof cfg === "undefined" || !cfg) return;
+    if (typeof cfg === "undefined" || !cfg || typeof ENGINES === "undefined" || !ENGINES.length) return;
+    if ((document.documentElement.lang || "en") !== (cfg.ui_lang || "en")) return;
     clearInterval(wait);
     try { build(); } catch (e) { console.error("barqawi.js", e); }
-    // (the language changed, or the settings were loaded again: the page in the new words)
-    document.getElementById("ui-lang")?.addEventListener("change", () => setTimeout(() => { try { renderBasics(); drawLights(); } catch {} }, 50));
   }, 100);
   window.BARQAWI = { renderBasics, whyText, BEST };
 })();

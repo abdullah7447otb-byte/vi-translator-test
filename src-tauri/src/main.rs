@@ -364,23 +364,39 @@ fn update_status(state: tauri::State<AppState>) -> Option<updater::Update> {
     state.update.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
 }
 
-/// The status board's four lights (board.rs).
+/// The status board's four lights (board.rs). Apple's state and this app's memory each cost a process started:
+/// asked once a minute at the most, off the window's thread — the window asks every few seconds while a game
+/// whose frames this app must not cost is on.
 #[tauri::command]
-async fn status_board(state: tauri::State<'_, AppState>) -> Result<serde_json::Value, String> {
+async fn status_board(webview: tauri::Webview, state: tauri::State<'_, AppState>) -> Result<serde_json::Value, String> {
+    main_only(&webview)?;
+    static SLOW: Mutex<Option<(Instant, String, String, Option<u64>)>> = Mutex::new(None);
     let health = health_json(&state);
     let lang = state.cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).target_lang.clone();
-    let apple = if health["engine"] == "apple" {
-        tauri::async_runtime::spawn_blocking(move || vi_translator_core::apple_translate::status(vi_translator_core::langs::get(&lang).code)).await.map_err(|e| e.to_string())?
-    } else {
-        String::new()
+    let apple_engine = health["engine"] == "apple";
+    let cached = SLOW.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone().filter(|(at, l, a, _)| at.elapsed() < Duration::from_secs(60) && *l == lang && (!apple_engine || !a.is_empty()));
+    let (apple, rss) = match cached {
+        Some((_, _, apple, rss)) => (apple, rss),
+        None => {
+            let code = lang.clone();
+            let (apple, rss) = tauri::async_runtime::spawn_blocking(move || {
+                let apple = if apple_engine { vi_translator_core::apple_translate::status(vi_translator_core::langs::get(&code).code) } else { String::new() };
+                (apple, probe::rss_mb())
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            *SLOW.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), lang, apple.clone(), rss));
+            (apple, rss)
+        }
     };
-    Ok(board::board(&health, &ps5::status(), &apple, probe::rss_mb()))
+    Ok(board::board(&health, &ps5::status(), &apple, rss))
 }
 
 /// What became of each line read in the last `secs` seconds (the core's trace): the "why wasn't it translated?" list.
 #[tauri::command]
-fn line_trace(secs: Option<u64>) -> serde_json::Value {
-    vi_translator_core::trace::recent(secs.unwrap_or(30).min(60))
+fn line_trace(webview: tauri::Webview, secs: Option<u64>) -> Result<serde_json::Value, String> {
+    main_only(&webview)?;
+    Ok(vi_translator_core::trace::recent(secs.unwrap_or(30).min(60)))
 }
 
 /// A newer Barqawi among Barqawi's own releases, if there is one (asked once; see barqawi_news.rs).
@@ -790,6 +806,7 @@ fn save_config(app: AppHandle, webview: tauri::Webview, state: tauri::State<AppS
     config.layout_versions = now.layout_versions.clone();
     // (the defaults already moved stay moved: a window that left the field out can't undo it)
     config.defaults_version = config.defaults_version.max(now.defaults_version);
+    config.barqawi_version = config.barqawi_version.max(now.barqawi_version);
     // sent before the window heard of a game switch the app made by itself: the switch stays
     if config.profile_rev != now.profile_rev {
         config.profile = now.profile.clone();

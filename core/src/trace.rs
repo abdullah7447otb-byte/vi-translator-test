@@ -61,54 +61,84 @@ pub fn note(area: &str, seq: u64, en: &str, step: Step, why: &str, ms: u64) {
 }
 
 /// The last `secs` seconds, a line each (its steps in order), the newest first:
-/// `[{ area, en, ago_ms, steps: [{ step, why, ms, after_ms }], state }]` — `state` the last step's name, or
-/// "waiting" for a line asked and not answered yet.
+/// `[{ area, en, ago_ms, steps: [{ step, why, ms, after_ms }], state, why }]`. `state` is what became of the
+/// line, the weightiest of its steps whatever their order (the threads that note them run apart): "shown";
+/// else "dropped" with `why` the translator's failure, else that it was replaced, else that it left the screen;
+/// else "answered"; else "waiting".
 pub fn recent(secs: u64) -> serde_json::Value {
+    struct Line {
+        area: String,
+        seq: u64,
+        en: String,
+        at: Instant,
+        steps: Vec<serde_json::Value>,
+        shown: bool,
+        answered: bool,
+        failed: Option<String>,
+        replaced: bool,
+        gone: bool,
+    }
     let log = LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut lines: Vec<(String, u64, String, Instant, Vec<serde_json::Value>, Step)> = Vec::new();
+    let mut lines: Vec<Line> = Vec::new();
     for e in log.iter().filter(|e| e.at.elapsed() <= Duration::from_secs(secs)) {
+        let i = match lines.iter().position(|l| l.area == e.area && l.seq == e.seq) {
+            Some(i) => i,
+            None => {
+                lines.push(Line { area: e.area.clone(), seq: e.seq, en: e.en.clone(), at: e.at, steps: Vec::new(), shown: false, answered: false, failed: None, replaced: false, gone: false });
+                lines.len() - 1
+            }
+        };
+        let l = &mut lines[i];
+        if l.en.is_empty() && !e.en.is_empty() {
+            l.en = e.en.clone();
+        }
         let name = match e.step {
             Step::Asked => "asked",
             Step::Answered => "answered",
             Step::Shown => "shown",
             Step::Dropped => "dropped",
         };
-        let at = lines.iter().position(|l| l.0 == e.area && l.1 == e.seq);
-        let i = match at {
-            Some(i) => i,
-            None => {
-                lines.push((e.area.clone(), e.seq, e.en.clone(), e.at, Vec::new(), e.step));
-                lines.len() - 1
-            }
+        // (once each: shown again while it stays up, gone after it was already dropped or shown — every line
+        // leaves the screen in the end, and that is no fault)
+        let again = match e.step {
+            Step::Shown => l.shown,
+            Step::Dropped if e.why == GONE => l.shown || l.gone || l.replaced || l.failed.is_some(),
+            _ => false,
         };
-        let l = &mut lines[i];
-        if l.2.is_empty() && !e.en.is_empty() {
-            l.2 = e.en.clone();
+        match e.step {
+            Step::Asked => {}
+            Step::Answered => l.answered = true,
+            Step::Shown => l.shown = true,
+            Step::Dropped if e.why.starts_with(FAILED) => l.failed = Some(e.why.clone()),
+            Step::Dropped if e.why == GONE => l.gone = true,
+            Step::Dropped => l.replaced = true,
         }
-        // (shown again and again while it stays up: once)
-        if e.step == Step::Shown && l.5 == Step::Shown && !l.4.is_empty() {
-            continue;
+        if !again {
+            l.steps.push(serde_json::json!({ "step": name, "why": e.why, "ms": e.ms, "after_ms": e.at.saturating_duration_since(l.at).as_millis() as u64 }));
         }
-        // (dropped after it was shown is a line that ended, as every line does: not a fault)
-        if e.step == Step::Dropped && l.5 == Step::Shown {
-            continue;
-        }
-        l.4.push(serde_json::json!({ "step": name, "why": e.why, "ms": e.ms, "after_ms": e.at.saturating_duration_since(l.3).as_millis() as u64 }));
-        l.5 = e.step;
     }
     lines.reverse();
+    // (the same words read again under a new number — a recoloured word, a line that came back: the newest only)
+    let mut told = std::collections::HashSet::new();
     serde_json::Value::Array(
         lines
             .into_iter()
-            .filter(|l| !l.2.is_empty())
-            .map(|(area, _, en, at, steps, last)| {
-                let state = match last {
-                    Step::Asked => "waiting",
-                    Step::Answered => "answered",
-                    Step::Shown => "shown",
-                    Step::Dropped => "dropped",
+            .filter(|l| !l.en.is_empty() && told.insert((l.area.clone(), l.en.clone())))
+            .map(|l| {
+                let (state, why) = if l.shown {
+                    ("shown", String::new())
+                } else if let Some(f) = l.failed {
+                    ("dropped", f)
+                } else if l.replaced {
+                    ("dropped", REPLACED.to_string())
+                } else if l.gone {
+                    ("dropped", GONE.to_string())
+                } else if l.answered {
+                    ("answered", String::new())
+                } else {
+                    ("waiting", String::new())
                 };
-                serde_json::json!({ "area": area, "en": en, "ago_ms": at.elapsed().as_millis() as u64, "steps": steps, "state": state })
+                serde_json::json!({ "area": l.area, "en": l.en, "ago_ms": l.at.elapsed().as_millis() as u64, "steps": l.steps, "state": state, "why": why })
             })
             .collect(),
     )
@@ -134,10 +164,32 @@ mod tests {
         // the newest first; a line shown and then ended is shown; one replaced says so; one still out is waiting
         assert_eq!(mine.len(), 3);
         assert_eq!((mine[0]["en"].as_str(), mine[0]["state"].as_str()), (Some("Where are you going?"), Some("waiting")));
-        assert_eq!((mine[1]["state"].as_str(), mine[1]["steps"][1]["why"].as_str()), (Some("dropped"), Some(REPLACED)));
+        assert_eq!((mine[1]["state"].as_str(), mine[1]["why"].as_str()), (Some("dropped"), Some(REPLACED)));
         assert_eq!(mine[2]["state"], "shown");
         assert_eq!(mine[2]["steps"].as_array().unwrap().len(), 3);
         assert_eq!(mine[2]["steps"][1]["why"], "memory");
         assert!(!all.as_array().unwrap().iter().any(|l| l["area"] == "__menu_text"));
+        // a failure stays the reason when the text then leaves; gone before its answer is gone, not "answered";
+        // replaced and gone in either order is replaced; the same words under a new number are listed once
+        note("trace-order", 1, "Fail then leave.", Step::Asked, "", 0);
+        note("trace-order", 1, "", Step::Dropped, &format!("{FAILED}: HTTP 429"), 0);
+        note("trace-order", 1, "", Step::Dropped, GONE, 0);
+        note("trace-order", 2, "Left before its answer.", Step::Asked, "", 0);
+        note("trace-order", 2, "", Step::Dropped, GONE, 0);
+        note("trace-order", 2, "", Step::Answered, "claude", 900);
+        note("trace-order", 3, "Gone then replaced.", Step::Asked, "", 0);
+        note("trace-order", 3, "", Step::Dropped, GONE, 0);
+        note("trace-order", 3, "", Step::Dropped, REPLACED, 0);
+        note("trace-order", 4, "Said twice.", Step::Asked, "", 0);
+        note("trace-order", 4, "", Step::Dropped, REPLACED, 0);
+        note("trace-order", 5, "Said twice.", Step::Asked, "", 0);
+        note("trace-order", 5, "", Step::Answered, "memory", 1);
+        note("trace-order", 5, "", Step::Shown, "", 0);
+        let all = recent(30);
+        let of = |en: &str| all.as_array().unwrap().iter().filter(|l| l["area"] == "trace-order" && l["en"] == en).map(|l| (l["state"].as_str().unwrap().to_string(), l["why"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+        assert_eq!(of("Fail then leave."), vec![("dropped".to_string(), format!("{FAILED}: HTTP 429"))]);
+        assert_eq!(of("Left before its answer."), vec![("dropped".to_string(), GONE.to_string())]);
+        assert_eq!(of("Gone then replaced."), vec![("dropped".to_string(), REPLACED.to_string())]);
+        assert_eq!(of("Said twice."), vec![("shown".to_string(), String::new())]);
     }
 }
