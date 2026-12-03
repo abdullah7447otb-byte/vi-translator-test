@@ -468,6 +468,11 @@ pub struct Config {
     pub shown: std::collections::BTreeMap<String, Shown>,
     /// The home-network page may switch the overlays, the live translations and what is shown.
     pub lan_control: bool,
+    /// The dialogue's translation bigger or smaller than the game profile makes it (1 = as the profile has it; 0.7
+    /// to 1.6): the one size a player wants to change without copying a built-in profile, whose areas are the
+    /// app's and can't be edited. Applied to the subtitles area of a built-in profile each time the profile's
+    /// areas are taken (`normalize`); a profile of the player's own has its area's own size to set.
+    pub subtitle_scale: f64,
     /// The home-network page can take snapshots too.
     pub snap_lan: bool,
     /// What covers the English under a translation: "blur" (the picture, blurred) or "solid".
@@ -1113,6 +1118,7 @@ impl Default for Config {
             // (off until the player turns it on: a page anyone on the home network can open shouldn't change the
             // app's settings unasked)
             lan_control: false,
+            subtitle_scale: 1.0,
             snap_save: true,
             snap_lan: true,
             snap_style: "blur".into(),
@@ -1537,6 +1543,17 @@ impl Config {
             d.fade_ms = d.fade_ms.map(|ms| ms.min(2000));
         }
         self.areas = active.areas;
+        // (the player's own size for the dialogue, over a built-in profile's: from the profile's size each time, so
+        // it never adds up)
+        if !self.subtitle_scale.is_finite() || self.subtitle_scale <= 0.0 {
+            self.subtitle_scale = 1.0;
+        }
+        self.subtitle_scale = self.subtitle_scale.clamp(0.7, 1.6);
+        if self.builtins.iter().any(|p| p.id == self.profile) {
+            if let Some(a) = self.areas.iter_mut().find(|a| a.id == "subtitles") {
+                a.font_scale = (a.font_scale * self.subtitle_scale).clamp(0.5, 2.0);
+            }
+        }
         self.style = active.style;
         self.profile_opts = active.pages;
         // what the player showed or hid in this profile (a built-in one too)

@@ -75,6 +75,26 @@
         select(dialects, cfg.dialect || "msa", (v) => { cfg.dialect = v; save(false); if (typeof renderEngines === "function") renderEngines(); }), null));
     }
 
+    // the dialogue's size: over a built-in game profile (whose areas are the app's) the app's own setting, with a
+    // profile of the player's the area's own size
+    {
+      const builtin = (cfg.builtins || []).find((p) => p.id === cfg.profile);
+      const area = (cfg.areas || []).find((a) => a.id === "subtitles");
+      const base = builtin ? ((builtin.areas || []).find((a) => a.id === "subtitles") || {}).font_scale || 1 : 1;
+      if (area) {
+        const now = () => (builtin ? cfg.subtitle_scale || 1 : area.font_scale || 1);
+        const val = el("span", { class: "val", text: `${Math.round(now() * 100)}%` });
+        const set = (v) => {
+          if (builtin) { cfg.subtitle_scale = v; area.font_scale = Math.min(2, Math.max(0.5, base * v)); } else area.font_scale = v;
+          val.textContent = `${Math.round(v * 100)}%`;
+          save();
+        };
+        const range = el("input", { type: "range", min: "0.7", max: "1.6", step: "0.05", value: String(now()), "aria-label": t("Subtitle size"), oninput: (e) => set(+e.target.value) });
+        page.append(field(t("Subtitle size"), t("100% is the size the game profile gives the dialogue: the size of the game's own subtitles."), el("div", { class: "bq-range" }, range, val),
+          () => { set(1); renderBasics(); }));
+      }
+    }
+
     // cards and buttons; the phone's bubbles
     page.append(field(t("Mission cards and buttons"), t("In the game's place: the Arabic instead of the English. Beside it: a translated copy, the English still readable."),
       select([["inplace", t("In the game's own place")], ["copy", t("A copy beside the game's")]], cfg.cards_in_place ? "inplace" : "copy", (v) => { cfg.cards_in_place = v === "inplace"; save(false); syncOld(); }),

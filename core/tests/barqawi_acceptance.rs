@@ -143,6 +143,34 @@ fn the_defaults_are_the_plans_best_settings() {
     }
 }
 
+/// The dialogue's size, set by the player over a built-in profile: applied, kept through any number of saves, never
+/// adding up, and back to the profile's own at 1.
+#[test]
+fn the_players_dialogue_size_over_a_built_in_profile() {
+    let size = |c: &Config| c.areas.iter().find(|a| a.id == "subtitles").map(|a| a.font_scale).expect("a subtitles area");
+    let mut c = Config::default();
+    c.normalize();
+    let own = size(&c);
+    c.subtitle_scale = 1.25;
+    c.normalize();
+    assert!((size(&c) - own * 1.25).abs() < 1e-6);
+    // saved and read back, normalised again and again: the same size
+    for _ in 0..3 {
+        c = serde_json::from_str(&serde_json::to_string(&c).expect("write")).expect("read");
+        c.normalize();
+    }
+    assert!((size(&c) - own * 1.25).abs() < 1e-6, "the size added up: {}", size(&c));
+    c.subtitle_scale = 1.0;
+    c.normalize();
+    assert!((size(&c) - own).abs() < 1e-6);
+    // out of range, or not a number: held to the range, never a panic
+    for bad in [0.0, -3.0, 99.0, f64::NAN] {
+        c.subtitle_scale = bad;
+        c.normalize();
+        assert!((0.7..=1.6).contains(&c.subtitle_scale));
+    }
+}
+
 #[test]
 fn the_accuracy_items_hold() {
     // a near reading never answers for a line of another sense

@@ -596,6 +596,7 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "100% is the size the game profile gives the dialogue: the size of the game's own subtitles.": "100% = الحجم اللي ملف اللعبة يعطيه للحوار: نفس حجم كلام اللعبة.",
   "Apple's translator is on this Mac and translates better than the small offline one, free and without the internet.": "مترجم آبل موجود على هذا الماك ويترجم أحسن من المترجم الصغير، مجاني وبدون نت.",
   "Use Apple's translator": "استخدم مترجم آبل",
   "Another program (or a second Barqawi) is using the port the picture comes through: there will be no picture.": "برنامج ثاني (أو برقاوي ثاني مفتوح) ماخذ المنفذ اللي تجي منه الصورة: ما راح تطلع صورة.",
