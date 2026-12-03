@@ -184,10 +184,14 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
     // (pass, minutes, memory MB, reading ms in the pass, steps)
     let mut rows: Vec<(u32, f64, f64, f64, u32)> = Vec::new();
     let mut events = 0usize;
+    // (each picture's own reading time, pass by pass, in ms a step: tells a reading that slows from a build
+    // machine that is uneven — a real slowing shows on every picture, the machine's on one or two)
+    let mut by_picture: Vec<Vec<f64>> = vec![Vec::new(); frames.len()];
     while started.elapsed() < end {
         pass += 1;
         let (mut busy, mut steps) = (Duration::ZERO, 0u32);
-        for f in &frames {
+        for (fi, f) in frames.iter().enumerate() {
+            let (mut own, mut own_steps) = (Duration::ZERO, 0u32);
             let held = Instant::now();
             while held.elapsed() < Duration::from_secs(4) {
                 seq += 1;
@@ -195,6 +199,8 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
                 let t = Instant::now();
                 let wait = reader.step(engine::Input::Frame(&fr, &ocr));
                 busy += t.elapsed();
+                own += t.elapsed();
+                own_steps += 1;
                 steps += 1;
                 // (what the windows would get: counted, not kept)
                 let mut got = sink.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -203,6 +209,7 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
                 drop(got);
                 std::thread::sleep(wait.clamp(Duration::from_millis(16), Duration::from_millis(120)));
             }
+            by_picture[fi].push(own.as_secs_f64() * 1000.0 / own_steps.max(1) as f64);
         }
         let mb = rss_kb().map(|k| k as f64 / 1024.0).unwrap_or(0.0);
         let m = started.elapsed().as_secs_f64() / 60.0;
@@ -228,6 +235,24 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
     let trend = if my > 0.0 { slope * span / my * 100.0 } else { 0.0 };
     let ok_mem = growth <= 30.0;
     let ok_time = trend <= 5.0;
+    // (for whoever reads the report — the two rules above are the test, unchanged: how far the passes scatter round
+    // their trend line, and each picture's first third of the run against its last)
+    let scatter = if n > 2.0 && my > 0.0 {
+        let b = my - slope * mx;
+        (xs.iter().zip(&ys).map(|(x, y)| (y - (slope * x + b)).powi(2)).sum::<f64>() / (n - 2.0)).sqrt() / my * 100.0
+    } else {
+        0.0
+    };
+    let thirds: Vec<String> = by_picture
+        .iter()
+        .zip(files)
+        .map(|(v, f)| {
+            let k = (v.len() / 3).max(1);
+            let mean = |x: &[f64]| if x.is_empty() { 0.0 } else { x.iter().sum::<f64>() / x.len() as f64 };
+            let (a, b) = (mean(&v[..k.min(v.len())]), mean(&v[v.len().saturating_sub(k)..]));
+            format!("{} {a:.0} → {b:.0} ms ({:+.0} %)", std::path::Path::new(f).file_stem().and_then(|s| s.to_str()).unwrap_or("?"), if a > 0.0 { (b / a - 1.0) * 100.0 } else { 0.0 })
+        })
+        .collect();
     let mut md = vec![
         "# Soak: the engine for a long session".to_string(),
         String::new(),
@@ -235,6 +260,7 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
         String::new(),
         format!("- Memory after 2 min: {base:.0} MB, peak {peak:.0} MB: grew {growth:.1} MB (pass: ≤ 30 MB) — {}", if ok_mem { "pass" } else { "FAIL" }),
         format!("- Reading time per pass: mean {my:.0} ms, trend over the run {trend:+.1} % (pass: ≤ +5 %) — {}", if ok_time { "pass" } else { "FAIL" }),
+        format!("- For the reader of this report (not part of the test): the passes scatter ±{scatter:.1} % round their trend line; a step of each picture, first third of the run → last third: {}", thirds.join("; ")),
         String::new(),
         "| Pass | Minutes | Memory (MB) | Reading (ms) | Steps |".to_string(),
         "|---|---|---|---|---|".to_string(),
@@ -243,6 +269,6 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
         md.push(format!("| {} | {:.1} | {:.0} | {:.0} | {} |", r.0, r.1, r.2, r.3, r.4));
     }
     std::fs::write(out, md.join("\n") + "\n")?;
-    println!("{}", md[4..6].join("\n"));
+    println!("{}", md[4..7].join("\n"));
     Ok(ok_mem && ok_time)
 }
