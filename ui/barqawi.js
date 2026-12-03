@@ -326,6 +326,106 @@
     }
   }
 
+  // ---------------------------------------------------------------- the window's shell (2.1)
+  const stored = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+
+  function buildShell() {
+    // the name, in the window's language
+    const name = document.querySelector(".brand .name");
+    if (name) name.textContent = t("Barqawi");
+
+    // Play: the picture takes the window; the translations and what is running are a drawer beside it, opened
+    // from a button over the picture's corner and remembered
+    const vp = document.getElementById("viewport");
+    if (vp && !document.getElementById("bq-drawer-btn")) {
+      const btn = el("button", { id: "bq-drawer-btn", class: "bq-drawer-btn", type: "button", "aria-pressed": "false" });
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>';
+      btn.append(el("span", { text: t("Translations and status") }));
+      const set = (on) => { document.body.classList.toggle("bq-drawer", on); btn.setAttribute("aria-pressed", String(on)); stored("bq.drawer", on ? "1" : "0"); window.dispatchEvent(new Event("resize")); };
+      btn.addEventListener("click", () => set(!document.body.classList.contains("bq-drawer")));
+      vp.append(btn);
+      set(stored("bq.drawer") === "1");
+    }
+
+    // the header's four switches behind one button: the header keeps the name, Play / Setup, the lights
+    const chips = document.querySelector(".hd-end .chips"), end = document.querySelector(".hd-end");
+    if (chips && end && !document.getElementById("bq-quick")) {
+      const quick = el("button", { id: "bq-quick", class: "bq-quick", type: "button", title: t("Quick switches") });
+      quick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="6" rx="3"/><circle cx="8" cy="8" r="1.6"/><rect x="3" y="13" width="18" height="6" rx="3"/><circle cx="16" cy="16" r="1.6"/></svg>';
+      quick.append(el("span", { text: t("Quick switches") }));
+      end.insertBefore(quick, chips);
+      const pop = popover("bq-quick-pop", quick, () => {});
+      pop.classList.add("bq-quick-pop");
+      pop.append(el("h4", { text: t("Quick switches") }), chips);
+      // (each switch says what it does under its name: its tooltip, in words)
+      chips.querySelectorAll("label.switch").forEach((l) => { if (l.title && !l.querySelector(".bq-switch-help")) l.append(el("small", { class: "bq-switch-help muted", text: l.title })); });
+    }
+
+    // on a Mac: what only works on Windows is not shown (the virtual camera: its switch did nothing here but say so)
+    if (/Mac/.test(navigator.platform)) {
+      const lab = document.getElementById("virtual_camera")?.closest("label");
+      const hint = lab?.previousElementSibling, head = hint?.previousElementSibling;
+      for (const e of [head && head.tagName === "H3" ? head : null, hint, lab, document.getElementById("vcam-status")]) if (e) { e.hidden = true; e.style.display = "none"; e.classList.add("bq-not-on-mac"); }
+    }
+
+    // the first start: three steps to the game
+    if (stored("bq.wizard") !== "done") wizard();
+  }
+
+  // ---------------------------------------------------------------- the first start
+  function wizard() {
+    if (document.getElementById("bq-wizard")) return;
+    const box = el("div", { class: "bq-wizard-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "bq-wizard-title" });
+    const veil = el("div", { id: "bq-wizard", class: "bq-wizard" }, box);
+    document.body.append(veil);
+    let step = 0;
+    const done = (play) => { stored("bq.wizard", "done"); veil.remove(); if (play) { const b = document.getElementById("bq-start"); if (b) startPlaying(b); } };
+    const check = (level, text, fix) => el("div", { class: `bq-row bq-${level}` }, el("i"), el("div", {}, el("span", { text }), fix || null));
+    const dots = () => el("div", { class: "bq-steps", "aria-hidden": "true" }, ...[0, 1, 2].map((i) => el("i", { class: i === step ? "on" : i < step ? "was" : "" })));
+    const nav = (next, nextText, skip) => el("div", { class: "bq-wizard-nav" },
+      el("button", { class: "bq-start bq-next", type: "button", text: nextText, onclick: next }),
+      step > 0 ? el("button", { class: "link", type: "button", text: t("Back"), onclick: () => { step--; draw(); } }) : null,
+      skip ? el("button", { class: "link", type: "button", text: t("Skip the setup"), onclick: () => done(false) }) : null);
+    async function draw() {
+      box.replaceChildren(dots());
+      if (step === 0) {
+        box.append(el("h2", { id: "bq-wizard-title", text: t("1. Link your PS5") }), el("p", { class: "muted", text: t("Barqawi shows the PS5's picture in its own window and translates it. The PS5 and this Mac must be on the same network: a cable is best.") }));
+        const list = el("div", { class: "bq-checks" }, check("warn", t("Checking…")));
+        box.append(list);
+        const [ps, board] = await Promise.all([call("ps5_status"), call("status_board")]);
+        if (step !== 0) return;
+        const linked = ps && ps.console;
+        const net = (board || []).find((l) => l.id === "stream");
+        list.replaceChildren(
+          linked ? check("ok", t("Linked: {name}", { name: ps.console.name || "PS5" }))
+            : check("bad", t("No PS5 is linked yet."), el("button", { class: "btn", type: "button", text: t("Link a PS5"), onclick: () => { done(false); setMode("setup"); openTab("source"); } })),
+          net && net.why === "network" ? check("warn", t("The Mac's network could be better for the stream."), net.detail ? el("div", { class: "muted small", dir: "auto", text: t(net.detail) }) : null) : check("ok", t("The network looks fine for the stream.")));
+        box.append(nav(() => { step = 1; draw(); }, t("Next"), true));
+      } else if (step === 1) {
+        box.append(el("h2", { id: "bq-wizard-title", text: t("2. Choose the translator") }), el("p", { class: "muted", text: t("You can change it at any time on the Basics page.") }));
+        const apple = typeof appleStatus !== "undefined" ? appleStatus : "missing";
+        const pick = (auto, engine) => { cfg.engine_auto = auto; cfg.engine = auto ? autoEngine() : engine; save(false); if (typeof renderEngines === "function") renderEngines(); draw(); };
+        const option = (on, title, help, onclick) => el("button", { class: `bq-choice${on ? " on" : ""}`, type: "button", "aria-pressed": String(on), onclick }, el("b", { text: title }), el("span", { class: "muted small", text: help }));
+        box.append(el("div", { class: "bq-choices" },
+          option(!!cfg.engine_auto, t("Let the app choose"), t("Recommended. Apple's free translator on this Mac; the smart translator as soon as you enter its key."), () => pick(true)),
+          option(!cfg.engine_auto && LLM.includes(cfg.engine), t("A smart translator (Claude or ChatGPT)"), t("Understands who is speaking and writes your dialect. Needs a key: about a dollar a game."), () => { pick(false, "claude"); }),
+          option(!cfg.engine_auto && cfg.engine === "local", t("The small offline translator"), t("Always works, without the internet. The weakest of the three."), () => pick(false, "local"))));
+        const checks = el("div", { class: "bq-checks" });
+        if (cfg.engine === "apple" && apple === "supported") checks.append(check("bad", t("Apple's Arabic isn't downloaded: the weak offline translator is translating."), el("button", { class: "btn", type: "button", text: t("Download Arabic for Apple translation"), onclick: () => call("open_translation_settings") })));
+        else if (cfg.engine === "apple") checks.append(check("ok", t("Apple's Arabic is on this Mac.")));
+        if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim()) checks.append(check("warn", t("This translator needs its key before it can translate."), el("button", { class: "btn", type: "button", text: t("Enter the key"), onclick: () => { done(false); setMode("setup"); openTab("translator"); } })));
+        box.append(checks, nav(() => { step = 2; draw(); }, t("Next"), true));
+      } else {
+        box.append(el("h2", { id: "bq-wizard-title", text: t("3. Play") }), el("p", { class: "muted", text: t("That's all. From now on the window opens ready: one button starts the PS5 and the translation. Everything else is already set to what works best on a Mac with a PS5.") }));
+        box.append(nav(() => done(true), t("Start playing"), false));
+      }
+      const first = box.querySelector(".bq-next");
+      if (first) first.focus();
+    }
+    veil.addEventListener("keydown", (e) => { if (e.key === "Escape") done(false); });
+    draw();
+  }
+
   // Built once app.js has finished starting: its settings loaded, its translators listed (they come with the
   // settings' schema, after `cfg`) and the window's language set (after that again) — built a moment sooner, this
   // whole layer came out in English with no translator to choose, for good.
@@ -334,6 +434,7 @@
     if ((document.documentElement.lang || "en") !== (cfg.ui_lang || "en")) return;
     clearInterval(wait);
     try { build(); } catch (e) { console.error("barqawi.js", e); }
+    try { buildShell(); } catch (e) { console.error("barqawi.js shell", e); }
   }, 100);
-  window.BARQAWI = { renderBasics, whyText, BEST };
+  window.BARQAWI = { renderBasics, whyText, BEST, wizard };
 })();

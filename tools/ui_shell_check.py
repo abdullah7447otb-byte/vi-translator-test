@@ -62,6 +62,20 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(("pageerror", str(e)[:500])))
     pg.add_init_script("Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'});try{localStorage.setItem('lang','ar')}catch(e){}")
     pg.goto(base + "/index.html"); pg.wait_for_timeout(3000)
+    # the first start: three steps, three presses to the game (the PS5 already linked) — then never again
+    if not pg.evaluate("!!document.getElementById('bq-wizard')"): fails.append("the first start did not open its three steps")
+    else:
+        clicks = 0
+        for step in (1, 2, 3):
+            pg.screenshot(path=str(OUT / f"first-start-{step}.png"))
+            seen_step = pg.evaluate("document.querySelector('.bq-wizard-card').innerText")
+            if not seen_step.strip().startswith(("%d." % step, "\n%d." % step)) and ("%d." % step) not in seen_step[:40]: fails.append(f"first start, step {step}: {seen_step[:60]!r}")
+            if pg.evaluate("document.activeElement && document.activeElement.classList.contains('bq-next')") is not True: fails.append(f"first start, step {step}: the next button is not where the keyboard is")
+            pg.evaluate("document.querySelector('.bq-wizard .bq-next').click()"); clicks += 1; pg.wait_for_timeout(700)
+        if pg.evaluate("!!document.getElementById('bq-wizard')"): fails.append("the first start is still up after its third step")
+        if clicks > 3: fails.append(f"{clicks} presses from the first start to the game")
+        if pg.evaluate("localStorage.getItem('bq.wizard')") != "done": fails.append("the first start would open again next time")
+        pg.evaluate("document.querySelector('[data-mode=setup]').click()"); pg.wait_for_timeout(300)
     tabs = pg.evaluate("[...document.querySelectorAll('nav.rail [data-tab]')].filter(e=>!e.hidden).map(e=>e.dataset.tab)")
     if tabs[:1] != ["basic"]: fails.append(f"the Basics page is not first in the rail: {tabs}")
     for want in ("bq-start", "bq-lights", "bq-why", "tab-basic"):
@@ -79,16 +93,49 @@ with sync_playwright() as p:
         if box[0] < 0 or box[1] < 0 or box[2] > box[4] + 1 or box[3] > box[5] + 1: fails.append(f"the {name} list runs off the window: {box}")
         seen["pop-" + name] = pg.evaluate("i=>document.getElementById(i).innerText", f"bq-{name}-pop")
     pg.evaluate("document.body.click()")
+    # the quick switches: the four of them behind one button, each with what it does in words
+    pg.evaluate("document.getElementById('bq-quick').click()"); pg.wait_for_timeout(400)
+    pg.screenshot(path=str(OUT / "pop-quick.png"))
+    n = pg.evaluate("document.querySelectorAll('#bq-quick-pop label.switch input').length")
+    if n != 4 or pg.evaluate("document.getElementById('bq-quick-pop').hidden"): fails.append(f"the quick switches: {n} of 4 in the open list")
+    seen["pop-quick"] = pg.evaluate("document.getElementById('bq-quick-pop').innerText")
+    pg.evaluate("document.body.click()")
+    # Play: the picture takes the window (nothing beside it) until the drawer is opened
     pg.evaluate("document.querySelector('[data-mode=play]').click()"); pg.wait_for_timeout(600)
     pg.screenshot(path=str(OUT / "play.png"))
+    geo = "(()=>{const v=document.getElementById('viewport').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return [v.width,v.height,m.width,m.height]})()"
+    v = pg.evaluate(geo)
+    if v[0] < v[2] - 2 or v[1] < v[3] - 2: fails.append(f"Play: the picture does not take the window: {v}")
+    pg.evaluate("document.getElementById('bq-drawer-btn').click()"); pg.wait_for_timeout(500)
+    pg.screenshot(path=str(OUT / "play-drawer.png"))
+    d = pg.evaluate("(()=>{const l=document.getElementById('log-wrap').getBoundingClientRect(),v=document.getElementById('viewport').getBoundingClientRect();return [l.width,l.height,v.width,innerWidth]})()")
+    if d[0] < 200 or d[1] < 100 or d[2] > d[3] - 200: fails.append(f"Play: the drawer did not open beside the picture: {d}")
+    seen["drawer"] = pg.evaluate("document.getElementById('play-side').innerText + ' ' + document.getElementById('log-wrap').innerText")
+    pg.evaluate("document.getElementById('bq-drawer-btn').click()"); pg.wait_for_timeout(300)
+    if pg.evaluate(geo)[0] < v[2] - 2: fails.append("Play: the drawer did not close")
+    # every control has a name, and nothing the player reads is under 12 px
+    small = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<11.5&&!e.closest('#tab-debug,.fps-badge,.stream-stats,#layer,#screen-layer')).map(e=>(e.id||e.className||e.tagName)+':'+getComputedStyle(e).fontSize+':'+e.textContent.trim().slice(0,24)).slice(0,8)""")
+    if small: fails.append(f"text under 12 px: {small}")
+    unnamed = pg.evaluate("""[...document.querySelectorAll('button')].filter(e=>e.offsetParent&&!(e.innerText.trim()||e.title||e.getAttribute('aria-label'))).map(e=>e.id||e.className).slice(0,8)""")
+    if unnamed: fails.append(f"buttons without a name: {unnamed}")
     seen["header"] = pg.evaluate("document.querySelector('header').innerText + ' ' + [...document.querySelectorAll('.update-bar:not(.hidden)')].map(e=>e.innerText).join(' ')")
     b.close()
 
 # the Arabic window on a Mac: nothing of Windows in what the player reads (the debug tab is the developer's)
 for where, text in seen.items():
     if where == "debug": continue
-    for bad in re.findall(r"Ctrl\b|Windows|هذا الكمبيوتر|\bthis PC\b|[A-Za-z]\\[A-Za-z]", text):
+    for bad in re.findall(r"Ctrl\b|Windows|ويندوز|هذا الكمبيوتر|\bthis PC\b|\bBarqawi\b|[A-Za-z]\\[A-Za-z]", text):
         fails.append(f"{where}: Windows wording in the Arabic window: {bad!r}")
+# (the developer's name for the app only where it is a real name on disk or on the TV: the folder under Pictures,
+# the app in Applications, the TV app)
+for where, text in seen.items():
+    for m in re.finditer(r"VI Translator", text):
+        around = text[max(0, m.start() - 60):m.end() + 40]
+        if not re.search(r"‹|›|\.app|تلفاز|التلفزيون|TV|مجلد", around): fails.append(f"{where}: the old name in the Arabic window: {around!r}")
+# the app's own read areas are named in Arabic wherever they are listed
+for where in ("drawer", "areas"):
+    for bad in re.findall(r"Instructions \((?:top left|bottom)\)|Subtitles", seen.get(where, "")):
+        fails.append(f"{where}: an area's name in English: {bad!r}")
 if "9.9.9" not in seen.get("header", ""): fails.append("the newer-Barqawi notice did not show")
 if "Where are you going?" not in seen.get("pop-why", ""): fails.append("the why list did not list the traced lines")
 

@@ -50,3 +50,52 @@ body[data-mode] #empty-msg { display: none; }
 .bq-empty { font-size: 13px; }
 /* (the header is tight: the lights' names drop first, then the "why" button's words stay) */
 @media (max-width: 1180px) { .bq-light span { display: none; } }
+
+/* ------------------------------------------------------------------ 2.1: the window's shell */
+/* Play: the picture takes the whole window; the translations and what is running are a drawer */
+body[data-mode="play"] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "preview"; gap: 0; padding: 0; }
+body[data-mode="play"] .viewport { aspect-ratio: auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+body[data-mode="play"]:not(.bq-drawer) :is(.log-wrap, .play-side) { display: none; }
+body[data-mode="play"].bq-drawer main { grid-template-columns: minmax(0, 1fr) min(380px, 36vw); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "preview side" "preview log"; }
+body[data-mode="play"].bq-drawer :is(.log-wrap, .play-side) { border-inline-start: 1px solid var(--line); background: var(--panel); min-height: 0; overflow: auto; }
+body[data-mode="play"].bq-drawer .play-side { padding: 12px; max-height: 44vh; }
+body[data-mode="play"].bq-drawer .log-wrap { border-radius: 0; border-block: 1px solid var(--line); border-inline-end: 0; }
+.bq-drawer-btn { display: none; position: absolute; z-index: 6; inset-block-start: 12px; inset-inline-start: 12px; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 10, 24, .72); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.bq-drawer-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.bq-drawer-btn[aria-pressed="true"] { background: var(--sunset); border-color: transparent; }
+body[data-mode="play"] .bq-drawer-btn { display: inline-flex; }
+html.fullscreen .bq-drawer-btn { display: none; }
+
+/* the header: the four switches behind one button */
+.bq-quick { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.bq-quick svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.bq-quick:hover { background: var(--accent-soft); }
+.bq-quick-pop .chips { display: grid; gap: 4px; margin: 0; }
+.bq-quick-pop .chips .switch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; white-space: normal; }
+.bq-switch-help { grid-column: 1 / -1; font-weight: 400; font-size: 12px; line-height: 1.5; margin-top: 2px; }
+@media (max-width: 1280px) { .bq-quick span { display: none; } }
+
+/* the first start */
+.bq-wizard { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(8, 6, 18, .78); backdrop-filter: blur(6px); }
+.bq-wizard-card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px; box-shadow: 0 30px 90px rgba(0, 0, 0, .55); }
+.bq-wizard-card h2 { margin: 14px 0 6px; font-size: 22px; }
+.bq-steps { display: flex; gap: 6px; }
+.bq-steps i { width: 34px; height: 4px; border-radius: 2px; background: var(--line); }
+.bq-steps i.on { background: var(--sunset); }
+.bq-steps i.was { background: var(--muted); }
+.bq-wizard-nav { display: flex; align-items: center; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+.bq-wizard-nav .bq-start { margin-top: 0; font-size: 17px; padding: 12px 30px; }
+.bq-wizard-nav .link { float: none; }
+.bq-checks { margin-top: 10px; }
+.bq-choices { display: grid; gap: 8px; margin-top: 10px; }
+.bq-choice { display: grid; gap: 3px; text-align: start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.bq-choice.on { border-color: #ff4f9a; background: var(--accent-soft); }
+
+/* reach and comfort: a ring on whatever the keyboard is on, nothing smaller than 12 px, no motion when the Mac
+   is set to reduce it */
+:is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #ff7ab8; outline-offset: 2px; }
+.small, .muted.small, .bq-reset, .bq-why, .bq-rail-label, .bq-lights, nav.rail button span { font-size: max(12px, 1em); }
+.bq-rail-label, nav.rail button span, .bq-lights { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+.brand .version { font-size: 12px; }

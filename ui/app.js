@@ -47,6 +47,9 @@ function openTab(name) {
 
 // The read areas are edited on the preview only in Setup with the Read areas tab open: their boxes,
 // the translation regions' handles, the sample text and the bar above the preview show then only.
+// A read area's name as the window says it: the app's own areas in the window's language ("Subtitles" is
+// «ترجمة الحوار»), an area the player named as they named it.
+const areaName = (a) => t(a.name);
 const editingAreas = () => document.body.dataset.mode === "setup" && document.body.dataset.tab === "areas";
 function editingChanged() {
   document.body.classList.toggle("editing-areas", editingAreas());
@@ -143,7 +146,7 @@ function updateGlance() {
   const e = ENGINES.find((x) => x.id === cfg.engine);
   $("ps-engine").textContent = e ? t(e.name) : "";
   const on = cfg.areas.filter((a) => a.enabled);
-  $("ps-areas").textContent = on.map((a) => a.name).join(", ") || "—";
+  $("ps-areas").textContent = on.map(areaName).join(I18N.lang === "ar" ? "، " : ", ") || "—";
   $("ps-profile").textContent = activeProfile()?.name || "";
 }
 
@@ -259,7 +262,7 @@ function drawLayer() {
         if (AS.atText(L.placement)) AS.placeAtText(box, L.placement, null, 0, shown.w, shown.h, r.x, r.y, px.w, px.h, null);
       }
       if (!a.unlisted) {
-        band.insertAdjacentHTML("beforeend", `<div class="tag">${AS.esc(t("Translation · {name}", { name: a.name }))}</div>`);
+        band.insertAdjacentHTML("beforeend", `<div class="tag">${AS.esc(t("Translation · {name}", { name: areaName(a) }))}</div>`);
         addHandles(band, a, "out");
         band.addEventListener("mousedown", (e) => startDrag(e, a, "move", "out"));
       }
@@ -274,7 +277,7 @@ function areaBox(a) {
   const el = document.createElement("div");
   el.className = `area${a.id === selected ? " selected" : ""}${a.enabled ? "" : " disabled"}`;
   Object.assign(el.style, { left: `${a.x * shown.w}px`, top: `${a.y * shown.h}px`, width: `${a.w * shown.w}px`, height: `${a.h * shown.h}px` });
-  el.innerHTML = `<div class="tag">${AS.esc(a.enabled ? a.name : t("{name} (off)", { name: a.name }))}</div>`;
+  el.innerHTML = `<div class="tag">${AS.esc(a.enabled ? areaName(a) : t("{name} (off)", { name: areaName(a) }))}</div>`;
   addHandles(el, a, "read");
   el.addEventListener("mousedown", (e) => startDrag(e, a, "move", "read"));
   return el;
@@ -1812,7 +1815,7 @@ function renderAreas() {
     c.innerHTML = `
       <div class="row">
         <input type="checkbox" class="en" ${a.enabled ? "checked" : ""} title="${t("Read this area")}" />
-        <input type="text" class="nm grow" value="${AS.esc(a.name)}" />
+        <input type="text" class="nm grow" value="${AS.esc(areaName(a))}" />
         <button class="btn icon danger del" title="${t("Delete")}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
       </div>
       <div class="row">
@@ -3000,12 +3003,12 @@ function log(ev) {
   const when = new Date(ev.at || Date.now());
   const time = when.toLocaleTimeString(I18N.lang, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   if (ev.error) {
-    el.innerHTML = `<div class="err">⚠ ${AS.esc(ev.error)}</div><div class="meta">${time}${area ? ` · ${AS.esc(area.name)}` : ""}</div>`;
+    el.innerHTML = `<div class="err">⚠ ${AS.esc(ev.error)}</div><div class="meta">${time}${area ? ` · ${AS.esc(areaName(area))}` : ""}</div>`;
   } else if (ev.info) {
     el.innerHTML = `<div class="meta">${time} · ${AS.esc(ev.info)}</div>`;
   } else {
     const ar = AS.segHtml(ev.segments);
-    const where = area?.name ?? (ev.area === "__screen_reason" ? t("Game page text") : ev.area);
+    const where = area ? areaName(area) : (ev.area === "__screen_reason" ? t("Game page text") : ev.area);
     el.innerHTML = `<div class="head"><span class="when" title="${AS.esc(when.toLocaleString(I18N.lang))}">${time}</span><span class="en" dir="ltr">${ev.en_segments?.length ? AS.segHtml(ev.en_segments) : AS.esc(ev.en)}</span></div><div class="ar" dir="auto">${ar}</div><div class="meta">${AS.esc(where)}${ev.stats ? ` · ${AS.esc(ev.stats)}` : ""}</div>`;
   }
   const box = $("log");
