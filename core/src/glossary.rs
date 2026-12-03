@@ -151,6 +151,10 @@ pub fn name_for(line: &str) -> Option<String> {
 /// capital only where the line writes it so).
 pub fn names_in(setting: &str, line: &str) -> Vec<(String, String)> {
     let mut list = entries(setting);
+    // (the game's people by their first names, as the subtitles' speakers are written: the glossary's own
+    // spelling first where it has the name)
+    let people: Vec<(String, String)> = crate::speaker::people().iter().filter(|(en, _)| !list.iter().any(|(e, _)| e.eq_ignore_ascii_case(en))).cloned().collect();
+    list.extend(people);
     list.sort_by_key(|(en, _)| std::cmp::Reverse(en.len()));
     let lower = line.to_lowercase();
     // (a shorter name inside a longer one already found is not said on its own: "Leonida" in "Leonida Keys")
@@ -178,6 +182,53 @@ pub fn names_in(setting: &str, line: &str) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// A line in capitals as a sentence: small letters, a capital at the start of each sentence and on "I", and the
+/// glossary's names (and the game's people) with the capitals they are written with — "DRIVE TO VICE CITY. CALL
+/// CAL." is "Drive to Vice City. Call Cal.". What isn't a letter (button marks, numbers, "GTA$") stays.
+pub fn sentence_case(setting: &str, line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut start = true;
+    for c in line.chars() {
+        if c.is_alphabetic() {
+            if start { out.extend(c.to_uppercase()) } else { out.extend(c.to_lowercase()) }
+            start = false;
+        } else {
+            out.push(c);
+            if matches!(c, '.' | '!' | '?' | '…' | ':') {
+                start = true;
+            }
+        }
+    }
+    // (same length in bytes as long as the letters are ASCII, which the game's English is: names put back in place)
+    let mut names: Vec<String> = entries(setting).into_iter().map(|(en, _)| en).chain(crate::speaker::people().iter().map(|(en, _)| en.clone())).filter(|en| en.chars().any(char::is_uppercase)).collect();
+    names.push("I".into());
+    names.extend(["I'm", "I'll", "I've", "I'd", "GTA", "PS5", "TV", "GPS", "ATM", "LSPD", "VCPD", "OK"].map(String::from));
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    let lower = out.to_lowercase();
+    if lower.len() != out.len() {
+        return out;
+    }
+    let mut bytes = out.into_bytes();
+    let mut taken = vec![false; bytes.len()];
+    for name in names {
+        let find = name.to_lowercase();
+        if find.len() != name.len() || find.is_empty() {
+            continue;
+        }
+        let mut at = 0;
+        while let Some(i) = lower[at..].find(&find).map(|i| i + at) {
+            let end = i + find.len();
+            let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && c != '\'');
+            if edge(lower[..i].chars().next_back()) && edge(lower[end..].chars().next()) && !taken[i..end].iter().any(|&t| t) {
+                bytes[i..end].copy_from_slice(name.as_bytes());
+                taken[i..end].fill(true);
+            }
+            at = end;
+        }
+    }
+    String::from_utf8(bytes).unwrap_or(lower)
 }
 
 /// The model's Arabic tidied, against the line's English: brackets the English hasn't (the model puts
@@ -235,6 +286,39 @@ fn has_repeat(en: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_in_capitals_becomes_a_sentence_with_its_names() {
+        assert_eq!(sentence_case("", "RESUME GAME"), "Resume game");
+        assert_eq!(sentence_case("", "DRIVE TO VICE CITY. CALL CAL, THEN I'LL PAY GTA$ 500!"), "Drive to Vice City. Call Cal, then I'll pay GTA$ 500!");
+        assert_eq!(sentence_case("", "HOLD [0] TO SKIP: PRESS [1]"), "Hold [0] to skip: Press [1]");
+        assert_eq!(sentence_case("", "CALL CALEB"), "Call Caleb", "a name inside a longer one is not written over it");
+    }
+
+    /// One spelling per name across the two reviewed files, and no name twice in either with two Arabics: a
+    /// name written two ways reads as two people.
+    #[test]
+    fn the_glossary_and_the_speakers_list_spell_every_name_one_way() {
+        let rows = |text: &'static str| -> Vec<(String, String)> {
+            text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| { let mut c = l.split('\t'); Some((c.next()?.trim().to_lowercase(), c.next()?.trim().to_string())) }).filter(|(e, a)| !e.is_empty() && !a.is_empty()).collect()
+        };
+        let (gl, sp) = (rows(BUILT_IN), rows(include_str!("speaker_names_ar.tsv")));
+        let mut seen: std::collections::HashMap<String, (String, &str)> = std::collections::HashMap::new();
+        let mut clashes = Vec::new();
+        for (file, list) in [("glossary_ar.tsv", &gl), ("speaker_names_ar.tsv", &sp)] {
+            for (en, ar) in list {
+                match seen.get(en) {
+                    Some((other, at)) if other != ar => clashes.push(format!("{en}: {other} ({at}) / {ar} ({file})")),
+                    Some(_) => {}
+                    None => { seen.insert(en.clone(), (ar.clone(), file)); }
+                }
+            }
+        }
+        assert!(clashes.is_empty(), "names spelt two ways:\n{}", clashes.join("\n"));
+        // (and the same Arabic word for a name wherever it is part of a longer one: "Kingfishers")
+        let king: std::collections::HashSet<&str> = gl.iter().chain(&sp).filter(|(e, _)| e.contains("kingfisher")).flat_map(|(_, a)| a.split_whitespace()).filter(|w| w.contains("كين") || w.contains("كنغ")).collect();
+        assert!(king.len() <= 1, "{king:?}");
+    }
 
     #[test]
     fn every_place_and_legend_entry_round_trips_and_names_need_their_capital() {
@@ -327,6 +411,9 @@ mod names_tests {
     #[test]
     fn a_word_that_is_only_a_name_with_its_capital_is_left_alone() {
         assert!(names_in("", "meet me downtown").is_empty());
+        // a person said inside a line is written as the subtitles name them when they speak
+        assert_eq!(names_in("", "Tell Cal I said hi, and Raul too."), vec![("Raul".to_string(), "راؤول".to_string()), ("Cal".to_string(), "كال".to_string())].into_iter().filter(|(e, _)| crate::speaker::people().iter().any(|(p, _)| p == e)).map(|(e, _)| (e.clone(), crate::speaker::people().iter().find(|(p, _)| *p == e).unwrap().1.clone())).collect::<Vec<_>>());
+        assert!(names_in("", "The man and his wife left.").is_empty(), "a role is a word, not a name");
         assert_eq!(names_in("", "Meet me in Downtown")[0].1, "داون تاون");
     }
 

@@ -208,6 +208,27 @@ static GENDERS: std::sync::LazyLock<std::collections::HashMap<String, char>> = s
         .collect()
 });
 
+/// The people of the game by their first names, with the Arabic the subtitles name them by: the list's rows
+/// that say a woman or a man, one word long and a name (a role — "The Man", "Wife" — has "ال" in its Arabic or
+/// is a word of the language). For a name said inside a line, so "Cal" is "كال" there as it is before the colon.
+pub fn people() -> &'static [(String, String)] {
+    static P: std::sync::LazyLock<Vec<(String, String)>> = std::sync::LazyLock::new(|| {
+        const WORDS: &[&str] = &["man", "woman", "girl", "guy", "gal", "lady", "mother", "wife", "husband", "daughter", "bride", "boyfriend", "girlfriend", "l"];
+        let mut v: Vec<(String, String)> = include_str!("speaker_names_ar.tsv")
+            .lines()
+            .filter_map(|l| {
+                let mut c = l.split('\t');
+                let (en, ar, g) = (c.next()?.trim(), c.next()?.trim(), c.next()?.trim());
+                let name = matches!(g, "f" | "m") && en.chars().count() >= 3 && en.chars().all(|c| c.is_ascii_alphabetic() || c == '\'' || c == '-') && en.chars().next().is_some_and(|c| c.is_ascii_uppercase());
+                (name && !ar.starts_with("ال") && !WORDS.contains(&en.to_lowercase().as_str())).then(|| (en.to_string(), ar.to_string()))
+            })
+            .collect();
+        v.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
+        v
+    });
+    &P
+}
+
 /// Whether a speaker of the game is a woman ('f') or a man ('m'), when the list says: Arabic's "I'm ready"
 /// is "جاهز" from Jason and "جاهزة" from Lucia, and a translator not told who speaks writes the man's.
 pub fn gender(name: &str) -> Option<char> {

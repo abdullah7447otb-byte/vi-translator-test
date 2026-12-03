@@ -2776,9 +2776,11 @@ pub fn quality(words: &[Word]) -> (i32, i32) {
         if n == 1 && !t.chars().all(|c| c.is_ascii_alphanumeric()) {
             continue; // "@", "©": an icon, judged elsewhere
         }
-        let letters_ok = t.chars().all(|c| c.is_ascii_alphabetic() || c == '\'');
-        let rest: String = t.chars().skip(1).filter(|c| c.is_ascii_alphabetic()).collect();
-        let case_ok = rest.chars().all(|c| c.is_ascii_lowercase()) || t.chars().all(|c| !c.is_ascii_lowercase());
+        // (a hyphen or an apostrophe, straight or curly, inside a word is the word's own: "Just-just", "fuckin’",
+        // "y'all" — a reading that lost such a word must not win over the one that kept it)
+        let parts: Vec<&str> = t.split(['-', '\u{2011}', '\u{2013}']).collect();
+        let letters_ok = parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphabetic() || c == '\'' || c == '\u{2019}'));
+        let case_ok = parts.iter().all(|p| sane_capitals(p));
         let number = t.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '$');
         if (letters_ok && case_ok) || number {
             good += n;
@@ -2789,6 +2791,17 @@ pub fn quality(words: &[Word]) -> (i32, i32) {
     (good, bad)
 }
 
+
+/// A word's capitals as English writes them: all small after the first letter, all capitals, or one capital
+/// inside with small letters on both sides ("McKenzie", "DeShawn", "LifeInvader") — not "shoZOith".
+fn sane_capitals(word: &str) -> bool {
+    let l: Vec<char> = word.chars().filter(|c| c.is_ascii_alphabetic()).collect();
+    if l.iter().skip(1).all(|c| c.is_ascii_lowercase()) || l.iter().all(|c| c.is_ascii_uppercase()) {
+        return true;
+    }
+    let inner: Vec<usize> = (1..l.len()).filter(|&i| l[i].is_ascii_uppercase()).collect();
+    matches!(inner[..], [i] if i >= 2 && i + 2 < l.len() && l[i - 1].is_ascii_lowercase() && l[i + 1].is_ascii_lowercase() && l[i + 2].is_ascii_lowercase())
+}
 
 /// Remove scenery read as text: tiny fragments carrying quote marks or bullets (`"c'`, `Y'"`, `•`).
 fn drop_junk(words: Vec<Word>) -> Vec<Word> {
@@ -2938,6 +2951,18 @@ mod centered_tests {
             .collect();
         assert!(bottom_stack(&app, 497.0).is_empty());
         assert_eq!(texts(&lifted_stack(&app, 497.0)), "Mia: of little dogs, and snakes, and shit.");
+    }
+
+    #[test]
+    fn a_word_with_a_hyphen_an_apostrophe_or_a_capital_inside_is_a_good_word() {
+        let q = |text: &str| quality(&text.split(' ').map(|w| Word { text: w.into(), rect: (0, 0, 0, 0), line: 0 }).collect::<Vec<_>>());
+        // the whole reading beats the one that lost the word (it used to lose: 9 "bad" letters against none)
+        let (whole, cut) = (q("Just-just get outta here"), q("get outta here"));
+        assert_eq!(whole.1, 0, "{whole:?}");
+        assert!(whole.0 > cut.0);
+        assert_eq!(q("fuckin\u{2019} y'all McKenzie DeShawn LifeInvader Vice-City").1, 0);
+        assert_eq!(q("shoZOith").0, 0, "capitals no word has stay bad");
+        assert_eq!(q("te-xt- w-").1, 8, "a hyphen at the end of a part is not a word's");
     }
 
     #[test]

@@ -812,13 +812,18 @@ impl Translator {
         } else {
             // Machine translators can't be trusted to keep markers, so translate the line without
             // the icons and put each icon back after the Arabic for the English word before it.
-            let (plain, anchors) = icon_anchors(line, icons.len());
+            // (a menu's row in capitals — "RESUME GAME" — is not what the machine translators were taught on: they
+            // copy it, or translate letter by letter. Given as a sentence, its names with their capitals)
+            let shout = shouted(line);
+            let cased = if shout { crate::glossary::sentence_case(&cfg.glossary, line) } else { String::new() };
+            let (plain, anchors) = icon_anchors(if shout { &cased } else { line }, icons.len());
             let arabic = cfg.target_lang == "ar";
             // One batch: the line, plus each highlighted phrase in a few forms ("bank" alone is
             // ambiguous, "the bank" isn't) so we can find which Arabic words to colour.
             let mut batch = vec![plain.clone()];
             let mut groups = Vec::new();
             for (phrase, color) in phrases {
+                let phrase = &if shout { crate::glossary::sentence_case(&cfg.glossary, phrase) } else { phrase.clone() };
                 let bare = phrase.trim_matches(|c: char| " .,!?;:\"'".contains(c)).to_string();
                 let variants: Vec<String> = {
                     let mut v = vec![phrase.clone(), bare.clone(), format!("the {bare}")];
@@ -830,7 +835,9 @@ impl Translator {
             }
             // The offline model translates one sentence well and a paragraph badly (a menu's help text: it
             // drifts and invents, even Bible verses): several sentences go one by one, in the same batch.
-            let parts = if (cfg.engine == "local" || cfg.engine == "apple") && icons.is_empty() && phrases.is_empty() { sentences(&plain) } else { Vec::new() };
+            // (with button icons too: they are put back after the Arabic by the English word before each, which
+            // doesn't need the paragraph in one piece. With coloured phrases the batch's order is theirs.)
+            let parts = if (cfg.engine == "local" || cfg.engine == "apple") && phrases.is_empty() { sentences(&plain) } else { Vec::new() };
             let (out, sentence) = if parts.len() > 1 {
                 let out = self.mt_batch(cfg, &parts, status)?;
                 let joined = out.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
@@ -1574,6 +1581,12 @@ fn close_enough(a: &str, b: &str) -> bool {
         prev = cur;
     }
     1.0 - prev[bv.len()] as f64 / la.max(lb) as f64 >= 0.8
+}
+
+/// Text written all in capitals, as menus write their rows: two letters or more, none of them small.
+fn shouted(line: &str) -> bool {
+    let letters = line.chars().filter(|c| c.is_alphabetic()).count();
+    letters >= 2 && !line.chars().any(char::is_lowercase) && line.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2)
 }
 
 /// A paragraph's sentences: cut after . ! ? (or …) followed by a space and a capital letter
