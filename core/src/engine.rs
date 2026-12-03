@@ -3535,6 +3535,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
     // The newest first, at most LATER of them.
     const LATER: usize = 30;
     let mut later_q = std::collections::VecDeque::<Job>::new();
+    let mut seen_lines = SeenLines::default();
     loop {
         if lines_q.is_empty() && menu_q.is_empty() {
             // (with lines to do later, only a look at what has come; else a wait for it)
@@ -3545,7 +3546,10 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             };
             match got {
                 Ok(j) if j.area == MENU_TEXT => menu_q.push_back(j),
-                Ok(j) => lines_q.push_back(j),
+                Ok(j) => {
+                    seen_lines.note(&j.en);
+                    lines_q.push_back(j)
+                }
                 Err(true) => return,
                 Err(false) => {}
             }
@@ -3554,8 +3558,15 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             if j.area == MENU_TEXT {
                 menu_q.push_back(j);
             } else {
+                seen_lines.note(&j.en);
                 lines_q.push_back(j);
             }
+        }
+        // (a line done later that a longer line has since begun with — "I'm going to the" read while the subtitle
+        // was still being drawn, then "I'm going to the store." — was half a sentence: not translated into the
+        // memory, where it answered for ever after)
+        while later_q.back().is_some_and(|j| lines_q.is_empty() && menu_q.is_empty() && seen_lines.grew_from(&j.en)) {
+            later_q.pop_back();
         }
         let (job, later) = match lines_q.pop_front().or_else(|| menu_q.pop_back()) {
             Some(j) => (j, false),
@@ -3949,6 +3960,37 @@ fn translate_line(
     (result, hit)
 }
 
+/// The spoken lines that came to the translator lately (their words, lower case), to tell a half-read line from
+/// a whole one: see `grew_from`.
+#[derive(Default)]
+struct SeenLines(std::collections::VecDeque<String>);
+
+impl SeenLines {
+    fn words(en: &str) -> String {
+        en.to_lowercase().split(|c: char| !(c.is_alphanumeric() || c == '\'')).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    }
+
+    fn note(&mut self, en: &str) {
+        let w = Self::words(en);
+        if !w.is_empty() && self.0.back() != Some(&w) {
+            self.0.push_back(w);
+            while self.0.len() > 40 {
+                self.0.pop_front();
+            }
+        }
+    }
+
+    /// A later line begins with all of this one's words and goes on for a word or more: this one was the start
+    /// of it, read before the rest was there. (Its last word may be cut too: "sto" of "store".)
+    fn grew_from(&self, en: &str) -> bool {
+        let w = Self::words(en);
+        if w.is_empty() {
+            return false;
+        }
+        self.0.iter().any(|l| l.len() >= w.len() + 2 && l.starts_with(&w) && w.split(' ').count() >= 2)
+    }
+}
+
 /// The dialect a line is asked in: the chosen one with a translator that writes dialects (the language
 /// models, into Arabic), none otherwise.
 fn made_dialect(c: &Config) -> &str {
@@ -4165,6 +4207,22 @@ mod size_lock_tests {
 #[cfg(test)]
 mod stale_line_tests {
     use super::*;
+
+    #[test]
+    fn half_a_line_read_before_the_rest_isnt_kept() {
+        let mut seen = SeenLines::default();
+        for l in ["I'm going to the", "I'm going to the store.", "Jason: Wait, what", "Jason: Wait, what are you doing?", "No.", "No. Not again."] {
+            seen.note(l);
+        }
+        assert!(seen.grew_from("I'm going to the"));
+        assert!(seen.grew_from("I'm going to the sto"));
+        assert!(seen.grew_from("Jason: Wait, what"));
+        // the whole line, another line, a one-word line ("No." before "No. Not again." is a line of its own)
+        assert!(!seen.grew_from("I'm going to the store."));
+        assert!(!seen.grew_from("I'm going home."));
+        assert!(!seen.grew_from("No."));
+        assert!(!seen.grew_from(""));
+    }
 
     #[test]
     fn a_cards_text_read_a_letter_off_is_the_same_text() {
