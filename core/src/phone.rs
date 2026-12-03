@@ -319,12 +319,59 @@ fn find_screen_at(rgba: &[u8], fw: u32, fh: u32, light_from: i32, sure: bool) ->
 ///   light, 55 %), 54 at 45 %: none of the above finds it. Last, when nothing else is a phone: the reader also
 ///   wants the phone's buttons on the picture (engine.rs, `phone_whole`), a dim wall alone shows nothing.
 pub fn find_phone(rgba: &[u8], fw: u32, fh: u32) -> Option<(u32, u32, u32, u32)> {
-    find_screen(rgba, fw, fh)
-        .or_else(|| [175, 150, 130].iter().find_map(|&t| find_screen_as(rgba, fw, fh, t, true, true, 30)))
-        .or_else(|| [140, 105, 80].iter().find_map(|&t| find_screen_as(rgba, fw, fh, t, true, true, 75)))
-        .or_else(|| [65, 52].iter().find_map(|&t| find_screen_as(rgba, fw, fh, t, true, false, 75)))
+    use std::sync::atomic::Ordering::Relaxed;
+    // (the dim levels — a phone in a dark street, a dark room — are seven more looks over the whole picture: with
+    // no phone about they were made on every reading for nothing. Now only while a phone was seen a moment ago,
+    // and otherwise once a second, which still finds a phone raised in the dark within that second)
+    let now = ms_since_start();
+    let seen = LAST_PHONE_MS.load(Relaxed);
+    // (in the tests of this crate every level, always: they run side by side and share this clock)
+    let dim = cfg!(test) || dim_now(seen, LAST_DIM_MS.load(Relaxed), now);
+    let found = find_phone_at(rgba, fw, fh, dim);
+    if dim {
+        LAST_DIM_MS.store(now, Relaxed);
+    }
+    if found.is_some() {
+        LAST_PHONE_MS.store(now, Relaxed);
+    }
+    found
+}
+
+static LAST_PHONE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static LAST_DIM_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Looks over the whole picture for a phone's screen, counted (for the test of how many are made).
+pub static LOOKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const DIM_AFTER_SEEN_MS: u64 = 30_000;
+const DIM_EVERY_MS: u64 = 1_000;
+
+fn ms_since_start() -> u64 {
+    static T0: std::sync::LazyLock<std::time::Instant> = std::sync::LazyLock::new(std::time::Instant::now);
+    T0.elapsed().as_millis() as u64 + 1
+}
+
+/// Whether the dim levels are looked at now: a phone seen in the last half minute, or none tried for a second
+/// (or ever). Times in ms since the app started; 0: never.
+pub fn dim_now(phone_seen: u64, dim_tried: u64, now: u64) -> bool {
+    (phone_seen != 0 && now.saturating_sub(phone_seen) < DIM_AFTER_SEEN_MS) || dim_tried == 0 || now.saturating_sub(dim_tried) >= DIM_EVERY_MS
+}
+
+/// `find_phone`'s levels: the bright ones always, the dim ones when `dim`.
+pub fn find_phone_at(rgba: &[u8], fw: u32, fh: u32, dim: bool) -> Option<(u32, u32, u32, u32)> {
+    let look = |t: i32, body: bool, tint: i32| {
+        LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        find_screen_as(rgba, fw, fh, t, true, body, tint)
+    };
+    LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let bright = find_screen(rgba, fw, fh).or_else(|| [175, 150, 130].iter().find_map(|&t| look(t, true, 30)));
+    if bright.is_some() || !dim {
+        return bright;
+    }
+    [140, 105, 80]
+        .iter()
+        .find_map(|&t| look(t, true, 75))
+        .or_else(|| [65, 52].iter().find_map(|&t| look(t, false, 75)))
         // (the white phone whole in a dark room: its body as dim as its screen, one region with it)
-        .or_else(|| [65, 52].iter().find_map(|&t| find_screen_as(rgba, fw, fh, t, true, true, 75)))
+        .or_else(|| [65, 52].iter().find_map(|&t| look(t, true, 75)))
 }
 
 fn find_screen_as(rgba: &[u8], fw: u32, fh: u32, light_from: i32, sure: bool, body: bool, tint: i32) -> Option<(u32, u32, u32, u32)> {
@@ -1894,6 +1941,35 @@ pub fn steady_for(seen: &mut Vec<Seen>, read: Vec<Piece>, screen: (u32, u32, u32
 
 #[cfg(test)]
 mod tests {
+    /// With no phone in the picture the dim levels are looked at once a second, not on every reading: sixty
+    /// readings in a row make far fewer looks than the eleven each they made.
+    #[test]
+    fn the_dim_levels_are_not_looked_at_on_every_reading() {
+        let (fw, fh) = (320u32, 180u32);
+        let rgba = vec![12u8; (fw * fh * 4) as usize];
+        // (all levels, as before: eleven looks, nothing found)
+        let before = super::LOOKS.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(super::find_phone_at(&rgba, fw, fh, true).is_none());
+        let all = super::LOOKS.load(std::sync::atomic::Ordering::Relaxed) - before;
+        assert!(all >= 11, "{all} looks with the dim levels");
+        let before = super::LOOKS.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(super::find_phone_at(&rgba, fw, fh, false).is_none());
+        let bright = super::LOOKS.load(std::sync::atomic::Ordering::Relaxed) - before;
+        assert_eq!(bright, 4, "the bright levels alone");
+        // sixty readings a second apart by 16 ms with no phone: the dim levels at the first and once a second after
+        let (mut tried, mut dims) = (0u64, 0);
+        for k in 0..60u64 {
+            let now = 5_000 + k * 16;
+            if super::dim_now(0, tried, now) {
+                dims += 1;
+                tried = now;
+            }
+        }
+        assert_eq!(dims, 1, "once in that second, not sixty times");
+        assert!(super::dim_now(9_000, 9_900, 10_000), "a phone seen a second ago: every level, every reading");
+        assert!(!super::dim_now(1, 40_000, 40_500), "a phone seen long ago: as if none");
+    }
+
     use super::*;
 
     #[test]
