@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 810581909c8bc777602d29e94c8dfa43f4a674962b75811844b04999c85229cd): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 844a5d9963705595cd4a151f6b5dc41e1d4a8ddfc3f93b48f079289a1c71e152): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -999,7 +999,7 @@ window.AS = function () {
     if (list.scrollHeight > list.clientHeight + 1 && list.children.length > 1) {
       var more = document.createElement("div");
       more.className = "vit-older";
-      more.textContent = dir() === "rtl" ? "↑ رسائل أقدم" : "↑ …";
+      more.textContent = lang === "ar" ? "↑ رسائل أقدم" : "↑ …";
       Object.assign(more.style, {
         flex: "none",
         alignSelf: "center",

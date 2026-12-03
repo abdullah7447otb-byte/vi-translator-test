@@ -219,7 +219,10 @@ fn the_translator_chosen_by_the_app() {
         c
     };
     assert!(old(r#"{"engine":"local","barqawi_version":2}"#).engine_auto);
-    assert_eq!(old(r#"{"engine":"local","claude_key":"k","barqawi_version":2}"#).engine, "claude");
+    // (a key left in the file by a player who went back to a free translator: the free one stays, by their choice)
+    let back = old(r#"{"engine":"local","claude_key":"k","barqawi_version":2}"#);
+    assert_eq!((back.engine.as_str(), back.engine_auto), ("local", false), "never onto a paid translator unasked");
+    assert_eq!(old(r#"{"engine":"claude","claude_key":"k","barqawi_version":2}"#).engine, "claude");
     let deepl = old(r#"{"engine":"deepl","deepl_key":"k","barqawi_version":2}"#);
     assert_eq!((deepl.engine.as_str(), deepl.engine_auto), ("deepl", false));
     let chosen = old(r#"{"engine":"local","claude_key":"k","engine_auto":false,"barqawi_version":3}"#);

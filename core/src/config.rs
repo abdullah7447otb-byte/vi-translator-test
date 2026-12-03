@@ -1416,8 +1416,11 @@ impl Config {
         if self.barqawi_version < 3 && !self.phone && !self.engine_auto {
             // Barqawi 2.1, once: the translator is the app's to choose where the file names the offline one, Apple's
             // or a smart one whose key is there — a service the player set up by hand (DeepL, Google…) is theirs
+            // (never onto a smart translator the player has a key for but isn't using: that would send their game's
+            // text out and spend their money without their choosing it)
             let smart = (self.engine == "claude" && !self.claude_key.trim().is_empty()) || (self.engine == "openai" && self.has_openai());
-            if matches!(self.engine.as_str(), "local" | "apple") || smart {
+            let free = matches!(self.engine.as_str(), "local" | "apple") && self.claude_key.trim().is_empty() && !self.has_openai();
+            if free || smart {
                 self.engine_auto = true;
                 moved = true;
             }

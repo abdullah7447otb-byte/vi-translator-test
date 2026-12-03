@@ -570,16 +570,24 @@ fn just_kept(en: &str, fem: bool) {
 fn forget_grown(memory: &Arc<Mutex<memory::Memory>>, en: &str, now: Instant) -> usize {
     let new = SeenLines::words(en);
     let mut q = JUST_KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut gone = 0;
+    // (the list's lock let go before the memory's is taken: never the two at once, see `translate_line`)
+    let mut grown = Vec::new();
     q.retain(|(old, fem, at)| {
         let w = SeenLines::words(old);
         let grew = now.saturating_duration_since(*at) <= GREW_WITHIN && w.split(' ').count() >= 2 && new.len() >= w.len() + 2 && new.starts_with(&w);
-        if grew && memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).forget(old, *fem) {
-            crate::vlog!("[memory] \"{old}\" was the start of \"{en}\": not kept");
-            gone += 1;
+        if grew {
+            grown.push((old.clone(), *fem));
         }
         !grew
     });
+    drop(q);
+    let mut gone = 0;
+    for (old, fem) in grown {
+        if memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).forget(&old, fem) {
+            crate::vlog!("[memory] \"{old}\" was the start of \"{en}\": not kept");
+            gone += 1;
+        }
+    }
     gone
 }
 
@@ -1434,6 +1442,8 @@ impl Reader {
         let t0 = Instant::now();
         // (the player's, or the game's own: see Config::timing)
         let (interval_ms, stable_ms, clear_after_ms) = c.timing();
+        // (which translators the jobs of this pass go to: by the translator chosen now)
+        SIDE_ON.store(translate::over_network(&c.engine), std::sync::atomic::Ordering::Relaxed);
         // (no more often than the performance mode allows now)
         let interval_ms = interval_ms.max(crate::perf::READ_FLOOR_MS.load(std::sync::atomic::Ordering::Relaxed));
         // (VI Translator's ready translations used or not: the memory takes them in or leaves them out)
@@ -1657,6 +1667,19 @@ impl Reader {
                             if there {
                                 title_missing_since = None;
                                 MENU_MISSES.store(0, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            // (not known for two seconds on end — a script that fails whenever its page is away —
+                            // is as good as not there: the menu's Arabic must not stay over the game)
+                            let unknown = unknown && {
+                                let since = MENU_UNKNOWN_SINCE.load(std::sync::atomic::Ordering::Relaxed);
+                                let now_ms = ms_now();
+                                if since == 0 {
+                                    MENU_UNKNOWN_SINCE.store(now_ms, std::sync::atomic::Ordering::Relaxed);
+                                }
+                                unknown_stands(since, now_ms)
+                            };
+                            if there || !unknown {
+                                MENU_UNKNOWN_SINCE.store(0, std::sync::atomic::Ordering::Relaxed);
                             }
                             if unknown {
                                 // (as it was)
@@ -3758,9 +3781,6 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
     loop {
         if lines_q.is_empty() && menu_q.is_empty() {
             // (with lines to do later, only a look at what has come; else a wait for it)
-            if !side {
-                SIDE_ON.store(translate::over_network(&cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).engine), Relaxed);
-            }
             let waiting = match jobs.try_recv() {
                 Ok(j) => Some(Ok(j)),
                 Err(mpsc::TryRecvError::Disconnected) => Some(Err(true)),
@@ -4241,7 +4261,10 @@ fn translate_line(
         if whole && m.lang() == c.target_lang && translate::keeps_terms(en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
             let source = if book { "phrasebook" } else if fell_back { "local" } else { c.engine.as_str() };
             m.put_as(en, segs, source, made_dialect(c), fem && !book);
-            if !book && tr.spoken() {
+            // (noted once the memory is let go: `forget_grown` takes the two locks the other way round)
+            let note = !book && tr.spoken();
+            drop(m);
+            if note {
                 just_kept(en, fem);
             }
         }
@@ -4546,6 +4569,8 @@ mod stale_line_tests {
         assert!(!menu_gone(1, ms0(0)) && !menu_gone(1, ms0(900)), "one bad frame: no hide");
         assert!(!menu_gone(3, ms0(50)), "three frames in 50 ms of a 60-a-second stream: not yet");
         assert!(menu_gone(3, ms0(300)) && menu_gone(20, ms0(320)));
+        // checks cut short keep the menu for two seconds, no longer
+        assert!(unknown_stands(0, 5000) && unknown_stands(4000, 5500) && !unknown_stands(3000, 5000));
         // which translator a job goes to
         let ms = Duration::from_millis;
         assert!(to_side(true, true, None, true), "a menu's text: the second translator's, whatever it is doing");
@@ -4865,6 +4890,14 @@ fn localize_screen(l: &mut screens::ScreenLayout, cache: &dyn Fn(&str) -> Option
 const MENU_GRACE_MS: u64 = 300;
 const MENU_GRACE_MISSES: u32 = 3;
 static MENU_MISSES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Since when (ms, `ms_now`; 0: not) the followed menu's checks have been cut short, and for how long that
+/// keeps the menu up.
+static MENU_UNKNOWN_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const MENU_UNKNOWN_MS: u64 = 2000;
+pub fn unknown_stands(since_ms: u64, now_ms: u64) -> bool {
+    since_ms == 0 || now_ms.saturating_sub(since_ms) < MENU_UNKNOWN_MS
+}
 
 pub fn menu_gone(misses: u32, missing_for: Duration) -> bool {
     misses >= MENU_GRACE_MISSES && missing_for >= Duration::from_millis(MENU_GRACE_MS)

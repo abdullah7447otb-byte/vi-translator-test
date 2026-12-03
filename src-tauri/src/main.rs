@@ -820,6 +820,11 @@ fn save_config(app: AppHandle, webview: tauri::Webview, state: tauri::State<AppS
     config.unreadable = now.unreadable;
     // (the check mode isn't the window's to save: it stays as set_check_mode left it)
     config.check_mode = now.check_mode;
+    // (the pairing code is made here, not in the window: the window's copy of the settings doesn't have it, and
+    // without this each save made a new one and every paired device was asked again)
+    if config.lan_code.is_empty() {
+        config.lan_code = now.lan_code.clone();
+    }
     config.normalize();
     // (Apple's translation chosen now, or another language for it: its helper warmed up meanwhile)
     if config.engine == "apple" && (now.engine != "apple" || now.target_lang != config.target_lang) {

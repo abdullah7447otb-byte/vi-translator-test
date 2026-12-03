@@ -785,7 +785,7 @@ window.AS = (() => {
     if (list.scrollHeight > list.clientHeight + 1 && list.children.length > 1) {
       const more = document.createElement("div");
       more.className = "vit-older";
-      more.textContent = dir() === "rtl" ? "↑ رسائل أقدم" : "↑ …";
+      more.textContent = lang === "ar" ? "↑ رسائل أقدم" : "↑ …";
       Object.assign(more.style, { flex: "none", alignSelf: "center", fontSize: "0.8em", opacity: "0.75", padding: "0.1em 0.7em", borderRadius: "0.7em", background: "rgba(0,0,0,0.28)", color: "#fff", position: "relative", zIndex: "0" });
       list.insertBefore(more, list.firstChild);
       for (let i = 0; i < 60 && list.children.length > 2 && list.scrollHeight > list.clientHeight + 1; i++) list.removeChild(list.children[1]);

@@ -404,7 +404,8 @@
     }
 
     // the first start: three steps to the game
-    if (stored("bq.wizard") !== "done") wizard();
+    // (not for a player who already has a picture source chosen: they are past it)
+    if (stored("bq.wizard") !== "done") { if ((cfg.window_title || "").trim() && !window.BARQAWI_FIRST_START) stored("bq.wizard", "done"); else wizard(); }
   }
 
   // ---------------------------------------------------------------- the first start
@@ -448,7 +449,7 @@
         const checks = el("div", { class: "bq-checks" });
         if (cfg.engine === "apple" && apple === "supported") checks.append(check("bad", t("Apple's Arabic isn't downloaded: the weak offline translator is translating."), el("button", { class: "btn", type: "button", text: t("Download Arabic for Apple translation"), onclick: () => call("open_translation_settings") })));
         else if (cfg.engine === "apple") checks.append(check("ok", t("Apple's Arabic is on this Mac.")));
-        if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim()) checks.append(check("warn", t("This translator needs its key before it can translate."), el("button", { class: "btn", type: "button", text: t("Enter the key"), onclick: () => { done(false); setMode("setup"); openTab("translator"); } })));
+        if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim() && !(cfg.engine === "openai" && (cfg.openai_url || "").trim())) checks.append(check("warn", t("This translator needs its key before it can translate."), el("button", { class: "btn", type: "button", text: t("Enter the key"), onclick: () => { done(false); setMode("setup"); openTab("translator"); } })));
         box.append(checks, nav(() => { step = 2; draw(); }, t("Next"), true));
       } else {
         box.append(el("h2", { id: "bq-wizard-title", text: t("3. Play") }), el("p", { class: "muted", text: t("That's all. From now on the window opens ready: one button starts the PS5 and the translation. Everything else is already set to what works best on a Mac with a PS5.") }));

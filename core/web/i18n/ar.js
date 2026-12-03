@@ -596,6 +596,8 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "Changes from this page are switched off in Barqawi.": "التغيير من هذي الصفحة مطفي في برقاوي.",
+  "Snapshots from this page are switched off in Barqawi.": "اللقطات من هذي الصفحة مطفية في برقاوي.",
   "Menu, card or phone text": "نص قائمة أو بطاقة أو جوال",
   "Barqawi": "برقاوي",
   "Translations and status": "الترجمات والحالة",

@@ -61,7 +61,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1440, "height": 900})
     pg.on("console", lambda m: errs.append(("console." + m.type, m.text[:300])) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append(("pageerror", str(e)[:500])))
-    pg.add_init_script("Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'});try{localStorage.setItem('lang','ar')}catch(e){}")
+    pg.add_init_script("Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'});try{localStorage.setItem('lang','ar')}catch(e){};window.BARQAWI_FIRST_START=true;")
     pg.goto(base + "/index.html"); pg.wait_for_timeout(3000)
     # the first start: three steps, three presses to the game (the PS5 already linked) — then never again
     if not pg.evaluate("!!document.getElementById('bq-wizard')"): fails.append("the first start did not open its three steps")

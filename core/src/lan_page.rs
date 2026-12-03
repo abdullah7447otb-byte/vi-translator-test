@@ -6,6 +6,7 @@
 //! the settings allow it, a few switches ("Allow changes from that page") and snapshots: never
 //! settings beyond those, or the picture.
 
+use std::collections::HashMap;
 use std::net::TcpStream;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -46,33 +47,49 @@ pub struct LanInfo {
     pub code: Option<String>,
 }
 
-/// Wrong pairing codes in a row, and until when no code is listened to: five wrong ones close the door for a
-/// minute, so the million codes can't be tried one after another.
-static WRONG: Mutex<(u8, Option<std::time::Instant>)> = Mutex::new((0, None));
+/// The device a request came from, by its address.
+fn peer(s: &TcpStream) -> String {
+    s.peer_addr().map(|a| a.ip().to_string()).unwrap_or_default()
+}
+
+/// Wrong pairing codes in a row from each device (its address), and until when that device's codes are not
+/// listened to: five wrong ones close the door to it for a minute, so the million codes can't be tried one after
+/// another — and one device guessing never shuts out another that is paired. No code at all is not a guess.
+static WRONG: Mutex<Option<HashMap<String, (u8, Option<std::time::Instant>)>>> = Mutex::new(None);
 const WRONG_MAX: u8 = 5;
 const WRONG_REST: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Whether a change asked for with `given` as its code goes through: Err with the answer's status and words
-/// otherwise. (`now` given so a test needn't wait.)
-pub fn paired(code: &str, given: &str, now: std::time::Instant) -> Result<(), (&'static str, &'static str)> {
-    let mut w = WRONG.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+/// Whether a change asked for by `who` with `given` as its code goes through: Err with the answer's status and
+/// words otherwise. (`now` given so a test needn't wait.)
+pub fn paired(who: &str, code: &str, given: &str, now: std::time::Instant) -> Result<(), (&'static str, &'static str)> {
+    const NEEDED: (&str, &str) = ("401 Unauthorized", "The pairing code is needed: it is shown in the app, under Show on.");
+    let mut all = WRONG.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let all = all.get_or_insert_with(HashMap::new);
+    // (devices long gone are forgotten)
+    if all.len() > 256 {
+        all.retain(|_, (_, until)| until.is_some_and(|u| now < u));
+    }
+    let w = all.entry(who.to_string()).or_insert((0, None));
     if let Some(until) = w.1 {
         if now < until {
             return Err(("429 Too Many Requests", "Too many wrong codes. Wait a minute."));
         }
         *w = (0, None);
     }
+    if given.is_empty() {
+        return Err(NEEDED);
+    }
     // (compared whole, without stopping at the first wrong digit)
     let same = code.len() == 6 && given.len() == code.len() && code.bytes().zip(given.bytes()).fold(0u8, |d, (a, b)| d | (a ^ b)) == 0;
     if same {
-        w.0 = 0;
+        all.remove(who);
         return Ok(());
     }
     w.0 += 1;
     if w.0 >= WRONG_MAX {
         *w = (0, Some(now + WRONG_REST));
     }
-    Err(("401 Unauthorized", "The pairing code is needed: it is shown in the app, under Show on."))
+    Err(NEEDED)
 }
 
 /// The page's address (with a QR code of it) while it's on and served.
@@ -164,10 +181,10 @@ impl LivePage {
                 };
                 let mut c = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if !c.lan_control {
-                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Changes from this page are switched off in VI Translator.");
+                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Changes from this page are switched off in Barqawi.");
                     return None;
                 }
-                if let Err((status, why)) = paired(&c.lan_code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
+                if let Err((status, why)) = paired(&peer(&s), &c.lan_code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
                     respond(s, status, "text/plain; charset=utf-8", why.as_bytes());
                     return None;
                 }
@@ -213,12 +230,12 @@ impl LivePage {
             // and on screen at once if the line is still up.
             "/correct" if req.method == "POST" && req.origin == format!("http://{}", req.host) => {
                 if !cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).lan_control {
-                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Changes from this page are switched off in VI Translator.");
+                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Changes from this page are switched off in Barqawi.");
                     return None;
                 }
                 let v: serde_json::Value = serde_json::from_slice(&req.body).unwrap_or_default();
                 let code = cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).lan_code.clone();
-                if let Err((status, why)) = paired(&code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
+                if let Err((status, why)) = paired(&peer(&s), &code, v["code"].as_str().unwrap_or(""), std::time::Instant::now()) {
                     respond(s, status, "text/plain; charset=utf-8", why.as_bytes());
                     return None;
                 }
@@ -235,7 +252,7 @@ impl LivePage {
             // address: another website can't make one), when the app allows it
             "/snapshot" if req.method == "POST" && req.origin == format!("http://{}", req.host) => {
                 if !cfg.lock().unwrap_or_else(std::sync::PoisonError::into_inner).snap_lan {
-                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Snapshots from this page are switched off in VI Translator.");
+                    respond(s, "403 Forbidden", "text/plain; charset=utf-8", b"Snapshots from this page are switched off in Barqawi.");
                     return None;
                 }
                 match (self.snapshot)() {
@@ -467,15 +484,18 @@ mod tests {
     #[test]
     fn a_change_needs_the_pairing_code_and_guessing_is_shut_out() {
         let t0 = std::time::Instant::now();
-        assert!(paired("123456", "123456", t0).is_ok());
-        assert_eq!(paired("123456", "", t0).unwrap_err().0, "401 Unauthorized", "no code: no change");
-        assert!(paired("", "", t0).is_err(), "no code made yet: nothing matches it");
-        assert!(paired("123456", "123456", t0).is_ok(), "a right one clears the count");
-        for _ in 0..WRONG_MAX {
-            assert_eq!(paired("123456", "000000", t0).unwrap_err().0, "401 Unauthorized");
+        assert!(paired("a", "123456", "123456", t0).is_ok());
+        assert_eq!(paired("a", "123456", "", t0).unwrap_err().0, "401 Unauthorized", "no code: no change");
+        assert!(paired("a", "", "", t0).is_err() && paired("a", "", "000000", t0).is_err(), "no code made yet: nothing matches it");
+        for _ in 0..20 {
+            assert_eq!(paired("guest", "123456", "", t0).unwrap_err().0, "401 Unauthorized", "asking without a code is not a guess, however often");
         }
-        assert_eq!(paired("123456", "123456", t0).unwrap_err().0, "429 Too Many Requests", "five wrong: even the right one waits");
-        assert!(paired("123456", "123456", t0 + WRONG_REST).is_ok(), "and is taken again after the minute");
+        for _ in 0..WRONG_MAX {
+            assert_eq!(paired("guest", "123456", "000000", t0).unwrap_err().0, "401 Unauthorized");
+        }
+        assert_eq!(paired("guest", "123456", "123456", t0).unwrap_err().0, "429 Too Many Requests", "five wrong: even the right one waits");
+        assert!(paired("owner", "123456", "123456", t0).is_ok(), "another device is not shut out by the one that guessed");
+        assert!(paired("guest", "123456", "123456", t0 + WRONG_REST).is_ok(), "and is taken again after the minute");
         // the code is made when changes are first allowed, and never leaves with the settings other pages get
         let mut c = Config::default();
         c.normalize();

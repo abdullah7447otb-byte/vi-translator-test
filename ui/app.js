@@ -207,21 +207,21 @@ function drawLayer() {
   if (overlays && phoneNow) {
     const ph = document.createElement("div");
     Object.assign(ph.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.appendChild(ph);
+    layer.insertBefore(ph, layer.querySelector("[data-band-id]"));
     AS.renderPhone(ph, phoneNow);
   }
   // (GTA VI's help box, top left: its translation right under it)
   if (overlays && helpNow && !screen.layout) {
     const hp = document.createElement("div");
     Object.assign(hp.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.appendChild(hp);
+    layer.insertBefore(hp, layer.querySelector("[data-band-id]"));
     AS.renderHelp(hp, helpNow);
   }
   // (the game's buttons bottom right, translated: beside whatever else is up)
   if (overlays && buttonsNow) {
     const bt = document.createElement("div");
     Object.assign(bt.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.appendChild(bt);
+    layer.insertBefore(bt, layer.querySelector("[data-band-id]"));
     AS.renderButtons(bt, buttonsNow, cfg.profile_opts);
   }
   // (a card beside the game — the car card — replaces nothing: the subtitles and the instructions go on
@@ -1576,6 +1576,7 @@ const BARQAWI_ENGINES = [
 const BARQAWI_FONTS = [{ name: "Noto Sans Arabic Condensed", note: "narrow, like GTA VI's menu headings and tabs" }];
 // Apple's translation on this Mac: "installed", "supported" (its language to download first), or none
 let appleStatus = "missing";
+let appleAsked = false; // (apple_status has answered once)
 
 let LANGS = [];
 
@@ -1635,7 +1636,7 @@ function renderAppleBar() {
   bar.classList.toggle("hidden", !(cfg && cfg.engine === "apple" && appleStatus === "supported"));
 }
 async function checkApple() {
-  appleStatus = (await invoke("apple_status").catch(() => "missing")) || "missing";
+  appleStatus = (await invoke("apple_status").catch(() => "missing")) || "missing"; appleAsked = true;
   renderEngines();
 }
 $("apple-get")?.addEventListener("click", () => invoke("open_translation_settings").catch(() => {}));
@@ -1651,7 +1652,9 @@ function autoEngine() {
   if (claude && openai && cfg.engine === "openai") return "openai";
   if (claude) return "claude";
   if (openai) return "openai";
-  return ["installed", "supported"].includes(appleStatus) || (appleStatus === "missing" && cfg.engine === "apple") ? "apple" : "local";
+  // (before this Mac has said whether it has Apple's translation: what the app itself settled on)
+  if (!appleAsked) return cfg.engine === "apple" ? "apple" : "local";
+  return ["installed", "supported"].includes(appleStatus) ? "apple" : "local";
 }
 
 function renderEngines() {
@@ -1740,7 +1743,7 @@ function renderEngines() {
       const again = document.createElement("button");
       again.className = "btn";
       again.textContent = t("Check again");
-      again.addEventListener("click", async () => { appleStatus = await invoke("apple_status").catch(() => "missing"); renderEngines(); });
+      again.addEventListener("click", async () => { appleStatus = await invoke("apple_status").catch(() => "missing"); appleAsked = true; renderEngines(); });
       p.appendChild(again);
     }
     form.appendChild(p);
@@ -4376,7 +4379,7 @@ const holds = (conds) => (conds || []).every((c) => c.in.some((v) => String(v) =
   renderShared();
   renderEngines();
   // (Apple's translation: only on a Mac that has it)
-  invoke("apple_status").then((st) => { appleStatus = st || "missing"; renderEngines(); }).catch(() => {});
+  invoke("apple_status").then((st) => { appleStatus = st || "missing"; appleAsked = true; renderEngines(); }).catch(() => {});
   applyLock();
   renderProfile();
   renderPages();
