@@ -9,4 +9,6 @@ while((m=re.exec(src))){let s;try{s=m[1][0]==='`'?m[1].slice(1,-1):JSON.parse(m[
 const html=fs.readFileSync('index.html','utf8');
 for(const mm of html.matchAll(/data-i18n[^>]*>([^<]+)</g)){const s=mm[1].trim(); if(s&&!(s in ar)) miss.add(s);}
 for(const mm of html.matchAll(/data-i18n-title[^>]*title="([^"]+)"/g)){if(!(mm[1] in ar)) miss.add(mm[1]);}
-console.log(miss.size);fs.writeFileSync('/tmp/shot/missing.json',JSON.stringify([...miss],null,1));
+// (the list beside the count, where there's a place for it: not on a build machine)
+try{fs.writeFileSync('/tmp/shot/missing.json',JSON.stringify([...miss],null,1));}catch{}
+console.log(miss.size);

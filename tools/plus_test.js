@@ -1,7 +1,8 @@
 // Checks of the pure helpers of core/pages/gta6-plus.js (no game picture needed): node tools/plus_test.js
 const fs = require("fs");
 const src = fs.readFileSync(require("path").join(__dirname, "../core/pages/gta6-plus.js"), "utf8");
-const fn = /function vitMoney[\s\S]*?\n}\n/.exec(src);
+// (a checkout on Windows may have its lines end in CR LF)
+const fn = /function vitMoney[\s\S]*?\n}\r?\n/.exec(src);
 if (!fn) throw new Error("vitMoney not found in gta6-plus.js");
 const vitMoney = new Function(fn[0] + "; return vitMoney;")();
 const cases = [
