@@ -830,6 +830,7 @@ fn present_loop(sink: Arc<dyn Sink>, rx: &mpsc::Receiver<PMsg>, live: Arc<Live>)
                 }
                 PMsg::Ended { area, seq, at, gone } => {
                     crate::watchdog::dropped(&area, seq);
+                    crate::trace::note(&area, seq, "", crate::trace::Step::Dropped, crate::trace::GONE, 0);
                     if gone {
                         p.left.insert((area.clone(), seq));
                     }
@@ -850,6 +851,7 @@ fn present_loop(sink: Arc<dyn Sink>, rx: &mpsc::Receiver<PMsg>, live: Arc<Live>)
             match act {
                 Act::Show { area, seq } => {
                     crate::watchdog::shown(&area);
+                    crate::trace::note(&area, seq, "", crate::trace::Step::Shown, "", 0);
                     if let Some((mut ev, keep)) = events.remove(&(area.clone(), seq)) {
                         // (its lines in the places they came in: see LineSlots)
                         if keep {
@@ -2913,6 +2915,7 @@ impl Reader {
                         };
                         st.line_boxes = Some((text_box, game_box));
                         crate::watchdog::asked(&area.id, seq_counter);
+                        crate::trace::note(&area.id, seq_counter, &en, crate::trace::Step::Asked, "", 0);
                         let _ = jobs.send(Job { area: area.id.clone(), seq: seq_counter, en, phrases, icons, line_h, en_start, text_box, game_box, parts, context: None });
                     }
                 } else if !st.current.is_empty()
@@ -3593,6 +3596,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
         // aren't an area: each is translated once and kept, so never skip those.)
         if !later && job.area != MENU_TEXT && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() != Some(job.seq) {
             crate::watchdog::dropped(&job.area, job.seq);
+            crate::trace::note(&job.area, job.seq, &job.en, crate::trace::Step::Dropped, crate::trace::REPLACED, 0);
             if job.area != SCREEN_REASON {
                 later_q.push_back(job);
                 if later_q.len() > LATER {
@@ -3764,8 +3768,13 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             *shared.screen_reason.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = serde_json::to_value(&ev.segments).unwrap_or_default();
             crate::live::push(&shared, SCREEN_REASON, &ev.en, &ev.en_segments, &ev.segments, ev.at);
         }
-        if ev.error.is_some() {
+        if let Some(e) = &ev.error {
             crate::watchdog::dropped(&ev.area, seq);
+            if !later {
+                crate::trace::note(&ev.area, seq, &ev.en, crate::trace::Step::Dropped, &format!("{}: {}", crate::trace::FAILED, e.chars().take(120).collect::<String>()), 0);
+            }
+        } else if !later {
+            crate::trace::note(&ev.area, seq, &ev.en, crate::trace::Step::Answered, if ev.cached { "memory" } else { c.engine.as_str() }, t_translate.elapsed().as_millis() as u64);
         }
         if ev.area == SCREEN_REASON || ev.error.is_some() {
             sink.emit("translation", serde_json::to_value(&ev).unwrap_or_default()); // errors go straight to the log
