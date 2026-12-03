@@ -322,6 +322,12 @@ fn said_no(line: &str, out: &str) -> bool {
 
 /// `roomy`: a language model's answer, which may rightly spell out a few letters ("HDR": "النطاق الديناميكي
 /// العالي") — its notes and refusals are far longer still.
+/// One of the kept terms or glossary names isn't in the answer (see where it's used).
+fn dropped_mark(terms: &[String], glossed: &[String], out: &str) -> bool {
+    let out = out.replace(['\u{2066}', '\u{2069}'], "");
+    terms.iter().chain(glossed).any(|t| !t.trim().is_empty() && !out.contains(t.trim()))
+}
+
 fn made_up(line: &str, out: &str, roomy: bool) -> bool {
     let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
     letters(out) > 3 * letters(line) + if roomy { 30 } else { 12 }
@@ -726,6 +732,13 @@ impl Translator {
                     }
                 }
             }
+        }
+        // (a term or a name given to the translator under a mark — "[1]" for "GTA$", for "فايس سيتي" — that its answer
+        // left out: the line without its name or its price isn't the line. Not shown; asked again while it's up)
+        // (asked of the language models, which keep a mark when told to and do on a second asking; the small machine
+        // translators lose one now and then and asking again changes nothing)
+        if is_llm(&cfg.engine) && dropped_mark(&terms, &glossed, &segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect::<String>()) {
+            bail!("the translator left out a name or a term it was given, asked again");
         }
         let segs = polite(&cfg.target_lang, segs);
         // An answer in English instead (a model's note on a licence plate or a jumble of letters: "the
@@ -2096,6 +2109,11 @@ mod openai_tests {
         assert!(!super::said_no("I can't help you with that.", "لا أستطيع المساعدة في ذلك."));
         assert!(super::said_no("Head to the docks.", "يرجى تقديم النص المراد ترجمته."));
         assert!(!super::made_up("Go", "اذهب", false));
+        // a kept term or a glossary name the answer left out
+        assert!(super::dropped_mark(&["GTA$".into()], &[], "ادفع 500 للرجل"));
+        assert!(!super::dropped_mark(&["GTA$".into()], &["فايس سيتي".into()], "ادفع \u{2066}GTA$\u{2069}500 في فايس سيتي"));
+        assert!(super::dropped_mark(&[], &["فايس سيتي".into()], "ادفع 500 في المدينة"));
+        assert!(!super::dropped_mark(&[], &[], "أي شيء"));
         assert!(!super::made_up("HDR", "النطاق الديناميكي العالي", true));
         assert!(!super::made_up("J26 4B7", "طراز J26 4B7", false));
         assert!(!super::made_up("Hey! Eyes open!", "انتبهوا! افتحوا أعينكم!", false));
