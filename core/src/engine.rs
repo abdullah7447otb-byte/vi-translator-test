@@ -483,6 +483,59 @@ pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
         && crate::english::word_share(&plain) >= LEARN_WORDS
 }
 
+/// A spoken line read wrong in a way its translation shouldn't outlive: cut before its end ("I'm going to
+/// the" — a little word last and no full stop), or two speakers' lines run into one (a speaker's name and its
+/// colon past the start: "…get in the car. Jason: Wait"). Shown, not kept: kept, it answered for the whole
+/// line's near readings ever after.
+pub fn half_read(line: &str) -> bool {
+    let plain = strip_icon_tokens(line);
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let last = words.last().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).unwrap_or_default();
+    const CUT: [&str; 22] = ["the", "to", "a", "an", "of", "at", "in", "on", "with", "and", "your", "for", "from", "into", "or", "by", "my", "his", "her", "their", "our", "but"];
+    let open = !plain.trim_end().ends_with(['.', '!', '?', '…', '"', '\u{201d}', '-', '\u{2014}']);
+    if words.len() >= 2 && open && CUT.contains(&last.as_str()) {
+        return true;
+    }
+    // (the line's own speaker is its first one or two words; a third word on with a colon that names a speaker
+    // of the game is another line's)
+    words.iter().enumerate().skip(2).any(|(i, w)| {
+        let Some(name) = w.strip_suffix(':') else { return false };
+        let two = format!("{} {name}", words[i - 1].trim_matches(|c: char| !c.is_alphanumeric()));
+        name.chars().next().is_some_and(char::is_uppercase) && (speaker::is_known(name) || speaker::is_known(&two))
+    })
+}
+
+/// Spoken lines a machine translated into the memory in the last moments (the line, whether as a woman says it,
+/// when): one that a longer line beginning with it follows within `GREW_WITHIN` was the start of that line,
+/// read while the game was still drawing it, and is taken back out.
+static JUST_KEPT: Mutex<std::collections::VecDeque<(String, bool, Instant)>> = Mutex::new(std::collections::VecDeque::new());
+const GREW_WITHIN: Duration = Duration::from_millis(1000);
+
+fn just_kept(en: &str, fem: bool) {
+    let mut q = JUST_KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    q.push_back((en.to_string(), fem, Instant::now()));
+    while q.len() > 8 {
+        q.pop_front();
+    }
+}
+
+/// A new line has come: what was kept a moment ago that it begins with (and goes on from) is forgotten.
+fn forget_grown(memory: &Arc<Mutex<memory::Memory>>, en: &str, now: Instant) -> usize {
+    let new = SeenLines::words(en);
+    let mut q = JUST_KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut gone = 0;
+    q.retain(|(old, fem, at)| {
+        let w = SeenLines::words(old);
+        let grew = now.saturating_duration_since(*at) <= GREW_WITHIN && w.split(' ').count() >= 2 && new.len() >= w.len() + 2 && new.starts_with(&w);
+        if grew && memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner).forget(old, *fem) {
+            crate::vlog!("[memory] \"{old}\" was the start of \"{en}\": not kept");
+            gone += 1;
+        }
+        !grew
+    });
+    gone
+}
+
 /// Stacked lines in parts to translate (ocr::speaker_lines), one speaker's lines together: with the
 /// speakers' names on, a line with no name of its own is the named one's above it going on (a sentence
 /// ending a line split "I don't wanna go out like this, man, come on!" from "Just chill for a second,
@@ -3585,6 +3638,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 Ok(j) if j.area == MENU_TEXT => menu_q.push_back(j),
                 Ok(j) => {
                     seen_lines.note(&j.en);
+                    forget_grown(&memory, &j.en, Instant::now());
                     last_line = Instant::now();
                     lines_q.push_back(j)
                 }
@@ -3597,6 +3651,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 menu_q.push_back(j);
             } else {
                 seen_lines.note(&j.en);
+                forget_grown(&memory, &j.en, Instant::now());
                 last_line = Instant::now();
                 lines_q.push_back(j);
             }
@@ -4021,10 +4076,15 @@ fn translate_line(
         // (as the offline model's, which it is: shown at once the next time, and made again by Apple once Apple
         // answers — see `stale_line`)
         let fell_back = tr.take_fell_back();
-        if m.lang() == c.target_lang && translate::keeps_terms(en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
-            let book = phrasebook::find(&c.game(), &c.target_lang, en, icons).is_some();
+        let book = phrasebook::find(&c.game(), &c.target_lang, en, icons).is_some();
+        // (not a spoken line read cut or two lines in one: see `half_read`)
+        let whole = book || !tr.spoken() || !half_read(en);
+        if whole && m.lang() == c.target_lang && translate::keeps_terms(en, &segs.iter().map(|s| s.0.as_str()).collect::<String>()) {
             let source = if book { "phrasebook" } else if fell_back { "local" } else { c.engine.as_str() };
             m.put_as(en, segs, source, made_dialect(c), fem && !book);
+            if !book && tr.spoken() {
+                just_kept(en, fem);
+            }
         }
     }
     (result, hit)
@@ -4296,6 +4356,36 @@ mod stale_line_tests {
         let mut seen = SeenLines::default();
         for l in ["I'm going to the", "I'm going to the store.", "Jason: Wait, what", "Jason: Wait, what are you doing?", "No.", "No. Not again."] {
             seen.note(l);
+        }
+        // the three kinds of reading the report found kept for ever: none is kept
+        assert!(half_read("I'm going to the"), "cut before its end");
+        assert!(half_read("Jason: You need to get in the car. Lucia: Wait"), "two speakers' lines in one");
+        assert!(!half_read("Jason: I'm going to the store.") && !half_read("Lucia: What are you waiting for?") && !half_read("Where to?"));
+        assert!(!half_read("Note: this is it.") && !half_read("He said: no way, man."));
+        {
+            let dir = std::env::temp_dir().join(format!("vit-grown-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let memory = Arc::new(Mutex::new(memory::Memory::load(dir.clone(), "ar")));
+            let ar = |t: &str| vec![(t.to_string(), None)];
+            let t0 = Instant::now();
+            memory.lock().unwrap().put("You know what I think", &ar("تعرف وش أفكر"), "claude");
+            memory.lock().unwrap().put("Stay right here", &ar("خلك هنا"), "player");
+            just_kept("You know what I think", false);
+            just_kept("Stay right here", false);
+            assert_eq!(forget_grown(&memory, "Something else entirely.", t0), 0);
+            assert_eq!(forget_grown(&memory, "You know what I think about that, right?", t0 + Duration::from_millis(600)), 1, "replaced within a second by the longer line it began");
+            assert!(!memory.lock().unwrap().knows("You know what I think"));
+            assert_eq!(forget_grown(&memory, "Stay right here until I call you.", t0), 0, "the player's own line is never taken back");
+            assert!(memory.lock().unwrap().knows("Stay right here"));
+            // and it stays gone when the file is read again
+            let again = memory::Memory::load(dir.clone(), "ar");
+            assert!(!again.knows("You know what I think") && again.knows("Stay right here"));
+            // a line kept long ago is a line of its own
+            memory.lock().unwrap().put("I told you so", &ar("قلت لك"), "claude");
+            just_kept("I told you so", false);
+            assert_eq!(forget_grown(&memory, "I told you so many times.", Instant::now() + Duration::from_secs(3)), 0);
+            let _ = std::fs::remove_dir_all(&dir);
         }
         assert!(seen.grew_from("I'm going to the"));
         assert!(seen.grew_from("I'm going to the sto"));

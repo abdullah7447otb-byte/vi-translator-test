@@ -35,6 +35,9 @@ pub struct Entry {
     pub dialect: String,
 }
 
+/// The source written for a line taken back (`Memory::forget`).
+const GONE: &str = "gone";
+
 /// The end of the key of a line translated as said by a woman (see `put_as`): a word no line has.
 pub const FEM: &str = " \u{2640}";
 
@@ -416,6 +419,13 @@ impl Memory {
         let kind = format!("memory/{lang}");
         let mut map: HashMap<String, Entry> = HashMap::new();
         let add = |e: Entry, map: &mut HashMap<String, Entry>| {
+            // (a line taken back, see `forget`: gone unless a person's translation of it is there)
+            if e.source == GONE {
+                if map.get(&e.en).is_some_and(|old| !trusted(&old.source)) {
+                    map.remove(&e.en);
+                }
+                return;
+            }
             // later lines win unless a better source is already there
             let keep_old = map.get(&e.en).is_some_and(|old: &Entry| rank(&old.source) > rank(&e.source));
             if !keep_old {
@@ -702,6 +712,22 @@ impl Memory {
         let key = key_of(line);
         let e = (!key.is_empty()).then(|| self.map.get(&format!("{key}{FEM}"))).flatten()?;
         Some((fill(&e.ar, icons, phrases), e.source.clone()))
+    }
+
+    /// A machine's translation of this line taken back (it was half a line, read before the rest was drawn):
+    /// out of the memory now and when the file is read again. A person's translation stays. Whether one went.
+    pub fn forget(&mut self, line: &str, fem: bool) -> bool {
+        let mut key = key_of(line);
+        if fem {
+            key.push_str(FEM);
+        }
+        if key.is_empty() || !self.map.get(&key).is_some_and(|e| !trusted(&e.source) && e.source != "phrasebook") {
+            return false;
+        }
+        let gone = Entry { en: key.clone(), ar: String::new(), source: GONE.into(), dialect: String::new() };
+        append_sealed(&self.path, &format!("memory/{}", self.lang), [serde_json::to_string(&gone).unwrap_or_default()]);
+        self.remove(&key);
+        true
     }
 
     /// `put`, with the dialect the line was asked in and whether it was translated as said by a woman (kept
