@@ -349,6 +349,13 @@ pub fn signed(script: &str, sig: &str) -> bool {
     version_of(script) > 0 && crate::sign::verify(script.as_bytes(), sig.trim(), crate::sign::PUBLIC_KEY).is_ok()
 }
 
+/// Calls of a page's script that didn't finish (the time limit, an error in the script): their "nothing" is
+/// not an answer. The engine reads this before and after a check to tell "not there" from "not known".
+static CALLS_CUT: AtomicU64 = AtomicU64::new(0);
+pub fn calls_cut() -> u64 {
+    CALLS_CUT.load(Ordering::Relaxed)
+}
+
 impl Pages {
     /// The pages script for a game: the downloaded one if it's signed and newer than the app's own.
     pub fn for_game(game: &str, data_dir: &Path) -> Option<Pages> {
@@ -520,6 +527,7 @@ impl Pages {
                 if std::env::var_os("VI_TRANSLATOR_DEBUG").is_some() {
                     crate::vlog!("[pages] {id}.{func}: {e:#}");
                 }
+                CALLS_CUT.fetch_add(1, Ordering::Relaxed);
                 serde_json::Value::Null
             }
         }
@@ -1805,8 +1813,12 @@ mod tests {
         let p = Pages::load(r#"pages.add({ id: "loop", present(f) { for (;;) {} } });"#).expect("loads");
         let f = caption_frame();
         let t = Instant::now();
+        let cut = calls_cut();
         assert!(p.call("loop", "present", &f, None, &serde_json::Value::Null).is_null());
         assert!(t.elapsed().as_millis() < 2000, "stopped after {} ms", t.elapsed().as_millis());
+        // (and it is known to have been cut: its "nothing" is not "the page isn't there" — the engine keeps the
+        // page up; other tests' scripts may be cut meanwhile, so no exact count)
+        assert!(calls_cut() > cut, "a call stopped by its time limit is counted as cut");
         // and the engine still works afterwards
         assert!(p.call("loop", "nothing", &f, None, &serde_json::Value::Null).is_null());
     }

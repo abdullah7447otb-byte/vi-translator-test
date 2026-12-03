@@ -1649,14 +1649,23 @@ impl Reader {
                             // (not there on one frame — a blurred frame of the stream, a call of the script cut
                             // short by its time limit — is not gone: the whole menu's Arabic blinked out and was
                             // read again from nothing. Gone once it has been missing for a few frames' time.)
+                            // (a call of the page's script that was cut — its time limit, an error — found nothing because
+                            // it didn't finish: that says nothing of the page. Not known: kept, and not counted.)
+                            let cut_before = crate::pagescript::calls_cut();
                             let there = pause_present(&frame);
+                            let unknown = !there && crate::pagescript::calls_cut() != cut_before;
                             if there {
                                 title_missing_since = None;
+                                MENU_MISSES.store(0, std::sync::atomic::Ordering::Relaxed);
                             }
-                            if !there {
-                                if title_missing_since.get_or_insert_with(Instant::now).elapsed() >= Duration::from_millis(MENU_GRACE_MS) {
+                            if unknown {
+                                // (as it was)
+                            } else if !there {
+                                let misses = MENU_MISSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                                if menu_gone(misses, title_missing_since.get_or_insert_with(Instant::now).elapsed()) {
                                     hide_screen(&*ctx.sink, &ctx.live, &latest, &mut screen);
                                     title_missing_since = None;
+                                    MENU_MISSES.store(0, std::sync::atomic::Ordering::Relaxed);
                                 }
                             } else if let Some((_, sig, menu)) = known {
                                 let mut l = old.clone();
@@ -4511,6 +4520,12 @@ mod stale_line_tests {
         assert!(line_still_up("x", &l(&["Lucia: I'm driving.", "Jason: Fine, whatever."]), "y", &up), "a line came, a line went");
         assert!(!line_still_up("x", &l(&["03:12 remaining", "Wave 4"]), "y", &up), "other text altogether: no longer up");
         assert!(!line_still_up("03:11 remaining", &[], "Get in the car.", &[]) && line_still_up("Get in the car", &[], "Get in the car.", &[]));
+        // a menu up, then frames where it isn't found: one bad frame (or a second of them at 4 a second, each
+        // counted once) never hides it; three in a row over 300 ms do
+        let ms0 = Duration::from_millis;
+        assert!(!menu_gone(1, ms0(0)) && !menu_gone(1, ms0(900)), "one bad frame: no hide");
+        assert!(!menu_gone(3, ms0(50)), "three frames in 50 ms of a 60-a-second stream: not yet");
+        assert!(menu_gone(3, ms0(300)) && menu_gone(20, ms0(320)));
         // which translator a job goes to
         let ms = Duration::from_millis;
         assert!(to_side(true, true, None, true), "a menu's text: the second translator's, whatever it is doing");
@@ -4825,8 +4840,15 @@ fn localize_screen(l: &mut screens::ScreenLayout, cache: &dyn Fn(&str) -> Option
     missing
 }
 
-/// How long a followed menu may go unseen before it is taken down (see where it's used).
-const MENU_GRACE_MS: u64 = 120;
+/// A followed menu is taken down once it has gone unseen on three checks in a row and for this long: one bad
+/// frame of the stream, or two, is not the menu closing.
+const MENU_GRACE_MS: u64 = 300;
+const MENU_GRACE_MISSES: u32 = 3;
+static MENU_MISSES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn menu_gone(misses: u32, missing_for: Duration) -> bool {
+    misses >= MENU_GRACE_MISSES && missing_for >= Duration::from_millis(MENU_GRACE_MS)
+}
 
 /// The alongside page up now: its id, its `present` key when read, its layout, and when it was last read and
 /// last missed (see `alongside_pages`).
