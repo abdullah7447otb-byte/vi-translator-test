@@ -349,6 +349,22 @@ pub fn signed(script: &str, sig: &str) -> bool {
     version_of(script) > 0 && crate::sign::verify(script.as_bytes(), sig.trim(), crate::sign::PUBLIC_KEY).is_ok()
 }
 
+/// A layout for the script's "is it still the same page?": its boxes and words, without the pictures cut out of
+/// the game (icons, card pictures, patches — tens of kilobytes of text each, turned into a script value and back on
+/// every frame while a page was up). A picture's place keeps a short mark, so "has a picture" still reads true.
+pub fn without_pictures(mut v: serde_json::Value) -> serde_json::Value {
+    fn walk(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::String(s) if s.starts_with("data:") || s.len() > 1024 => *s = "data:".into(),
+            serde_json::Value::Array(a) => a.iter_mut().for_each(walk),
+            serde_json::Value::Object(o) => o.values_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    walk(&mut v);
+    v
+}
+
 /// Calls of a page's script that didn't finish (the time limit, an error in the script): their "nothing" is
 /// not an answer. The engine reads this before and after a check to tell "not there" from "not known".
 static CALLS_CUT: AtomicU64 = AtomicU64::new(0);
@@ -630,7 +646,7 @@ impl Pages {
 
     /// While the page is up: is it still the same page? None if the script doesn't say.
     pub fn same(&self, id: &str, frame: &FrameData, ocr: &Ocr, old: &ScreenLayout) -> Option<bool> {
-        self.call(id, "same", frame, Some(ocr), &serde_json::to_value(old).ok()?).as_bool()
+        self.call(id, "same", frame, Some(ocr), &without_pictures(serde_json::to_value(old).ok()?)).as_bool()
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -1806,6 +1822,20 @@ mod tests {
         o.more.insert("tab_a".into(), true);
         p.set_switches(&o);
         assert_eq!(p.call("m", "present", &f, None, &serde_json::Value::Null), serde_json::json!(1), "tab_a on");
+    }
+
+    #[test]
+    fn the_same_page_check_gets_the_layout_without_its_pictures() {
+        let pic = format!("data:image/png;base64,{}", "A".repeat(40_000));
+        let full = serde_json::json!({ "id": "gta6_pause", "menu": [{ "en": "Map", "ar": "الخريطة", "rect": { "x": 0.1, "y": 0.2, "w": 0.1, "h": 0.05 }, "icons": [pic.clone()], "patch": pic.clone() }],
+            "cards": [{ "title_en": "HOW DO I LOOK?", "pic": pic.clone(), "sub": [{ "en": "Top", "icon": pic }] }] });
+        let light = without_pictures(full.clone());
+        let (a, b) = (full.to_string().len(), light.to_string().len());
+        assert!(a > 150_000 && b < 600, "{a} bytes before, {b} after");
+        assert_eq!(light["menu"][0]["en"], "Map");
+        assert_eq!(light["menu"][0]["rect"]["w"], 0.1);
+        assert_eq!(light["cards"][0]["pic"], "data:", "a picture's place still reads as one");
+        assert_eq!(light["cards"][0]["title_en"], "HOW DO I LOOK?");
     }
 
     #[test]

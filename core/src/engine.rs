@@ -1912,7 +1912,7 @@ impl Reader {
                         }
                         m.get(k, &[], &[]).map(|(segs, _)| segs.iter().map(|s| s.0.as_str()).collect::<String>().trim().to_string()).filter(|a| !a.is_empty() && translate::keeps_terms(k, a))
                     };
-                    let look = |k: &str| cache.map.get(k).cloned().or_else(|| remembered(k)).or_else(|| cache.map.iter().find(|(have, _)| same_text_read(have, k)).map(|(_, ar)| ar.clone()));
+                    let look = |k: &str| cache.map.get(k).cloned().or_else(|| remembered(k)).or_else(|| cache.near_by(k, 4, same_text_read));
                     screen_missing = localize_screen(layout, &look, &mut ask);
                     // (the mission cards where the settings put them: in their place, or a copy beside)
                     for card in &mut layout.cards {

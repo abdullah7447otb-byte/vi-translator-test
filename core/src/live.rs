@@ -51,6 +51,14 @@ impl MenuCache {
             .and_then(|k| self.map.get(k).cloned())
     }
 
+    /// The translation of a text `same` takes for `en`, among the texts whose length is within `spread` letters
+    /// of it: the few that could be it, not every text the cache holds (4,000 of them, asked for each text of
+    /// a page on every frame).
+    pub fn near_by(&self, en: &str, spread: usize, same: impl Fn(&str, &str) -> bool) -> Option<String> {
+        let n = en.chars().count();
+        (n.saturating_sub(spread)..=n + spread).filter_map(|len| self.by_len.get(&len)).flat_map(|v| v.iter()).find(|k| same(k, en)).and_then(|k| self.map.get(k).cloned())
+    }
+
     pub fn clear(&mut self) {
         self.map.clear();
         self.order.clear();
@@ -217,6 +225,24 @@ pub fn overlay_state(cfg: &Mutex<crate::config::Config>, live: &Live) -> serde_j
 
 #[cfg(test)]
 mod tests {
+    /// A near text is looked for among the texts about as long, not through the whole cache.
+    #[test]
+    fn a_near_text_is_looked_for_among_the_few_as_long() {
+        let mut c = super::MenuCache::default();
+        for i in 0..4000 {
+            c.insert(format!("{} {}", "word ".repeat(i % 60), i), format!("ar{i}"));
+        }
+        c.insert("Bring the stash of pills to the marina.".into(), "الحبوب".into());
+        let asked = std::cell::Cell::new(0usize);
+        let same = |have: &str, k: &str| {
+            asked.set(asked.get() + 1);
+            have.trim_end_matches('.') == k.trim_end_matches('.')
+        };
+        assert_eq!(c.near_by("Bring the stash of pills to the marina", 4, same).as_deref(), Some("الحبوب"));
+        assert!(asked.get() < 400, "{} texts compared for one lookup in a cache of 4001 (it was all of them)", asked.get());
+        assert_eq!(c.near_by("A text nothing is near", 4, |_, _| false), None);
+    }
+
     #[test]
     fn the_menu_cache_finds_ocr_spellings_and_keeps_the_newest() {
         let mut c = MenuCache::default();
