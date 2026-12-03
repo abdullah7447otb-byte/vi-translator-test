@@ -168,6 +168,10 @@ jobs:
           python3 tools/fit_over_test.py webkit
           # (the phone's chat with more messages than its screen holds: whole bubbles, the newest there, a mark for the older)
           python3 tools/phone_fit_test.py webkit
+          # (the game's pages drawn by the app's own drawing code, one of each kind, in place and beside, every text
+          # measured: made-up pages — the player's own pictures are replayed by hand, they never come here)
+          python3 tools/pages_synth.py "$RUNNER_TEMP/synth-pages"
+          python3 tools/pages_fit.py "$RUNNER_TEMP/synth-pages" webkit
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'macos'
