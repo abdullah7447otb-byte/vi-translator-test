@@ -75,7 +75,15 @@ fn plain(t: &str) -> String {
 pub fn whole_line(setting: &str, line: &str) -> Option<String> {
     let want = plain(line);
     static L: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
-    entries(setting).into_iter().chain(L.get_or_init(|| parse_tsv(LINES)).iter().cloned()).find(|(en, _)| plain(en) == want).map(|(_, ar)| ar)
+    // (the player's own lines first, as they are)
+    if let Some((_, ar)) = entries(setting).into_iter().find(|(en, _)| plain(en) == want) {
+        return Some(ar);
+    }
+    // The built-in ones are the game's own labels — a map legend's "Safe", "Club", "Magazine", a splash's
+    // "WASTED" — which carry no full stop. One word said in a dialogue does ("Safe.", "Call!", "Club?"): that is
+    // a sentence for the translator, not the legend's word ("Safe." came out as «خزنة»).
+    let said = line.trim().ends_with(['.', '!', '?']) && want.split_whitespace().count() == 1;
+    L.get_or_init(|| parse_tsv(LINES)).iter().find(|(en, _)| plain(en) == want && !(said && !en.trim().ends_with(['.', '!', '?']))).map(|(_, ar)| ar.clone())
 }
 
 /// `line` with each glossary name in it (a whole word or words, any case) as "[n]", numbered after
@@ -254,11 +262,24 @@ mod tests {
         assert_eq!(protect("", "Take it to the Gas Station", 0).1.len(), 0);
     }
 
+    thread_local! {
+        /// a one-word built-in line without a mark at its end, if the file has one
+        static L_FIRST_WORD: Option<String> = parse_tsv(LINES).into_iter().map(|(en, _)| en).find(|en| en.split_whitespace().count() == 1 && !en.ends_with(['.', '!', '?']));
+    }
+
     #[test]
     fn whole_lines_and_names() {
         assert_eq!(whole_line("", "WASTED").as_deref(), Some("مُتّ"));
         assert_eq!(whole_line("", "Mission Passed").as_deref(), Some("نجحت المهمة"));
         assert_eq!(whole_line("", "Mission"), None);
+        // (a label's word said in a dialogue is a sentence, not the label)
+        let label = L_FIRST_WORD.with(|w| w.clone());
+        if let Some(word) = label {
+            assert!(whole_line("", &word).is_some());
+            assert_eq!(whole_line("", &format!("{word}.")), None);
+            assert_eq!(whole_line("", &format!("{word}!")), None);
+        }
+        assert_eq!(whole_line("", "Mission Passed.").as_deref(), Some("نجحت المهمة"));
         let (line, ar) = protect("", "Buy body armor at Ammu-Nation.", 0);
         assert_eq!(line, "Buy body armor at [1].");
         assert_eq!(ar, vec!["أمو-نيشن"]);

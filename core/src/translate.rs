@@ -303,6 +303,16 @@ fn english_leak(line: &str, out: &str, native: &str) -> bool {
 
 /// True when a translation has far more letters than the line (3× and 12 more): made up, not translated.
 /// A translation runs about as long as its English, give or take; names kept as they are count alike.
+/// An answer that is the model speaking for itself, not the line's translation.
+fn said_no(out: &str) -> bool {
+    const NOTES: &[&str] = &[
+        "لا أستطيع ترجمة", "لا يمكنني ترجمة", "لا استطيع ترجمة", "لا أستطيع المساعدة", "لا يمكنني المساعدة", "لا يمكن ترجمة", "كنموذج لغوي", "كمساعد ذكاء", "بصفتي مساعد",
+        "هذا النص غير", "النص غير واضح", "لا يوجد نص", "يرجى تقديم", "الرجاء تقديم", "إليك الترجمة", "اليك الترجمة", "الترجمة هي",
+        // (not "الترجمة:" alone: a settings row may well be just that)
+    ];
+    NOTES.iter().any(|n| out.contains(n))
+}
+
 fn made_up(line: &str, out: &str) -> bool {
     let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
     letters(out) > 3 * letters(line) + 12
@@ -632,8 +642,14 @@ impl Translator {
         }
         // The offline model makes up a whole sentence for a few stray letters (a licence plate's edge
         // read as "I.JGO" -> a heading about an anti-corruption expert group): far longer than the line.
-        if cfg.engine == "local" && made_up(line, &out) {
+        // (every translator: a language model's note on why it won't translate a line is far longer than it too)
+        if made_up(line, &out) {
             bail!("the translation is far longer than the line, not shown: {out}");
+        }
+        // A model's refusal or note in the target language itself ("لا أستطيع ترجمة هذا السطر") passes the English
+        // test: never drawn over the game, nor kept in the memory as the line's translation.
+        if said_no(&out) {
+            bail!("the answer is a note, not a translation, not shown: {out}");
         }
         // A crude or offensive word the English doesn't call for (a misread "Respray" -> "سحاقيات"): never
         // drawn over the game.
@@ -1047,6 +1063,10 @@ impl Translator {
             / 1e6;
         if v["stop_reason"] == "refusal" {
             return Ok(Vec::new());
+        }
+        // (an answer cut short by the limit is half a line: asked again rather than shown and remembered)
+        if v["stop_reason"] == "max_tokens" {
+            bail!("the answer was cut short, not shown");
         }
         let ar: String = v["content"]
             .as_array()
@@ -1912,6 +1932,8 @@ mod openai_tests {
     #[test]
     fn a_whole_sentence_for_a_few_letters_is_made_up() {
         assert!(super::made_up("I.JGO", "أولاً - فريق الخبراء المشترك بين الوكالات المعني بمكافحة الفساد"));
+        assert!(super::said_no("عذرًا، لا أستطيع ترجمة هذا السطر.") && super::said_no("إليك الترجمة: اذهب إلى السجن") && !super::said_no("الترجمة:"));
+        assert!(!super::said_no("لا أستطيع الانتظار أكثر!") && !super::said_no("اذهب إلى السجن."));
         assert!(!super::made_up("Go", "اذهب"));
         assert!(!super::made_up("J26 4B7", "طراز J26 4B7"));
         assert!(!super::made_up("Hey! Eyes open!", "انتبهوا! افتحوا أعينكم!"));
