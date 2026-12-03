@@ -10,6 +10,10 @@ use vi_translator_core as core;
 use core::engine::{self, AreaRead, Input};
 use core::ocr::{Crop, Word};
 
+static THRICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// One engine at a time in this process: its translators share state.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 /// LibreTranslate's protocol: a request whose text has "FIRST" in it is never answered in time; the others in 100 ms.
 fn translator() -> u16 {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -49,6 +53,15 @@ fn translator() -> u16 {
                             _ => vec![],
                         };
                         std::thread::sleep(if qs.iter().any(|q| q.contains("FIRST")) { Duration::from_secs(30) } else { Duration::from_millis(100) });
+                        // (a line with "THRICE" in it: refused three times, answered the fourth)
+                        if qs.iter().any(|q| q.contains("THRICE")) && THRICE.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
+                            let out = "{\"error\":\"on purpose\"}";
+                            let resp = format!("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
+                            if s.write_all(resp.as_bytes()).is_err() {
+                                return;
+                            }
+                            continue;
+                        }
                         let tr: Vec<String> = qs.iter().map(|q| format!("ترجمة {}", q.split_whitespace().count())).collect();
                         if body["q"].is_array() { serde_json::json!({ "translatedText": tr }) } else { serde_json::json!({ "translatedText": tr.first().cloned().unwrap_or_default() }) }.to_string()
                     };
@@ -103,6 +116,7 @@ fn area_read(area: &core::config::Area, fw: u32, fh: u32, text: &str) -> AreaRea
 
 #[test]
 fn a_request_that_hangs_does_not_hold_the_next_line() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut cfg = core::config::Config::default();
     cfg.target_lang = "ar".into();
     cfg.engine_auto = false;
@@ -147,5 +161,46 @@ fn a_request_that_hangs_does_not_hold_the_next_line() {
     let took = t.saturating_duration_since(on);
     println!("the line after a hung request: its Arabic {} ms after its English", took.as_millis());
     assert!(took <= Duration::from_secs(2), "the line after a hung request took {} ms: {all:?}", took.as_millis());
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// A line whose translator fails three times running, and that is still on screen, is asked again until it has
+/// its Arabic: after its three first tries it was left without one for the rest of its stay.
+#[test]
+fn a_line_still_up_is_asked_again_after_three_failures() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut cfg = core::config::Config::default();
+    cfg.target_lang = "ar".into();
+    cfg.engine_auto = false;
+    cfg.engine = "libre".into();
+    cfg.libre_url = format!("http://127.0.0.1:{}", translator());
+    let tmp = std::env::temp_dir().join(format!("barqawi-thrice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    let sink = Arc::new(Capture(Mutex::new(Vec::new())));
+    let ctx = engine::Context {
+        cfg: Arc::new(Mutex::new(cfg.clone())),
+        live: Arc::new(core::live::Live::default()),
+        memory: Arc::new(Mutex::new(core::memory::Memory::load(tmp.clone(), "ar"))),
+        sink: sink.clone(),
+        paths: core::sync::Paths { data: tmp.clone(), db: tmp.clone(), config: tmp.join("config.json") },
+    };
+    let area = cfg.areas.iter().find(|a| a.id == "subtitles").expect("a subtitles area").clone();
+    let (fw, fh) = (1920u32, 1080u32);
+    let mut reader = engine::start(ctx.clone());
+    let line = "Jason: They refused me THRICE before they said yes.";
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(6000) {
+        let mut reads = HashMap::new();
+        reads.insert("subtitles".to_string(), area_read(&area, fw, fh, line));
+        let w = reader.step(Input::Areas { w: fw, h: fh, reads });
+        std::thread::sleep(w.clamp(Duration::from_millis(8), Duration::from_millis(40)));
+    }
+    let ev = sink.0.lock().unwrap();
+    let all: Vec<String> = ev.iter().filter(|(_, n, _)| n == "translation").map(|(t, _, v)| format!("{} ms: {} / {}", t.duration_since(start).as_millis(), v["en"], v["error"])).collect();
+    let shown = ev.iter().find(|(_, name, v)| name == "translation" && v["area"] == "subtitles" && v["error"].is_null() && v["segments"].as_array().is_some_and(|s| !s.is_empty()));
+    let (t, _, _) = shown.unwrap_or_else(|| panic!("six seconds on screen and never its Arabic: {all:?}"));
+    println!("refused three times: its Arabic {} ms after it came up", t.duration_since(start).as_millis());
+    assert!(t.duration_since(start) <= Duration::from_millis(4500), "{all:?}");
     let _ = std::fs::remove_dir_all(&tmp);
 }

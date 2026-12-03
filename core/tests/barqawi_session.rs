@@ -298,7 +298,12 @@ pub fn run(o: Opts) -> Stats {
             }
         }
         if cur.is_none() && now >= gap_until {
-            let text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else if o.area == "subtitles" { make_line(&mut r, k) } else { make_instruction(&mut r) };
+            let mut text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else if o.area == "subtitles" { make_line(&mut r, k) } else { make_instruction(&mut r) };
+            // (an instruction is not followed by the very same instruction a moment later: to the engine — rightly —
+            // that is one line that blinked, its Arabic left up, and this timeline would count the second "never shown")
+            if o.area != "subtitles" && lines.last().is_some_and(|l| l.text == text) {
+                text = make_instruction(&mut r);
+            }
             k += 1;
             pool.push(text.clone());
             lines.push(Line { text, on: now, off: now, shown_at: vec![], cleared_at: vec![], errors: 0 });
@@ -333,6 +338,11 @@ pub fn run(o: Opts) -> Stats {
     }
     if let Some(i) = cur {
         lines[i].off = Instant::now();
+        // (the session's last line, cut off by the session's own end before it had been up as long as the game
+        // leaves one: not a line to judge)
+        if lines[i].off.duration_since(lines[i].on) < Duration::from_millis(o.min_up_ms) {
+            lines.pop();
+        }
     }
     // (let the last line clear)
     let end_feed = Instant::now();
@@ -584,7 +594,7 @@ fn a_session_with_a_translator_that_fails_three_times_in_ten() {
 /// has, taken once they have held — each gets its Arabic while it is up, none blinks, none shows another's.
 #[test]
 fn a_session_of_instructions() {
-    let opts = || Opts { frames: 1800, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "instructions".into(), area: "instructions", min_up_ms: 3000 };
+    let opts = || Opts { frames: 2600, delay_ms: 300, fail_pct: 10, empty_pct: 5, noise_pct: 5, dropout_pct: 2, repeat_pct: 15, label: "instructions".into(), area: "instructions", min_up_ms: 3000 };
     let first = faults(&run(opts()));
     if first.is_empty() {
         return;

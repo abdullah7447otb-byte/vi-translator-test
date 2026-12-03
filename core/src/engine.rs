@@ -3961,7 +3961,10 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             // while its line is still the one up: it was asked once, and the line stayed without its
             // translation for as long as it was on screen)
             let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
-            for wait in [200u64, 700] {
+            // (and again every second and a half for as long as it stays up: a line on screen for four seconds whose
+            // three first tries all failed was left without its Arabic for the rest of its stay. A newer line ends
+            // this — `still` — and meanwhile goes to the second translator, see `JobsTx`)
+            for wait in [200u64, 700, 1500, 1500, 1500] {
                 let still = !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq);
                 // (only what another try can cure: an answer that says no for good — no key, the quota
                 // spent, the pack not installed — is not asked three times for every line)
@@ -3973,6 +3976,10 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(wait));
+                // (a newer line came during the wait: this one is not asked for again)
+                if !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() != Some(job.seq) {
+                    break;
+                }
                 crate::vlog!("[translate] asked again after an error: {}", r.0.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default());
                 r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
             }
