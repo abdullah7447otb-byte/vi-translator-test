@@ -298,12 +298,7 @@ pub fn run(o: Opts) -> Stats {
             }
         }
         if cur.is_none() && now >= gap_until {
-            let mut text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else if o.area == "subtitles" { make_line(&mut r, k) } else { make_instruction(&mut r) };
-            // (an instruction is not followed by the very same instruction a moment later: to the engine — rightly —
-            // that is one line that blinked, its Arabic left up, and this timeline would count the second "never shown")
-            if o.area != "subtitles" && lines.last().is_some_and(|l| l.text == text) {
-                text = make_instruction(&mut r);
-            }
+            let text = if !pool.is_empty() && r.chance(o.repeat_pct) { r.pick(&pool).clone() } else if o.area == "subtitles" { make_line(&mut r, k) } else { make_instruction(&mut r) };
             k += 1;
             pool.push(text.clone());
             lines.push(Line { text, on: now, off: now, shown_at: vec![], cleared_at: vec![], errors: 0 });
@@ -420,7 +415,11 @@ pub fn run(o: Opts) -> Stats {
                 None => l.cleared_at.push(*t),
             }
         }
-        let _ = state_at_on;
+        // (the same line back after a short gap, its translation never taken down in between: it is up from the
+        // moment the line is — the engine, rightly, sends nothing new. Taken down in between, it must be shown again)
+        if l.shown_at.is_empty() && state_at_on == Some(true) && l.cleared_at.iter().all(|t| *t >= l.off) {
+            l.shown_at.push(l.on);
+        }
         let dur = (l.off - l.on).as_secs_f64() * 1000.0;
         on_ms += dur;
         // covered time: from each show to the next clear (or the line's end)

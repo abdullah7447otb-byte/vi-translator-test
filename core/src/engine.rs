@@ -1328,6 +1328,27 @@ pub struct JobsTx {
 
 /// Whether the second translator is used (set by the first from the settings), when the first began the
 /// request it is on (ms since `T0`; 0: none), and whether the second is on one.
+/// When each area's text was last read on screen (`ms_now`): a translation that keeps failing is asked for again
+/// only while its line is still being read — whichever way it went (gone, no picture, the area off, the reader
+/// stopped), the reads stop. See the translator's loop.
+static LINE_SEEN: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+fn line_seen(area: &str) {
+    LINE_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(area.to_string(), ms_now());
+}
+fn line_seen_lately(area: &str) -> bool {
+    let at = LINE_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(area).copied());
+    at.is_some_and(|at| ms_now().saturating_sub(at) < 1000)
+}
+/// Jobs put on the first translator's queue, and jobs it has taken off it: more sent than taken is a line waiting
+/// behind the one in hand.
+static LINES_SENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static LINES_TAKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Whether a failed answer is worth asking for again for as long as its line is up: the network or the service for
+/// a moment — not an answer that will be the same every time (not in the memory, no model, a bad request).
+fn worth_asking_on(err: &str) -> bool {
+    let m = err.to_lowercase();
+    ["500", "502", "503", "504", "timed out", "timeout", "connection", "network", "dns", "reset", "unreachable", "temporar", "overloaded", "busy", "broken pipe", "eof"].iter().any(|w| m.contains(w))
+}
 static SIDE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static LINES_BUSY_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static SIDE_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1351,6 +1372,7 @@ impl JobsTx {
         if to_side(j.area == MENU_TEXT || j.area == SCREEN_REASON, SIDE_ON.load(Relaxed), busy_for, SIDE_BUSY.load(Relaxed)) {
             self.side.send(j)
         } else {
+            LINES_SENT.fetch_add(1, Relaxed);
             self.lines.send(j)
         }
     }
@@ -2881,6 +2903,7 @@ impl Reader {
                 if !text.is_empty() {
                     let seen_before = st.last_seen;
                     st.last_seen = Some(now);
+                    line_seen(&area.id);
                     // The line on screen read again; or other text read in its place for as long as it takes
                     // the English to count as gone: it's gone (an instruction replaced by the next, which
                     // isn't translated yet: the old translation went on showing over it).
@@ -3157,6 +3180,7 @@ impl Reader {
                         let game_box = if area.needs_box { help_box.map(to_frame).or(game_box) } else { game_box };
                         seq_counter += 1;
                         latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(area.id.clone(), seq_counter);
+                        line_seen(&area.id);
                         // the previous English line ended when this one appeared
                         let en_start = if recolor { st.current_start.unwrap_or(now) } else { st.candidate_since.unwrap_or(now) };
                         // (stacked lines: the block up isn't over, a line joined or left it; the new block's
@@ -3845,6 +3869,9 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             } else {
                 jobs.try_recv().map_err(|e| e == mpsc::TryRecvError::Disconnected)
             };
+            if got.is_ok() && !side {
+                LINES_TAKEN.fetch_add(1, Relaxed);
+            }
             match got {
                 Ok(j) if j.area == MENU_TEXT => menu_q.push_back(j),
                 Ok(j) => {
@@ -3858,6 +3885,9 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             }
         }
         for j in jobs.try_iter() {
+            if !side {
+                LINES_TAKEN.fetch_add(1, Relaxed);
+            }
             if j.area == MENU_TEXT {
                 menu_q.push_back(j);
             } else {
@@ -3961,23 +3991,40 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             // while its line is still the one up: it was asked once, and the line stayed without its
             // translation for as long as it was on screen)
             let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
-            // (and again every second and a half for as long as it stays up: a line on screen for four seconds whose
-            // three first tries all failed was left without its Arabic for the rest of its stay. A newer line ends
-            // this — `still` — and meanwhile goes to the second translator, see `JobsTx`)
-            for wait in [200u64, 700, 1500, 1500, 1500] {
-                let still = !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq);
+            // (and then every second and a half for as long as the line is still being read on screen — a minute
+            // at the most: a line up for four seconds whose three first tries all failed was left without its
+            // Arabic for the rest of its stay. Only for an error that passes — `worth_asking_on` — and only while no
+            // other line waits behind this one: a newer line of the area ends it, a line of another area too)
+            let mut told = false;
+            for wait in [200u64, 700].into_iter().chain(std::iter::repeat(1500).take(40)) {
+                let long = wait == 1500;
+                let up = || {
+                    !later
+                        && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq)
+                        && (!long || (line_seen_lately(&job.area) && (side || LINES_SENT.load(Relaxed) == LINES_TAKEN.load(Relaxed))))
+                };
                 // (only what another try can cure: an answer that says no for good — no key, the quota
                 // spent, the pack not installed — is not asked three times for every line)
                 let passing = r.0.as_ref().err().is_some_and(|e| {
                     let m = format!("{e:#}").to_lowercase();
                     !["401", "403", "429", "quota", "api key", "not downloaded", "isn't downloaded", "not installed", "english", "longer than", "a note", "cut short", "in time"].iter().any(|w| m.contains(w))
+                        && (!long || (job.area != SCREEN_REASON && lines_q.is_empty() && crate::translate::over_network(&c.engine) && worth_asking_on(&m)))
                 });
-                if r.0.is_ok() || !still || !passing {
+                if r.0.is_ok() || !up() || !passing {
                     break;
                 }
-                std::thread::sleep(Duration::from_millis(wait));
-                // (a newer line came during the wait: this one is not asked for again)
-                if !later && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() != Some(job.seq) {
+                // (the player is told why after the two quick tries, as before — not only once the line has gone)
+                if long && !told {
+                    told = true;
+                    let e = r.0.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default();
+                    sink.emit("translation", serde_json::json!({ "area": job.area, "en": job.en, "en_segments": [], "segments": [], "stats": tr.stats(&c), "error": e, "cached": false, "at": unix_ms(Instant::now()), "slots": [], "slot_run": 0 }));
+                }
+                // (in short sleeps: a line that goes during the wait isn't held on to)
+                let until = Instant::now() + Duration::from_millis(wait);
+                while Instant::now() < until && up() {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                if !up() {
                     break;
                 }
                 crate::vlog!("[translate] asked again after an error: {}", r.0.as_ref().err().map(|e| format!("{e:#}")).unwrap_or_default());
@@ -4585,6 +4632,12 @@ mod size_lock_tests {
 #[cfg(test)]
 mod stale_line_tests {
     use super::*;
+
+    #[test]
+    fn only_a_passing_error_is_asked_for_as_long_as_the_line_is_up() {
+        assert!(worth_asking_on("HTTP 500 Internal Server Error: {}") && worth_asking_on("error sending request: connection refused") && worth_asking_on("operation timed out"));
+        assert!(!worth_asking_on("Not in the translation memory") && !worth_asking_on("no offline translator in this build") && !worth_asking_on("HTTP 400 Bad Request"));
+    }
 
     #[test]
     fn half_a_line_read_before_the_rest_isnt_kept() {

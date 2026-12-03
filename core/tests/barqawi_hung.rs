@@ -10,6 +10,8 @@ use vi_translator_core as core;
 use core::engine::{self, AreaRead, Input};
 use core::ocr::{Crop, Word};
 
+static SIX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static NEVER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static THRICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// One engine at a time in this process: its translators share state.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -53,6 +55,20 @@ fn translator() -> u16 {
                             _ => vec![],
                         };
                         std::thread::sleep(if qs.iter().any(|q| q.contains("FIRST")) { Duration::from_secs(30) } else { Duration::from_millis(100) });
+                        // (a line with "SIXFOLD" in it: refused six times; one with "NEVER": always, and counted)
+                        let six = qs.iter().any(|q| q.contains("SIXFOLD")) && SIX.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 6;
+                        let never = qs.iter().any(|q| q.contains("NEVER"));
+                        if never {
+                            NEVER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        if six || never {
+                            let out = "{\"error\":\"on purpose\"}";
+                            let resp = format!("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{out}", out.len());
+                            if s.write_all(resp.as_bytes()).is_err() {
+                                return;
+                            }
+                            continue;
+                        }
                         // (a line with "THRICE" in it: refused three times, answered the fourth)
                         if qs.iter().any(|q| q.contains("THRICE")) && THRICE.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
                             let out = "{\"error\":\"on purpose\"}";
@@ -202,5 +218,35 @@ fn a_line_still_up_is_asked_again_after_three_failures() {
     let (t, _, _) = shown.unwrap_or_else(|| panic!("six seconds on screen and never its Arabic: {all:?}"));
     println!("refused three times: its Arabic {} ms after it came up", t.duration_since(start).as_millis());
     assert!(t.duration_since(start) <= Duration::from_millis(4500), "{all:?}");
+    drop(ev);
+    // (and a line refused six times: asked for as long as it is up, not three or six times only)
+    let feed = |reader: &mut engine::Reader, line: &str, ms: u64| {
+        let from = Instant::now();
+        while from.elapsed() < Duration::from_millis(ms) {
+            let mut reads = HashMap::new();
+            reads.insert("subtitles".to_string(), area_read(&area, fw, fh, line));
+            let w = reader.step(Input::Areas { w: fw, h: fh, reads });
+            std::thread::sleep(w.clamp(Duration::from_millis(8), Duration::from_millis(40)));
+        }
+    };
+    feed(&mut reader, "", 1200);
+    let six = "Lucia: A SIXFOLD refusal and still they said yes.";
+    let from = Instant::now();
+    feed(&mut reader, six, 12000);
+    {
+        let ev = sink.0.lock().unwrap();
+        let t = ev.iter().find(|(_, name, v)| name == "translation" && v["error"].is_null() && v["en"].as_str().is_some_and(|e| e.contains("SIXFOLD")) && v["segments"].as_array().is_some_and(|s| !s.is_empty())).map(|(t, _, _)| t.duration_since(from));
+        println!("refused six times: its Arabic {:?} after it came up", t);
+        assert!(t.is_some_and(|t| t <= Duration::from_millis(11000)), "twelve seconds up, refused six times, and no Arabic");
+    }
+    // (a line that is always refused is asked for while it is up, and no more once it has gone)
+    feed(&mut reader, "", 1200);
+    feed(&mut reader, "Cal: They will NEVER say yes to this one.", 2500);
+    feed(&mut reader, "", 1500);
+    let asked = NEVER.load(std::sync::atomic::Ordering::Relaxed);
+    feed(&mut reader, "", 5000);
+    let after = NEVER.load(std::sync::atomic::Ordering::Relaxed);
+    println!("always refused: asked {asked} times while up, {} more after it went", after - asked);
+    assert!(asked >= 3 && after == asked, "asked {asked} times, then {} more after the line had gone", after - asked);
     let _ = std::fs::remove_dir_all(&tmp);
 }
