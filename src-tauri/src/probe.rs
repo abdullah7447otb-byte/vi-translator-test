@@ -125,6 +125,11 @@ pub fn ocr_boxes(picture: &str, boxes: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// This process's resident memory, in MB (None where it can't be told).
+pub fn rss_mb() -> Option<u64> {
+    rss_kb().map(|k| k / 1024)
+}
+
 /// This process's resident memory, in kB (None where it can't be told).
 fn rss_kb() -> Option<u64> {
     #[cfg(target_os = "linux")]

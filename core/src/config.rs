@@ -495,6 +495,10 @@ pub struct Config {
     /// The same, for Barqawi's own steps (see `move_to_new_defaults`). A file from before it reads 0.
     #[serde(default)]
     pub barqawi_version: u32,
+    /// What Barqawi 2.0 changed to its best settings when this file first met it, each with the value it had
+    /// (`{ "cards_in_place": false }`): the window says so once and can put them back. Empty: nothing to say.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub barqawi_before: serde_json::Map<String, serde_json::Value>,
     /// Set by `load` when it moved a setting to a new default: the caller saves the file.
     #[serde(skip)]
     pub defaults_moved: bool,
@@ -1087,7 +1091,7 @@ impl Default for Config {
             shared_memory: false,
             phone_display: "panel".into(),
             phone_look: "glass".into(),
-            cards_in_place: false,
+            cards_in_place: true,
             check_mode: false,
             picture: serde_json::Value::Null,
             stream_stats: false,
@@ -1118,6 +1122,7 @@ impl Default for Config {
             phone: false,
             defaults_version: DEFAULTS_VERSION,
             barqawi_version: BARQAWI_VERSION,
+            barqawi_before: serde_json::Map::new(),
             defaults_moved: false,
             profiles: Vec::new(),
             builtins: BUILTINS.iter().filter_map(|id| builtin_profile(id)).collect(),
@@ -1143,7 +1148,7 @@ impl Default for Config {
 /// choppy next to the card's own app).
 pub const DEFAULTS_VERSION: u32 = 9;
 /// Barqawi's own count of such steps (1: the timing of 1.7.2).
-pub const BARQAWI_VERSION: u32 = 1;
+pub const BARQAWI_VERSION: u32 = 2;
 
 /// The app's timing (Source → Timing): frames captured and shown per second, how often the areas are
 /// read, the wait for text to settle, and when the English counts as gone (ms). Fast enough for GTA
@@ -1336,6 +1341,24 @@ impl Config {
             }
             if self.game() == "gta6" {
                 moved |= back(&mut self.areas);
+            }
+        }
+        if self.barqawi_version < 2 && !self.phone {
+            // Barqawi 2.0, once: the settings a player on a Mac with a PS5 is best served by, in place of
+            // the ones the file was left with — each change noted with its old value (`barqawi_before`), so the
+            // window can say what changed and put it back.
+            // (the mission cards and the corner buttons in the game's own place, the Arabic instead of the
+            // English: what the player asked for; "a copy beside" stays a choice)
+            if !self.cards_in_place {
+                self.barqawi_before.insert("cards_in_place".into(), serde_json::json!(false));
+                self.cards_in_place = true;
+                moved = true;
+            }
+            // (the phone's messages as glass bubbles: the look made for this, if the file names another that
+            // no longer exists)
+            if !matches!(self.phone_look.as_str(), "glass" | "phone") {
+                self.phone_look = "glass".into();
+                moved = true;
             }
         }
         let bumped = self.defaults_version < DEFAULTS_VERSION || self.barqawi_version < BARQAWI_VERSION;
@@ -1945,6 +1968,28 @@ mod profile_tests {
         assert_eq!((p.areas[0].x, p.areas[0].font_family.as_str(), p.areas[0].placement.as_str()), (1.0, "Tajawal", "above"));
         assert_eq!(p.pages.more.keys().collect::<Vec<_>>(), vec!["camp"]);
         assert_eq!((p.timing.interval_ms, p.timing.clear_after_ms), (16, 3000));
+    }
+
+    #[test]
+    fn barqawi_2_moves_a_file_to_its_best_settings_once_and_says_what_changed() {
+        // a file from 1.7.x with the cards as a copy beside the game's: in the game's place now, the old value kept
+        let mut c: Config = serde_json::from_str(r#"{"cards_in_place":false,"defaults_version":9,"barqawi_version":1}"#).expect("read");
+        assert!(c.move_to_new_defaults());
+        assert!(c.cards_in_place);
+        assert_eq!(c.barqawi_before.get("cards_in_place"), Some(&serde_json::json!(false)));
+        assert_eq!(c.barqawi_version, BARQAWI_VERSION);
+        // kept in the file, and not moved again: put back by the player, it stays as the player put it
+        let mut again: Config = serde_json::from_str(&serde_json::to_string(&c).expect("write")).expect("read");
+        assert_eq!(again.barqawi_before.len(), 1);
+        again.cards_in_place = false;
+        again.barqawi_before.clear();
+        assert!(!again.move_to_new_defaults());
+        assert!(!again.cards_in_place);
+        // a file already so, and a new one: nothing to say
+        let mut same: Config = serde_json::from_str(r#"{"cards_in_place":true,"defaults_version":9,"barqawi_version":1}"#).expect("read");
+        same.move_to_new_defaults();
+        assert!(same.barqawi_before.is_empty() && Config::default().barqawi_before.is_empty() && Config::default().cards_in_place);
+        assert!(!serde_json::to_string(&Config::default()).expect("write").contains("barqawi_before"));
     }
 
     #[test]
