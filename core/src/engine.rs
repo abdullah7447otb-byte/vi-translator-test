@@ -518,6 +518,38 @@ pub fn near_swap_ok(known: bool, up_known: bool, held: Duration, votes: usize) -
     known || (held >= NEAR_HOLD && votes >= if up_known { 3 } else { 2 })
 }
 
+/// The phone not found in a picture — a hand over it, a frame of the stream gone soft — is still the phone for this
+/// long after it was last seen: its translation stays up through a miss or two.
+pub const PHONE_MISS_HOLD: Duration = Duration::from_millis(700);
+pub fn phone_kept_through_a_miss(since_seen: Duration) -> bool {
+    since_seen < PHONE_MISS_HOLD
+}
+
+/// A chat's messages for the language models: who wrote each (the player's character, or the contact by name),
+/// in the order they are on the phone. None for a single message: its words are all there is.
+pub fn chat_context(title: &str, items: &[(&str, &str, &str)]) -> Option<String> {
+    let lines: Vec<String> = items
+        .iter()
+        .filter(|(k, _, en)| matches!(*k, "msg" | "me" | "choice") && en.chars().any(char::is_alphabetic))
+        .map(|(k, from, en)| format!("{}: {}", if *k == "msg" { if from.trim().is_empty() { "them" } else { from.trim() } } else { "me" }, en.chars().take(160).collect::<String>()))
+        .collect();
+    if lines.len() < 2 {
+        return None;
+    }
+    let with: String = title.trim().chars().filter(|c| c.is_alphanumeric() || *c == ' ').take(40).collect();
+    let mut text = format!("A text conversation on the character's phone{}. Its messages, in order:", if with.is_empty() { String::new() } else { format!(" with {with}") });
+    for l in lines.iter().rev().take(12).rev() {
+        text.push('\n');
+        text.push_str(l);
+    }
+    Some(text)
+}
+
+/// A chat's first or last message that reads cut by the screen's edge (see `half_read`): not one to keep.
+pub fn edge_cut(i: usize, n: usize, k: &str, en: &str) -> bool {
+    (i == 0 || i + 1 == n) && matches!(k, "msg" | "me") && half_read(en)
+}
+
 /// What a menu's row is shown among, for the language models: the screen's name and up to three rows on each
 /// side of it (each cut to 60 letters). None for a row with no others: its words are all there is.
 pub fn row_context(screen: &str, rows: &[String], row: &str) -> Option<String> {
@@ -3336,9 +3368,15 @@ fn phone_page(c: &Config, memory: &Arc<Mutex<memory::Memory>>, model_dir: PathBu
     // (the message bubbles only — the contact's and the player's: no chat title, no cards or labels; what's
     // drawn is the bubbles alone)
     let items: Vec<_> = items.into_iter().filter(|it| matches!(it.k, "msg" | "me" | "choice" | "note" | "link" | "card" | "photo" | "photo_in" | "photo_me" | "card_alone" | "contact" | "contact_alone")).collect();
+    // (for a language model: the chat a message is part of — who wrote each, in order — so "On my way" after "Where
+    // are you?" is an answer, and each message is asked with the others round it, not alone)
+    let chat = translate::is_llm(&c.engine).then(|| chat_context(&title, &items.iter().map(|it| (it.k, it.from.as_str(), it.en.as_str())).collect::<Vec<_>>())).flatten();
     let _ = &title;
     let title = String::new();
     let translate = |tr: &mut Translator, en: &str| {
+        if let Some(chat) = &chat {
+            tr.set_context(translate::LineContext::Given(chat.clone()));
+        }
         let whole = {
             let m = memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             (m.lang() == c.target_lang && !m.knows(en)).then(|| m.containing(en)).flatten()
@@ -3408,6 +3446,17 @@ fn phone_page(c: &Config, memory: &Arc<Mutex<memory::Memory>>, model_dir: PathBu
             asked.into_iter().map(|h| h.map(|h| h.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the translator stopped"))))).collect()
         })
     };
+    // (the first and the last message may be cut by the screen's edge — "I'll meet you at the" — and were kept as
+    // read: taken back out of the memory, the whole message is asked when it has scrolled into sight)
+    {
+        let n = items.len();
+        let mut m = memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (i, it) in items.iter().enumerate() {
+            if edge_cut(i, n, it.k, &it.en) {
+                m.forget(&it.en, false);
+            }
+        }
+    }
     let mut failed = None;
     let mut out = Vec::new();
     for (it, got) in items.iter().zip(got.drain(..)) {
@@ -3600,7 +3649,7 @@ fn phone_whole(ctx: &Context, c: &Config, f: &FrameData, ocr: &Ocr) -> bool {
         .filter(|(_, (_, detail))| *detail >= pr::DETAIL_MIN);
     let Some((scr, (sig, _))) = found else {
         // (missed in a frame or two: what's shown stays up for a moment)
-        let held = guard.as_ref().is_some_and(|s| since(s.seen) < Duration::from_millis(700));
+        let held = guard.as_ref().is_some_and(|s| phone_kept_through_a_miss(since(s.seen)));
         if held {
             *ctx.live.phone_seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(now);
         }
@@ -4597,6 +4646,15 @@ mod stale_line_tests {
         assert!(near_swap_ok(false, false, ms(300), 2), "held, and two of the last three readings");
         assert!(!near_swap_ok(false, true, ms(300), 2) && near_swap_ok(false, true, ms(300), 3), "the reading the memory knows is preferred");
         assert!(near_swap_ok(true, true, ms(0), 1), "a reading the memory knows goes up at once");
+        // one reading that misses the phone (16 ms, 300 ms later) keeps its translation up; gone for a second, it goes
+        assert!(phone_kept_through_a_miss(Duration::from_millis(16)) && phone_kept_through_a_miss(Duration::from_millis(300)) && !phone_kept_through_a_miss(Duration::from_millis(1000)));
+        // a chat's messages go to the language models as a conversation; one cut by the screen's edge is not kept
+        let chat = [("note", "", "Messages encrypted"), ("msg", "Cal", "Where are you?"), ("me", "", "On my way"), ("msg", "Cal", "Ok")];
+        let cx = chat_context("Cal", &chat).expect("a chat");
+        assert!(cx.contains("with Cal") && cx.contains("Cal: Where are you?\nme: On my way\nCal: Ok") && !cx.contains("encrypted"), "{cx}");
+        assert_eq!(chat_context("Cal", &chat[..2]), None, "one message: nothing round it");
+        assert!(edge_cut(2, 3, "msg", "I'll meet you at the") && edge_cut(0, 3, "me", "and then we go to"));
+        assert!(!edge_cut(1, 3, "msg", "I'll meet you at the") && !edge_cut(2, 3, "msg", "I'll meet you at the marina.") && !edge_cut(2, 3, "card", "Drive to the"));
         // a menu's row goes to the language models with the rows beside it
         let rows: Vec<String> = ["Brakes", "Engine", "Back", "", "Exit"].map(String::from).to_vec();
         let got = row_context("mods/Upgrades", &rows, "Back").expect("context");

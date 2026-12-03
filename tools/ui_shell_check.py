@@ -184,6 +184,16 @@ return [...new Set(bad)]})()"""
       if(!band(ids[0]).innerText.includes('سطر جديد'))return 'the new line is not drawn: '+band(ids[0]).innerText;
       for(const id of ids){lastSegs[id]=[];}drawLayer();return 'ok'})()""")
     if keepq != "ok": fails.append(f"the picture's translations: {keepq}")
+    # the phone's chat stays the very element through ten events that are not its own, and is drawn anew by its own
+    phoneq = pg.evaluate("""(async()=>{shown.w=1280;shown.h=720;const E=window.MOCK_EMIT;const wait=()=>new Promise(r=>setTimeout(r,60));
+      const P={screen:[0.42,0.12,0.2,0.76],screen_bg:'#dfe3ea',look:'glass',wait:false,read:{items:[{k:'msg',from:'كال',text:'وينك؟',en:'a'},{k:'me',text:'جاي بالطريق',en:'b'}]}};
+      E('phone',P);await wait();const el=()=>document.querySelector('#layer [data-part="phone"]');if(!el())return 'no phone layer';el().__mark=1;const kids=el().querySelectorAll('*').length;if(kids<3)return 'the chat was not drawn';
+      const a=cfg.areas.find(a=>a.enabled).id;for(let i=0;i<10;i++){E('translation',{area:a,segments:[['سطر '+i,null]],en:'x',line_h:0.03,text_box:[0.3,0.8,0.4,0.05],game_box:null,at:Date.now()});await wait();}
+      if(!el()||!el().__mark)return 'the chat was built again by other events';
+      E('phone',P);await wait();if(!el().__mark)return 'the same chat sent again built it again';
+      const Q=JSON.parse(JSON.stringify(P));Q.read.items.push({k:'msg',from:'كال',text:'لا تتأخر',en:'c'});E('phone',Q);await wait();if(el().__mark)return 'a new message did not draw the chat anew';
+      E('phone',null);await new Promise(r=>setTimeout(r,900));const gone=!el();lastSegs[a]=[];shown.w=0;shown.h=0;drawLayer();return gone?'ok':'the chat stayed after the phone went'})()""")
+    if phoneq != "ok": fails.append(f"the phone's chat on the picture: {phoneq}")
     # "why?" by pressing the game's text on the picture: the lines of the read area under the pointer
     here = pg.evaluate("""(async()=>{shown.w=1280;shown.h=720;const a=cfg.areas.find(a=>a.id==='subtitles'&&a.enabled)||cfg.areas.find(a=>a.enabled);const fw=document.getElementById('frame-wrap');const old=fw.style.cssText;fw.style.cssText+=';display:block;width:800px;height:450px;position:relative';const fr=fw.getBoundingClientRect();
       if(fr.width<50)return 'no picture box';const x=fr.left+(a.x+a.w/2)*fr.width,y=fr.top+(a.y+a.h/2)*fr.height;

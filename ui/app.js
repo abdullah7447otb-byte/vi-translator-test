@@ -186,11 +186,27 @@ function drawLayer() {
   // every event — another area's line, a status — took the whole layer down and built it again, so a line's
   // soft appearing started over each time and the picture's own text flickered under it. Not while the areas
   // are being placed: there each box is built for the area as it is now.)
-  const kept = new Map();
+  const kept = new Map(), parts = new Map();
   for (const c of Array.from(layer.children)) {
     if (c.dataset.bandId && cfg && shown.w && !editingAreas()) kept.set(c.dataset.bandId, c);
+    else if (c.dataset.part && cfg && shown.w && !editingAreas()) parts.set(c.dataset.part, c);
     else c.remove();
   }
+  // (the phone's chat, the help box and the corner's buttons, each a layer of its own: the one drawn from the same
+  // things as last time stays, the very element — the chat was built again, every bubble of it, at each event of
+  // any kind, a dozen times a second while a subtitle was up)
+  const part = (name, on, payload, draw) => {
+    const old = parts.get(name);
+    parts.delete(name);
+    if (!on) { if (old) old.remove(); return; }
+    const sig = editingAreas() ? "" : JSON.stringify([payload, shown.w, shown.h, cfg.profile_opts, I18N.lang]);
+    if (old && sig && old.dataset.partSig === sig) return;
+    const n = document.createElement("div");
+    Object.assign(n.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
+    if (sig) { n.dataset.part = name; n.dataset.partSig = sig; }
+    if (old) { layer.insertBefore(n, old); old.remove(); } else layer.insertBefore(n, layer.querySelector("[data-band-id]"));
+    draw(n);
+  };
   const sl = $("screen-layer");
   if (!cfg || !shown.w) { sl.innerHTML = ""; return; }
   // Overlays off (header switch): no translations on the game, so none on its picture here either
@@ -204,26 +220,11 @@ function drawLayer() {
     console.error("renderScreen", err);
   }
   // (the phone's bubbles, a page up or not — a chat with a map pin picked shows the game's button bar, a page)
-  if (overlays && phoneNow) {
-    const ph = document.createElement("div");
-    Object.assign(ph.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.insertBefore(ph, layer.querySelector("[data-band-id]"));
-    AS.renderPhone(ph, phoneNow);
-  }
+  part("phone", overlays && !!phoneNow, phoneNow, (n) => AS.renderPhone(n, phoneNow));
   // (GTA VI's help box, top left: its translation right under it)
-  if (overlays && helpNow && !screen.layout) {
-    const hp = document.createElement("div");
-    Object.assign(hp.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.insertBefore(hp, layer.querySelector("[data-band-id]"));
-    AS.renderHelp(hp, helpNow);
-  }
+  part("help", overlays && !!helpNow && !screen.layout, helpNow, (n) => AS.renderHelp(n, helpNow));
   // (the game's buttons bottom right, translated: beside whatever else is up)
-  if (overlays && buttonsNow) {
-    const bt = document.createElement("div");
-    Object.assign(bt.style, { position: "absolute", left: "0", top: "0", width: `${shown.w}px`, height: `${shown.h}px`, pointerEvents: "none" });
-    layer.insertBefore(bt, layer.querySelector("[data-band-id]"));
-    AS.renderButtons(bt, buttonsNow, cfg.profile_opts);
-  }
+  part("buttons", overlays && !!buttonsNow, buttonsNow, (n) => AS.renderButtons(n, buttonsNow, cfg.profile_opts));
   // (a card beside the game — the car card — replaces nothing: the subtitles and the instructions go on
   // showing with it, as on the overlays)
   if (screen.layout && !screen.layout.beside) {
