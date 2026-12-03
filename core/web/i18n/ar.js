@@ -596,6 +596,7 @@ I18N.add("ar", {
   "In the card's own place: the English hidden, the Arabic in its stead": "في مكان البطاقة نفسها: الإنجليزي يختفي والعربي مكانه",
   "Glass: see-through bubbles, white words (easy on the eyes)": "زجاجي: فقاعات شفافة وكلام أبيض (مريح للعين)",
   "A dark panel": "لوحة داكنة",
+  "As the game's: white and blue bubbles": "مثل اللعبة: فقاعات بيضاء وزرقاء",
   "Jason": "جيسون",
   "Lucia": "لوسيا",
   "Glossary (offline translator, Arabic)": "القاموس (المترجم المحلي، العربي)",

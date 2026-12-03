@@ -3493,6 +3493,7 @@ fn phone_whole(ctx: &Context, c: &Config, f: &FrameData, ocr: &Ocr) -> bool {
         "screen": s.at,
         "screen_bg": s.bg,
         "read": s.shown,
+        "look": c.phone_look,
         // (nothing to show yet: its first reading on its way. Once something's shown it stays, as it is, until a
         // reading differs: faded with "…" whenever the screen seemed to move, it blinked on and off on a phone held
         // still — a night or a sunset's light, a dim screen found a little bigger or smaller each frame — though

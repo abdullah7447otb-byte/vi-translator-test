@@ -657,10 +657,14 @@ window.AS = (() => {
     // (as the game draws them: the contact's on white, the player's on light blue, each with its little tail at
     // the bottom on its own side; a reply to pick on dark blue, white letters, no tail; the chat's notes — "Messages
     // encrypted", "New message" — small, blue on a white tag, in the middle)
-    const WHITE = "rgba(255,255,255,0.72)", BLUE = "rgba(196,219,247,0.72)";
+    // (Barqawi's glass look, the default: the same shapes on dark see-through glass, white words — easier on the eyes
+    // at night and over a bright street than white bubbles. "phone" is the game's own colours)
+    const glassLook = P.look !== "phone";
+    const WHITE = glassLook ? "rgba(22,24,34,0.66)" : "rgba(255,255,255,0.72)", BLUE = glassLook ? "rgba(64,58,140,0.66)" : "rgba(196,219,247,0.72)";
+    const INK = glassLook ? { color: "#fbfbfd", textShadow: "0 1px 2px rgba(0,0,0,.55)" } : {};
     const LOOK = {
-      msg: { alignSelf: "flex-start", background: "none", boxShadow: "none", tail: [WHITE, "left"] },
-      me: { alignSelf: "flex-end", background: "none", boxShadow: "none", tail: [BLUE, "right"] },
+      msg: { alignSelf: "flex-start", background: "none", boxShadow: "none", ...INK, tail: [WHITE, "left"] },
+      me: { alignSelf: "flex-end", background: "none", boxShadow: "none", ...INK, tail: [BLUE, "right"] },
       choice: { alignSelf: "flex-end", background: "rgba(28,44,150,0.85)", color: "#ffffff", border: "1.5px solid rgba(255,255,255,0.85)" },
       note: { alignSelf: "center", background: "rgba(255,255,255,0.8)", color: "#3348c8", fontSize: "0.78em", padding: "0.12em 0.6em", borderRadius: "0.45em", boxShadow: "none" },
     };
@@ -735,7 +739,7 @@ window.AS = (() => {
         continue;
       }
       // (the sender's name in the colour the game writes it in — each sender's own, as read off the phone — else purple)
-      if (it.from) el(d, { fontWeight: "700", fontSize: "0.9em", color: /^#[0-9a-f]{6}$/i.test(it.color || "") ? it.color : "#5b46b0" }, it.from);
+      if (it.from) el(d, { fontWeight: "700", fontSize: "0.9em", color: /^#[0-9a-f]{6}$/i.test(it.color || "") ? it.color : glassLook ? "#d6ccff" : "#5b46b0" }, it.from);
       // ("Messages encrypted": its lock, as on the phone)
       if (it.k === "note" && /encrypt/i.test(it.en || "")) {
         Object.assign(d.style, { display: "flex", alignItems: "center", gap: "0.3em" });
@@ -802,6 +806,12 @@ window.AS = (() => {
 
   function renderPhone(root, P, fit, again) {
     root.innerHTML = "";
+    // (the phone read whole — the engine's `phone_whole`, what's sent now: its bubbles beside the phone. Before
+    // Barqawi's piece-by-piece drawings below, which returned first and left a whole reading undrawn)
+    if (P && "read" in P) {
+      if (P.chat) renderChat(root, P.chat);
+      return renderPhoneRead(root, P);
+    }
     // (the Arabic inside the game's phone: see renderPhoneInPlace. The second phone beside it, below, only
     // with the hidden legacy switch)
     if (!(typeof window !== "undefined" && window.VIT_SIDE_PHONE)) {
