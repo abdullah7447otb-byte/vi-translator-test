@@ -3991,13 +3991,15 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             // while its line is still the one up: it was asked once, and the line stayed without its
             // translation for as long as it was on screen)
             let mut r = translate_spoken(&mut tr, &c, &memory, &job.en, &job.icons, &job.phrases, &status);
-            // (and then every second and a half for as long as the line is still being read on screen — a minute
+            // (and then every 0.6 s for as long as the line is still being read on screen — a minute
             // at the most: a line up for four seconds whose three first tries all failed was left without its
             // Arabic for the rest of its stay. Only for an error that passes — `worth_asking_on` — and only while no
             // other line waits behind this one: a newer line of the area ends it, a line of another area too)
             let mut told = false;
-            for wait in [200u64, 700].into_iter().chain(std::iter::repeat(1500).take(40)) {
-                let long = wait == 1500;
+            for (n, wait) in [200u64, 400].into_iter().chain(std::iter::repeat(600).take(100)).enumerate() {
+                // (after the two quick tries: every 0.6 s — a line up for two or three seconds gets three or four
+                // more tries, not one; a minute at the most)
+                let long = n >= 2;
                 let up = || {
                     !later
                         && latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&job.area).copied() == Some(job.seq)
