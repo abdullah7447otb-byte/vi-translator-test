@@ -468,6 +468,12 @@ fn openai_text(v: &Value) -> Option<String> {
 /// One answer from an OpenAI-compatible server's Chat Completions API (`<base>/chat/completions`): Ollama,
 /// LM Studio, llama.cpp's server and the rest all speak it. `key` may be empty (a local server needs none).
 pub fn chat_completions(http: &reqwest::blocking::Client, base: &str, key: &str, model: &str, system: &str, prompt: &str, max_tokens: u32) -> Result<String> {
+    chat_completions_within(http, base, key, model, system, prompt, max_tokens, std::time::Duration::from_secs(60))
+}
+
+/// `chat_completions` with the time the answer may take.
+#[allow(clippy::too_many_arguments)]
+pub fn chat_completions_within(http: &reqwest::blocking::Client, base: &str, key: &str, model: &str, system: &str, prompt: &str, max_tokens: u32, within: std::time::Duration) -> Result<String> {
     let url = format!("{}/chat/completions", base.trim_end_matches('/'));
     let body = json!({
         "model": model,
@@ -476,7 +482,7 @@ pub fn chat_completions(http: &reqwest::blocking::Client, base: &str, key: &str,
         "max_tokens": max_tokens,
         "stream": false,
     });
-    let mut req = http.post(&url).json(&body).timeout(std::time::Duration::from_secs(60));
+    let mut req = http.post(&url).json(&body).timeout(within);
     if !key.is_empty() {
         req = req.bearer_auth(key);
     }
@@ -555,7 +561,16 @@ pub struct Translator {
     last_heard: Option<Instant>,
     /// Apple's translator failed on the last line and the small offline model answered: not Apple's work
     fell_back: bool,
+    /// a spoken line is being translated: its request may take `SPOKEN_WITHIN` and no longer (see there)
+    quick: bool,
 }
+
+/// How long a translator on the network may take over a spoken line. A subtitle is on screen two to four seconds
+/// and there is one translator, taking the lines in turn: a request left to hang for the client's 20 or 60 seconds
+/// held every line after it in English for that long. Past this the line is given up (and asked again if it is
+/// still on screen), and the next one goes. A model on this computer (a custom address) gets longer.
+const SPOKEN_WITHIN: Duration = Duration::from_millis(3500);
+const SPOKEN_WITHIN_LOCAL: Duration = Duration::from_secs(10);
 
 /// How many spoken lines before a new one go to the translator with it, and how long a silence ends a conversation.
 const HISTORY: usize = 8;
@@ -568,7 +583,7 @@ impl Translator {
             .timeout(Duration::from_secs(20))
             .build()
             .expect("http client");
-        Self { http, model_dir, local: None, cache: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), context: LineContext::Spoken, cost_usd: 0.0, lines: 0, local_failed: None, speaker: None, last_heard: None, fell_back: false }
+        Self { http, model_dir, local: None, cache: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), context: LineContext::Spoken, cost_usd: 0.0, lines: 0, local_failed: None, speaker: None, last_heard: None, fell_back: false, quick: false }
     }
 
     /// What the next lines are said in, until it's set again.
@@ -740,6 +755,7 @@ impl Translator {
     ) -> Result<Segments> {
         // (said anew by this line's own translating: see `take_fell_back`)
         self.fell_back = false;
+        self.quick = self.context == LineContext::Spoken;
         // Slang machine translators mistake for a name ("C'mon" -> "سيد (كومون)"): give them plain words.
         let expanded = expand_slang(line);
         let line = expanded.as_str();
@@ -999,7 +1015,7 @@ impl Translator {
             "deepl" => {
                 need(&cfg.deepl_key, "DeepL API key")?;
                 let host = if cfg.deepl_key.ends_with(":fx") { "api-free.deepl.com" } else { "api.deepl.com" };
-                let v = self.post_json(
+                let v = self.post_line(
                     self.http
                         .post(format!("https://{host}/v2/translate"))
                         .header("Authorization", format!("DeepL-Auth-Key {}", cfg.deepl_key))
@@ -1020,12 +1036,12 @@ impl Translator {
                     req = req.header("Ocp-Apim-Subscription-Region", cfg.azure_region.trim());
                 }
                 let body: Vec<Value> = texts.iter().map(|t| json!({ "Text": t })).collect();
-                let v = self.post_json(req.json(&body))?;
+                let v = self.post_line(req.json(&body))?;
                 strings(&v, |t| t["translations"][0]["text"].as_str())
             }
             "google" => {
                 need(&cfg.google_key, "Google Cloud API key")?;
-                let v = self.post_json(
+                let v = self.post_line(
                     self.http
                         .post("https://translation.googleapis.com/language/translate/v2")
                         .header("X-goog-api-key", &cfg.google_key)
@@ -1040,7 +1056,7 @@ impl Translator {
                     body["api_key"] = json!(cfg.libre_key);
                 }
                 let url = format!("{}/translate", cfg.libre_url.trim_end_matches('/'));
-                let v = self.post_json(self.http.post(url).json(&body))?;
+                let v = self.post_line(self.http.post(url).json(&body))?;
                 match &v["translatedText"] {
                     Value::Array(_) => strings(&v["translatedText"], |t| t.as_str()),
                     Value::String(s) => Ok(vec![s.clone()]),
@@ -1049,6 +1065,11 @@ impl Translator {
             }
             other => bail!("Unknown translator \"{other}\""),
         }
+    }
+
+    /// `post_json` for a line of text: within `SPOKEN_WITHIN` when the line is a spoken one.
+    fn post_line(&self, req: reqwest::blocking::RequestBuilder) -> Result<Value> {
+        self.post_json(if self.quick { req.timeout(SPOKEN_WITHIN) } else { req })
     }
 
     fn post_json(&self, req: reqwest::blocking::RequestBuilder) -> Result<Value> {
@@ -1157,7 +1178,7 @@ impl Translator {
             req = req.header("anthropic-beta", "server-side-fallback-2026-07-01");
             body["fallbacks"] = json!("default");
         }
-        let v = self.post_json(req.json(&body))?;
+        let v = self.post_line(req.json(&body))?;
 
         let (pin, pout) = claude_price(model);
         let usage = &v["usage"];
@@ -1185,7 +1206,8 @@ impl Translator {
         // one of them speaks, no key needed, nothing paid)
         if !cfg.openai_url.trim().is_empty() {
             let (system, prompt, colors) = self.llm_prompt(cfg, line, phrases, icons);
-            let ar = chat_completions(&self.http, cfg.openai_url.trim(), cfg.openai_key.trim(), cfg.openai_model.trim(), &system, &prompt, 400)?;
+            let within = if self.quick { SPOKEN_WITHIN_LOCAL } else { Duration::from_secs(60) };
+            let ar = chat_completions_within(&self.http, cfg.openai_url.trim(), cfg.openai_key.trim(), cfg.openai_model.trim(), &system, &prompt, 400, within)?;
             return Ok(self.llm_reply(&ar, &colors, icons, line));
         }
         need(&cfg.openai_key, "OpenAI API key")?;
@@ -1202,7 +1224,7 @@ impl Translator {
             "store": false,
         });
         let req = self.http.post("https://api.openai.com/v1/responses").bearer_auth(cfg.openai_key.trim());
-        let v = self.post_json(req.json(&body))?;
+        let v = self.post_line(req.json(&body))?;
 
         let (pin, pout) = openai_price(model);
         let usage = &v["usage"];
