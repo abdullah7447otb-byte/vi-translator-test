@@ -171,6 +171,9 @@ pub struct CardLine {
     pub h: f64,
     /// in capitals (the game's small capitals: "'84 BOBCAT XL")
     pub caps: bool,
+    /// under the card's sentence, not over it: a row of a mission's checklist ("☐ Top", "☐ Pants or shorts"), its
+    /// box the icon
+    pub after: bool,
 }
 
 /// A row of a card's table.

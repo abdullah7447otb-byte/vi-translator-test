@@ -54,7 +54,12 @@ jobs:
 
       - name: Test
         run: |
+          # (the page add-on's helpers)
+          node tools/plus_test.js
           cargo test --target ${{ matrix.target }}
+          # (every text of the window has its Arabic — 4 are names left as they are; after the build, which copies the
+          # shared pages and their languages into ui/)
+          (cd ui && node ../tools/ui_mock/missing.js | tail -n 1 | tr -d '\r' | grep -qx 4)
           # (the core is a workspace of its own since the developer's 2.0, kept in core/: its tests are run there)
           (cd core && cargo test --release --target ${{ matrix.target }})
           # (the real-frame test must have run, not skipped)

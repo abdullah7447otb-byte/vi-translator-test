@@ -1610,6 +1610,9 @@ window.AS = (() => {
       // (nothing translated yet: not drawn, rather than an English copy)
       // (a place's name kept in English isn't a translation: the sentence or heading must be in too)
       if (!(c.title_ar && !c.title_fixed) && !c.text_ar && !c.head_ar && !(c.title_ar && !c.text_en && !c.head_en)) return;
+      // (its sentence still on its way: not a card with a name and the English under it, or nothing under it, for the
+      // moment the translator takes — the game's own card is there to read until the whole of it is ready)
+      if (c.text_en && !c.text_ar) return;
       const gap = Math.max(2, H * 0.004);
       const th = c.title_h * H, xh = (c.text_h || c.title_h) * H, hh = (c.head_h || c.text_h || c.title_h) * H;
       const rh = (c.rows_h || c.head_h || c.text_h || c.title_h) * H;
@@ -1653,14 +1656,18 @@ window.AS = (() => {
       if (c.pic) head.appendChild(img(c.pic, th * 1.75, th * 1.75));
       head.appendChild(el({ fontFamily: titleFont, fontWeight: "700", fontSize: `${th * 1.3}px`, lineHeight: "1.2" }, c.title_ar || c.title_en));
       card.appendChild(head);
-      for (const s of c.sub || []) {
+      const subLine = (s) => {
         const sh = (s.h || c.text_h || c.title_h) * H;
-        const line = el({ display: "flex", alignItems: "center", gap: `${sh * 0.5}px`, margin: `${sh * 0.15}px 0` });
-        if (s.icon) line.appendChild(img(s.icon, 0, sh * 1.3));
+        // (a checklist's row: its box as the game's, a little apart from the sentence's edge as the game's is)
+        const line = el({ display: "flex", alignItems: "center", gap: `${sh * (s.after ? 0.9 : 0.5)}px`, margin: s.after ? `${sh * 0.4}px ${sh * 0.3}px` : `${sh * 0.15}px 0` });
+        if (s.icon) line.appendChild(img(s.icon, 0, sh * (s.after ? 1.5 : 1.3)));
         line.appendChild(el({ fontSize: `${sh * (s.caps ? 1.15 : 1.25)}px`, fontWeight: s.caps ? "700" : "500" }, s.ar || s.en));
         card.appendChild(line);
-      }
+      };
+      for (const s of c.sub || []) if (!s.after) subLine(s);
       if (c.text_en) card.appendChild(el({ fontSize: `${xh * 1.25}px`, lineHeight: "1.45", margin: `${xh * 0.25}px 0` }, c.text_ar || c.text_en));
+      // (a mission's checklist under its sentence, each row with its box: they were run into the sentence, boxes gone)
+      for (const s of c.sub || []) if (s.after) subLine(s);
       (c.rows || []).forEach((r, i) => {
         const row = el({
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: `${rh}px`,
@@ -1843,7 +1850,8 @@ window.AS = (() => {
       }
       if (!c.title_ar && !c.text_ar) continue;
       // (in its place it hides the game's sentence: drawn only once the sentence is translated too)
-      if (c.in_place && c.text_en && !c.text_ar) continue;
+      // (beside it too: a title with no sentence under it yet isn't the card)
+      if (c.text_en && !c.text_ar) continue;
       const th = c.title_h * H, xh = (c.text_h || c.title_h) * H;
       const pad = xh * 0.7;
       const card = mk({

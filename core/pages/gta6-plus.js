@@ -561,3 +561,89 @@ function vitPaint(f, r, bg, reach) {
   }
 })();
 
+
+/** "S1.000 - S2.2OO" -> "$1,000 - $2,200": a figure's reading slips put right; words left as they are. */
+function vitMoney(t) {
+  return String(t).split(/(\s+)/).map((w) => {
+    if (!/\d/.test(w) || !/^[S$]?[\dOoIl.,]+$/.test(w) || !/^[S$]?\d/.test(w.replace(/[OoIl]/g, "0"))) return w;
+    let v = w.replace(/^S(?=[\dOoIl])/, "$").replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
+    if (v[0] === "$") v = v.replace(/\.(?=\d{3}(?:\D|$))/g, ",");
+    return v;
+  }).join("");
+}
+
+// The map's info box of a mission with a checklist ("HOW DO I LOOK?": "☐ Top", "☐ Pants or shorts"): the base script
+// ran the checklist's rows into the sentence ("… at Bargain World. Top Pants or shorts") and their boxes were gone;
+// the name, not starting with one of its verbs, was kept in English as a place's is. Here: each row with a box before
+// it is a row of its own under the sentence, its box cut from the game's picture; a name beside a character's picture
+// with no heading over it, or one that asks or exclaims, is a mission's and is translated; and the sentence's letters
+// are no bigger than the name's (measured over tall and hanging letters, they came out a third too big).
+(function () {
+  if (typeof infoCard !== "function") return;
+  const base = infoCard;
+  globalThis.infoCard = function (f, box, part) {
+    const out = base(f, box, part);
+    if (!out) return out;
+    try {
+      if (out.title_fixed && ((out.pic && !out.head_en) || /[?!]$/.test(String(out.title_en).trim()))) {
+        out.title_fixed = false;
+        out.title_ar = "";
+      }
+      if (out.text_h && out.title_h && out.text_h > out.title_h * 1.05) out.text_h = out.title_h * 1.05;
+      // (a value of money read with a slip, "S1.000" for "$1,000", was drawn so in the card's place over the game's
+      // own figure: the dollar sign and the thousands' comma put back, a letter among digits made the digit it is)
+      for (const r of out.rows || []) {
+        if (r.value_en) r.value_en = vitMoney(r.value_en);
+        if (r.value_ar) r.value_ar = vitMoney(r.value_ar);
+      }
+      if (!out.text_en) return out;
+      const W = box.x1 - box.x0, H = box.y1 - box.y0;
+      const th = Math.max(8, Math.round((out.text_h || out.title_h) * f.h));
+      // (the boxes: hollow squares a little taller than the letters, one under the other at the text's left edge)
+      const zone = { x: box.x0 + 2, y: box.y0 + Math.round(H * 0.3), w: Math.round(W * 0.2), h: Math.round(H * 0.7) - 2 };
+      // (their outline is dim, about 85 of 255 on the box's 25, grey: found by its top and bottom edges — rows of the
+      // picture that are grey from one side of the square to the other — a square's height apart. `blobs` made one
+      // shape of the boxes and the letters over them)
+      const grey = { step: 1, bright: [62, 125], spread: [0, 26] };
+      const edges = [];
+      for (let y = zone.y; y < zone.y + zone.h; y++) {
+        const p = f.pixels({ x: zone.x, y, w: zone.w, h: 1 }, grey);
+        if (!p.box || p.count < th * 0.8 || p.box.w > th * 2.4 || p.count < p.box.w * 0.85) continue;
+        const last = edges[edges.length - 1];
+        if (last && y - last.y1 <= 1 && Math.abs(last.x - p.box.x) <= 2) last.y1 = y;
+        else edges.push({ y0: y, y1: y, x: p.box.x, w: p.box.w });
+      }
+      const boxes = [];
+      for (let a = 0; a + 1 < edges.length; a++) {
+        const t = edges[a], b = edges[a + 1], h = b.y1 - t.y0 + 1;
+        if (h >= th * 0.9 && h <= th * 2.2 && Math.abs(t.x - b.x) <= 2 && Math.abs(t.w - b.w) <= 3 && Math.abs(t.w - h) <= Math.max(3, h * 0.25)) {
+          boxes.push({ x: t.x, y: t.y0, w: t.w, h });
+          a++;
+        }
+      }
+      if (!boxes.length || boxes.some((b) => Math.abs(b.x - boxes[0].x) > th * 0.5)) return out;
+      const rows = [];
+      for (const b of boxes) {
+        const r = { x: b.x + b.w + 3, y: b.y - 3, w: box.x1 - (b.x + b.w + 3) - 4, h: b.h + 6 };
+        const en = segments(f, r, { scale: 2, accurate: true, part: part || "pause_map_box" }, 3)
+          .flatMap((s) => s.words).filter((w) => /\p{L}|\d/u.test(w.text)).map((w) => w.text).join(" ").replace(/\s+/g, " ").trim();
+        if (!en) return out;
+        rows.push({ en, b });
+      }
+      // (the rows off the sentence's end, as the base script read them on: only when they're there, word for word)
+      const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
+      let text = out.text_en;
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const tw = text.split(" "), rw = norm(rows[i].en).split(" ");
+        const tail = tw.slice(-rw.length);
+        if (tw.length <= rw.length || norm(tail.join(" ")) !== rw.join(" ")) return out;
+        text = tw.slice(0, -rw.length).join(" ");
+      }
+      out.text_en = text.trim();
+      for (const { en, b } of rows) {
+        out.sub.push({ en, ar: (typeof ownWord === "function" && ownWord(en, true)) || "", icon: f.icon({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }, 0) || "", h: out.text_h, caps: false, after: true });
+      }
+    } catch (e) {}
+    return out;
+  };
+})();
