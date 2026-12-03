@@ -1100,7 +1100,7 @@ $("update-now").addEventListener("click", async () => {
 async function updateLan() {
   const box = $("lan-info");
   $("lan-on").checked = !!cfg.lan_page;
-  $("lan-control").checked = cfg.lan_control !== false;
+  $("lan-control").checked = cfg.lan_control === true;
   if (!cfg.lan_page) { box.textContent = t("Off. Turn it on to read the live translations on another device on your home network."); return; }
   try {
     const i = await invoke("lan_info");

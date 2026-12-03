@@ -1110,7 +1110,9 @@ impl Default for Config {
             snap_gemini_model: "gemini-nano-banana-2.1".into(),
             snap_gemini_key: String::new(),
             shown: cover_shown(),
-            lan_control: true,
+            // (off until the player turns it on: a page anyone on the home network can open shouldn't change the
+            // app's settings unasked)
+            lan_control: false,
             snap_save: true,
             snap_lan: true,
             snap_style: "blur".into(),

@@ -123,6 +123,26 @@ fn settings_files_broken_or_old_are_read_without_a_panic() {
     }
 }
 
+/// The settings a player gets without touching any: the plan's table of best defaults. A change to one of them is
+/// a decision, made here too.
+#[test]
+fn the_defaults_are_the_plans_best_settings() {
+    let c = Config::default();
+    assert_eq!((c.stable_ms, c.clear_after_ms), (80, 300), "a line shows after 80 ms steady and goes 300 ms after its English");
+    assert!(c.cards_in_place, "mission cards and buttons in the game's own place");
+    assert_eq!(c.phone_look, "glass");
+    assert!(!c.lan_page && !c.lan_control, "nothing shared on the home network, nothing changed from it, until asked");
+    assert_eq!(c.perf_mode, "auto");
+    assert!(!c.stream_mode);
+    assert_eq!(c.target_lang, "ar");
+    assert_eq!(c.barqawi_version, vi_translator_core::config::BARQAWI_VERSION);
+    // every read area of the game on: subtitles, help, instructions, notifications, prompts
+    let on: Vec<&str> = c.areas.iter().filter(|a| a.enabled).map(|a| a.id.as_str()).collect();
+    for id in ["subtitles", "help", "instructions"] {
+        assert!(on.contains(&id), "{id} is off by default: {on:?}");
+    }
+}
+
 #[test]
 fn the_accuracy_items_hold() {
     // a near reading never answers for a line of another sense

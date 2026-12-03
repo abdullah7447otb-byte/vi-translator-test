@@ -59,6 +59,12 @@
     const engines = (typeof ENGINES !== "undefined" ? ENGINES : []).filter((e) => e.id === cfg.engine || !e.apple || ["installed", "supported"].includes(typeof appleStatus !== "undefined" ? appleStatus : ""));
     page.append(field(t("Translator"), t("Claude and ChatGPT understand who is speaking and write a dialect (they need a key, about a dollar a game). Apple's is free and works offline."),
       select(engines.map((e) => [e.id, t(e.name)]), cfg.engine, (v) => { cfg.engine = v; save(false); if (typeof renderEngines === "function") renderEngines(); renderBasics(); }), null));
+    // (the small offline translator chosen — what a new install starts with — while Apple's, far better, is on this
+    // Mac with its Arabic downloaded: offered, a click to take)
+    if (cfg.engine === "local" && typeof appleStatus !== "undefined" && appleStatus === "installed" && engines.some((e) => e.id === "apple")) {
+      page.append(el("div", { class: "bq-card" }, el("span", { text: t("Apple's translator is on this Mac and translates better than the small offline one, free and without the internet.") }), " ",
+        el("button", { class: "btn", type: "button", text: t("Use Apple's translator"), onclick: () => { cfg.engine = "apple"; save(false); if (typeof renderEngines === "function") renderEngines(); renderBasics(); } })));
+    }
     if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim()) {
       page.append(el("div", { class: "bq-card bq-warn" }, el("span", { text: t("This translator needs its key before it can translate.") }), " ",
         el("button", { class: "link", type: "button", text: t("Enter the key"), onclick: () => openTab("translator") })));

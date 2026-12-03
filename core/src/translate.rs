@@ -652,6 +652,15 @@ impl Translator {
         icons: &[String],
         status: &dyn Fn(String),
     ) -> Result<Segments> {
+        // (a coloured "phrase" with nothing in it — a mark the reader took for coloured text — isn't a phrase: it
+        // went to the translator as an empty term to keep)
+        let kept: Vec<(String, String)>;
+        let phrases = if phrases.iter().any(|(p, _)| p.trim().is_empty()) {
+            kept = phrases.iter().filter(|(p, _)| !p.trim().is_empty()).cloned().collect();
+            kept.as_slice()
+        } else {
+            phrases
+        };
         // another target language: its own model, word lists and context
         if self.lang != cfg.target_lang {
             self.lang = cfg.target_lang.clone();
