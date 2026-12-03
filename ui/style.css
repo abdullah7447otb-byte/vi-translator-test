@@ -17,11 +17,11 @@
   --sunset: linear-gradient(90deg, #ff4f9a, #ff8a3d);
   --accent: #ffd25a;      /* read-area boxes (drawn over the dark game picture) */
   --accent-ink: #1a1400;
-  --accent-ui: #d42e78;   /* links, selected borders and badges on the UI background */
+  --accent-ui: #a81b5c;   /* links, selected borders and badges on the UI background */
   --accent-soft: rgba(224, 54, 127, 0.10);
   --stage: #0d0915;       /* background behind the game picture */
-  --ok: #0f8f6b;
-  --warn: #c2620a;
+  --ok: #0a7256;
+  --warn: #9a4b05;
   --err: #dc2626;
   --radius: 14px;
   --radius-sm: 9px;

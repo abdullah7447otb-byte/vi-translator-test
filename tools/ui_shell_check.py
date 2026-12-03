@@ -94,6 +94,34 @@ with sync_playwright() as p:
         if box[0] < 0 or box[1] < 0 or box[2] > box[4] + 1 or box[3] > box[5] + 1: fails.append(f"the {name} list runs off the window: {box}")
         seen["pop-" + name] = pg.evaluate("i=>document.getElementById(i).innerText", f"bq-{name}-pop")
     pg.evaluate("document.body.click()")
+    # every text against what it lies on, on every tab, in the dark look and the light one: 4.5 to 1 (3 to 1 for
+    # big or bold text); a screenshot of each tab in the light look too
+    CONTRAST = r"""(()=>{const lum=(c)=>{const a=c.map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]};
+const parse=(s)=>{const m=s.match(/rgba?\(([^)]+)\)/);if(!m)return null;const p=m[1].split(/[, /]+/).map(Number);return [p[0],p[1],p[2],p.length>3?p[3]:1]};
+const over=(top,bot)=>{const a=top[3];return [top[0]*a+bot[0]*(1-a),top[1]*a+bot[1]*(1-a),top[2]*a+bot[2]*(1-a),1]};
+const bgOf=(e)=>{let stack=[];for(let x=e;x;x=x.parentElement){const cs=getComputedStyle(x);if(cs.backgroundImage&&cs.backgroundImage!=='none')return null;const c=parse(cs.backgroundColor);if(c&&c[3]>0){stack.push(c);if(c[3]>=1)break}}
+ let base=[255,255,255,1];const root=parse(getComputedStyle(document.body).backgroundColor);if(root&&root[3]>0)base=root;let out=base;for(const c of stack.reverse())out=over(c,out);return out};
+const bad=[];for(const e of document.querySelectorAll('body *')){if(!e.offsetParent)continue;if(e.closest('#layer,#screen-layer,#viewport,.bq-wizard,#tab-debug'))continue;if(![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1))continue;
+ const cs=getComputedStyle(e);if(+cs.opacity<1)continue;const fg=parse(cs.color);const bg=bgOf(e);if(!fg||!bg)continue;if(e.disabled||e.closest('[disabled]'))continue;const f=over(fg,bg);const L1=lum(f),L2=lum(bg);const r=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+ const big=parseFloat(cs.fontSize)>=18.66||(parseFloat(cs.fontSize)>=14&&+cs.fontWeight>=700);if(r<(big?3:4.5))bad.push((e.id||e.className||e.tagName).toString().slice(0,30)+' '+r.toFixed(2)+' '+cs.color+' on '+bg.slice(0,3).map(Math.round).join(',')+' "'+e.textContent.trim().slice(0,18)+'"')}
+return [...new Set(bad)]})()"""
+    low = {}
+    for theme in ("dark", "light"):
+        if pg.evaluate("document.documentElement.dataset.theme") != theme: pg.evaluate("document.getElementById('theme').click()"); pg.wait_for_timeout(300)
+        for tab in tabs:
+            pg.evaluate("t=>document.querySelector('nav.rail [data-tab=\"'+t+'\"]').click()", tab); pg.wait_for_timeout(350)
+            if theme == "light": pg.screenshot(path=str(OUT / f"light-{tab}.png"))
+            for x in pg.evaluate(CONTRAST): low.setdefault(theme, set()).add(x)
+    for theme, xs in low.items():
+        fails.append(f"{theme} look: {len(xs)} texts too faint to read: {sorted(xs)[:40]}")
+    if pg.evaluate("document.documentElement.dataset.theme") != "dark": pg.evaluate("document.getElementById('theme').click()"); pg.wait_for_timeout(300)
+    # whatever answers the mouse is reached by the keyboard too: nothing clickable outside a button, a link, a field
+    # or its label (the picture's own boxes are for the mouse: placing an area)
+    mouse_only = set()
+    for tab in tabs:
+        pg.evaluate("t=>document.querySelector('nav.rail [data-tab=\"'+t+'\"]').click()", tab); pg.wait_for_timeout(300)
+        for x in pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&getComputedStyle(e).cursor==='pointer'&&!e.closest('button,a[href],input,select,textarea,label,summary,[tabindex],#viewport,#split')&&!e.querySelector('button,a[href],input,select,textarea')).map(e=>(e.id||e.className||e.tagName).toString().slice(0,40)+' "'+e.textContent.trim().slice(0,20)+'"')"""): mouse_only.add(x)
+    if mouse_only: fails.append(f"reached by the mouse only: {sorted(mouse_only)[:20]}")
     # the quick switches: the four of them behind one button, each with what it does in words
     pg.evaluate("document.getElementById('bq-quick').click()"); pg.wait_for_timeout(400)
     pg.screenshot(path=str(OUT / "pop-quick.png"))
