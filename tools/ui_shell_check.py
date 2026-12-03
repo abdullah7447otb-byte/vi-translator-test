@@ -115,6 +115,13 @@ return [...new Set(bad)]})()"""
     for theme, xs in low.items():
         fails.append(f"{theme} look: {len(xs)} texts too faint to read: {sorted(xs)[:40]}")
     if pg.evaluate("document.documentElement.dataset.theme") != "dark": pg.evaluate("document.getElementById('theme').click()"); pg.wait_for_timeout(300)
+    # no screen with a blank box on it: a list with nothing in it says so (and what to do next)
+    blank = set()
+    for tab in tabs:
+        pg.evaluate("t=>document.querySelector('nav.rail [data-tab=\"'+t+'\"]').click()", tab); pg.wait_for_timeout(300)
+        for x in pg.evaluate("""[...document.querySelectorAll('aside div, aside ul, aside section, .log, .bq-pop')].filter(e=>{if(!e.offsetParent)return false;const r=e.getBoundingClientRect();if(r.width<160||r.height<40)return false;
+          if(e.textContent.trim()||e.querySelector('img,canvas,svg,input,select,textarea,button'))return false;const cs=getComputedStyle(e);return cs.borderTopWidth!=='0px'||(cs.backgroundColor!=='rgba(0, 0, 0, 0)')}).map(e=>t+': '+(e.id||e.className||e.tagName).toString().slice(0,40))""".replace("t+': '", "'%s: '" % tab)): blank.add(x)
+    if blank: fails.append(f"a box with nothing in it and no word why: {sorted(blank)}")
     # whatever answers the mouse is reached by the keyboard too: nothing clickable outside a button, a link, a field
     # or its label (the picture's own boxes are for the mouse: placing an area)
     mouse_only = set()
@@ -122,6 +129,15 @@ return [...new Set(bad)]})()"""
         pg.evaluate("t=>document.querySelector('nav.rail [data-tab=\"'+t+'\"]').click()", tab); pg.wait_for_timeout(300)
         for x in pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&getComputedStyle(e).cursor==='pointer'&&!e.closest('button,a[href],input,select,textarea,label,summary,[tabindex],#viewport,#split')&&!e.querySelector('button,a[href],input,select,textarea')).map(e=>(e.id||e.className||e.tagName).toString().slice(0,40)+' "'+e.textContent.trim().slice(0,20)+'"')"""): mouse_only.add(x)
     if mouse_only: fails.append(f"reached by the mouse only: {sorted(mouse_only)[:20]}")
+    # "Start playing": the stage says it is waiting, then — no picture — why, with a way out in one press
+    pg.evaluate("window.BARQAWI_WAIT_MS=1200;document.getElementById('bq-start').click()"); pg.wait_for_timeout(700)
+    st = pg.evaluate("(()=>{const n=document.getElementById('bq-start-note');return n?[n.className,n.innerText]:null})()")
+    if not st or "bq-busy" not in st[0] or not st[1].strip(): fails.append(f"after Start playing the stage does not say it is waiting: {st}")
+    pg.screenshot(path=str(OUT / "start-waiting.png")); pg.wait_for_timeout(1800)
+    st = pg.evaluate("(()=>{const n=document.getElementById('bq-start-note');return n?[n.className,n.innerText,n.querySelectorAll('button').length]:null})()")
+    if not st or "bq-failed" not in st[0] or st[2] < 2: fails.append(f"no picture after the wait: the stage does not say why with a way out: {st}")
+    pg.screenshot(path=str(OUT / "start-failed.png")); seen["start-failed"] = st[1] if st else ""
+    pg.evaluate("document.querySelector('[data-mode=setup]').click()"); pg.wait_for_timeout(200)
     # the quick switches: the four of them behind one button, each with what it does in words
     pg.evaluate("document.getElementById('bq-quick').click()"); pg.wait_for_timeout(400)
     pg.screenshot(path=str(OUT / "pop-quick.png"))

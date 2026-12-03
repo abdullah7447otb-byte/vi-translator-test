@@ -99,3 +99,15 @@ html.fullscreen .bq-drawer-btn { display: none; }
 .bq-rail-label, nav.rail button span, .bq-lights { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .brand .version { font-size: 12px; }
+
+/* the stage after "Start playing": waiting, or why no picture came */
+.bq-start-note { margin-top: 14px; max-width: 520px; font-size: 14px; line-height: 1.6; }
+.bq-start-note:empty { display: none; }
+.bq-start-note.bq-busy { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.bq-start-note.bq-failed { padding: 12px 16px; border: 1px solid #ff5d73; border-radius: 12px; background: rgba(255, 93, 115, .08); }
+.bq-start-note .row { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+.bq-start-note .link { float: none; }
+.bq-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: #ff7ab8; animation: bq-spin .9s linear infinite; }
+@keyframes bq-spin { to { transform: rotate(360deg); } }
+.bq-start { align-self: center; } .bq-start-note { align-self: center; text-align: center; }
+.bq-start { width: max-content; max-width: 100%; }

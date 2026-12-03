@@ -140,9 +140,39 @@
       }
       call("ps5_wake");
       setMode("play");
+      waitForPicture();
     } finally {
       btn.disabled = false;
     }
+  }
+
+  // After "Start playing": the stage says it is waiting, and — no picture after a while — why, with the way out.
+  // (Before, the stage went on saying "No picture yet" whatever happened.)
+  let waiting = 0;
+  function waitForPicture() {
+    const empty = document.getElementById("empty");
+    if (!empty) return;
+    let note = document.getElementById("bq-start-note");
+    if (!note) { note = el("div", { id: "bq-start-note", class: "bq-start-note", role: "status", "aria-live": "polite", dir: document.documentElement.dir || "ltr" }); empty.append(note); }
+    const run = ++waiting, t0 = Date.now(), limit = window.BARQAWI_WAIT_MS || 30000;
+    const has = () => typeof shown !== "undefined" && shown.w > 0;
+    note.className = "bq-start-note bq-busy";
+    note.replaceChildren(el("i", { class: "bq-spin", "aria-hidden": "true" }), el("span", { text: t("Waking the PS5 and waiting for its picture…") }));
+    const tick = async () => {
+      if (run !== waiting) return;
+      if (has()) { note.replaceChildren(); note.className = "bq-start-note"; return; }
+      if (Date.now() - t0 < limit) return setTimeout(tick, 500);
+      const board = (await call("status_board")) || [];
+      if (run !== waiting || has()) return;
+      const s = board.find((l) => l.id === "stream" && l.level !== "ok");
+      const why = s ? t(WHY[s.why] || s.why) : t("The PS5 did not send its picture. It may be off at the wall, or on another network.");
+      const fix = s && s.fix && FIX[s.fix] && FIX[s.fix][1] ? el("button", { class: "btn", type: "button", text: t(FIX[s.fix][0]), onclick: FIX[s.fix][1] }) : null;
+      note.className = "bq-start-note bq-failed";
+      note.replaceChildren(el("b", { text: t("No picture came.") }), el("span", { text: ` ${why}` }),
+        el("div", { class: "row" }, fix, el("button", { class: "btn", type: "button", text: t("Try again"), onclick: () => startPlaying(document.getElementById("bq-start")) }),
+          el("button", { class: "link", type: "button", text: t("Open the PS5's page"), onclick: () => { setMode("setup"); openTab("source"); } })));
+    };
+    setTimeout(tick, 500);
   }
 
   // ---------------------------------------------------------------- the status lights
