@@ -182,7 +182,15 @@ const screen = { layout: null, reason: [] };
 
 function drawLayer() {
   const layer = $("layer");
-  layer.innerHTML = "";
+  // (an area's translation that is drawn from the same things as last time stays as it is, the very element:
+  // every event — another area's line, a status — took the whole layer down and built it again, so a line's
+  // soft appearing started over each time and the picture's own text flickered under it. Not while the areas
+  // are being placed: there each box is built for the area as it is now.)
+  const kept = new Map();
+  for (const c of Array.from(layer.children)) {
+    if (c.dataset.bandId && cfg && shown.w && !editingAreas()) kept.set(c.dataset.bandId, c);
+    else c.remove();
+  }
   const sl = $("screen-layer");
   if (!cfg || !shown.w) { sl.innerHTML = ""; return; }
   // Overlays off (header switch): no translations on the game, so none on its picture here either
@@ -219,6 +227,7 @@ function drawLayer() {
   // (a card beside the game — the car card — replaces nothing: the subtitles and the instructions go on
   // showing with it, as on the overlays)
   if (screen.layout && !screen.layout.beside) {
+    for (const c of kept.values()) c.remove();
     for (const a of cfg.areas) if (!a.unlisted) layer.appendChild(areaBox(a));
     return;
   }
@@ -232,11 +241,23 @@ function drawLayer() {
   }
   const probe = document.createElement("div");
   layer.appendChild(probe);
+  // (an area whose place rides on the other areas' lines is drawn from theirs too; the others from their own alone)
+  const fxAll = cfg.fx_view || cfg.area_fx;
+  const rides = (a) => { try { return !!(AS.fxOf ? AS.fxOf(fxAll, a.id).ride : (fxAll || {})[a.id]?.ride); } catch { return true; } };
   for (const a of cfg.areas) {
     // (a part of the game the app reads by itself, GTA VI's help box: its translation shown, but no region to edit)
     if (a.unlisted && !(a.enabled && overlays && (shownNow[a.id] || lastSeen[a.id]))) continue;
     const px = { x: a.x * shown.w, y: a.y * shown.h, w: a.w * shown.w, h: a.h * shown.h };
     // Arabic region (same placement maths as the real overlay). Drag it to place the Arabic anywhere.
+    // (everything this area's box is drawn from: the same as last time, the box stays)
+    const sig = a.enabled && !editingAreas()
+      ? JSON.stringify([a, rides(a) ? shownNow : shownNow[a.id], overlays ? (rides(a) ? lastSeen : lastSeen[a.id]) : 0, shown.w, shown.h, cfg.style, cfg.profile_opts, cfg.fx_view || cfg.area_fx, overlays, I18N.lang, checkMode]) : "";
+    const was = kept.get(a.id);
+    if (was && sig && was.dataset.bandSig === sig) {
+      kept.delete(a.id);
+      if (!a.unlisted) layer.appendChild(areaBox(a));
+      continue;
+    }
     if (a.enabled) {
       const segs = !overlays ? [] : lastSegs[a.id]?.length ? lastSegs[a.id] : $("show-sample").checked && editingAreas() ? sampleSegments() : [];
       const r = AS.rectFor(a.placement, px, shown.w, shown.h, a);
@@ -266,10 +287,15 @@ function drawLayer() {
         addHandles(band, a, "out");
         band.addEventListener("mousedown", (e) => startDrag(e, a, "move", "out"));
       }
-      layer.appendChild(band);
+      if (sig) { band.dataset.bandId = a.id; band.dataset.bandSig = sig; }
+      // (in the old one's place: the boxes keep their order)
+      if (was && was.parentNode === layer) { layer.insertBefore(band, was); was.remove(); kept.delete(a.id); }
+      else layer.appendChild(band);
     }
     if (!a.unlisted) layer.appendChild(areaBox(a));
   }
+  for (const c of kept.values()) c.remove();
+  probe.remove();
 }
 
 // The yellow read-area rectangle (draggable).

@@ -128,6 +128,18 @@ with sync_playwright() as p:
     if probe != "ok": fails.append(f"'back to the best': {probe}")
     print("  'back to the best' beside:", len(resets), resets)
     pg.evaluate("document.querySelector('[data-mode=play]').click()"); pg.wait_for_timeout(200)
+    # a translation event for one area leaves the other areas' boxes as they are (the very elements), and a new line
+    # for an area replaces that area's box only
+    keepq = pg.evaluate("""(async()=>{shown.w=1280;shown.h=720;const E=window.MOCK_EMIT;const on=cfg.areas.filter(a=>a.enabled).map(a=>a.id);const own=on.filter(id=>!AS.fxOf(cfg.fx_view||cfg.area_fx,id).ride);if(!own.length||on.length<2)return 'no area that stands on its own: '+on;const ids=[own[0],own[1]||on.find(x=>x!==own[0])];const two=own.length>1;
+      const ev=(area,text)=>E('translation',{area,segments:[[text,null]],en:'x',line_h:0.03,text_box:[0.3,0.8,0.4,0.05],game_box:null,at:Date.now()});
+      const wait=()=>new Promise(r=>setTimeout(r,120));const band=(id)=>document.querySelector('#layer [data-band-id="'+id+'"]');
+      ev(ids[0],'السطر الأول');await wait();const a=band(ids[0]);if(!a)return 'no box for '+ids[0];a.__mark=1;
+      ev(ids[1],'سطر في منطقة ثانية');await wait();if(!band(ids[0])||!band(ids[0]).__mark)return 'the first area was built again by the line of the second area';
+      if(!band(ids[1]))return 'no box for '+ids[1];band(ids[1]).__mark=1;
+      ev(ids[0],'سطر جديد');await wait();if(band(ids[0]).__mark)return 'a new line did not replace its box';if(two&&!band(ids[1]).__mark)return 'the second area was built again';
+      if(!band(ids[0]).innerText.includes('سطر جديد'))return 'the new line is not drawn: '+band(ids[0]).innerText;
+      for(const id of ids){lastSegs[id]=[];}drawLayer();return 'ok'})()""")
+    if keepq != "ok": fails.append(f"the picture's translations: {keepq}")
     # every control has a name, and nothing the player reads is under 12 px
     small = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<11.5&&!e.closest('#tab-debug,.fps-badge,.stream-stats,#layer,#screen-layer')).map(e=>(e.id||e.className||e.tagName)+':'+getComputedStyle(e).fontSize+':'+e.textContent.trim().slice(0,24)).slice(0,8)""")
     if small: fails.append(f"text under 12 px: {small}")
