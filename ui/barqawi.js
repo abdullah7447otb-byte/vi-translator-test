@@ -1,0 +1,303 @@
+// Barqawi 2.0's own layer over the window (app.js stays the engine room): a "Basics" page with the few settings a
+// player needs, each with its way back to the best value; one "Start playing" button; four status lights that say
+// what is wrong and offer the fix; and "Why wasn't it translated?" — what became of each line read in the last
+// half minute. Loaded after app.js: it uses its `cfg`, `save`, `openTab`, `setMode`, `invoke`, `t`.
+(function () {
+  "use strict";
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids) if (kid != null) n.append(kid);
+    return n;
+  };
+  const call = (name, args) => invoke(name, args).catch(() => null);
+  const LLM = ["claude", "openai"];
+  // (marks a text for the translations' check, tools/ui_mock/missing.js: it is put through `t` where it is shown)
+  const T = (s) => s;
+
+  // ---------------------------------------------------------------- the best settings
+  // What "Back to the best" puts each basic setting to: the values Barqawi ships for a Mac with a PS5.
+  const BEST = { subtitle_scale: 1, cards_in_place: true, phone_look: "glass", stream_mode: false, perf_mode: "auto" };
+  const subtitles = () => (cfg.areas || []).find((a) => a.id === "subtitles") || (cfg.areas || [])[0];
+
+  // ---------------------------------------------------------------- the Basics page
+  function field(label, help, control, reset) {
+    const head = el("div", { class: "bq-field-head" }, el("label", { text: label }));
+    if (reset) head.append(el("button", { class: "link bq-reset", type: "button", text: t("Back to the best"), onclick: reset }));
+    return el("div", { class: "field bq-field" }, head, control, help ? el("p", { class: "muted small", text: help }) : null);
+  }
+  function select(options, value, onchange) {
+    const s = el("select", { onchange: (e) => onchange(e.target.value) });
+    for (const [v, label] of options) s.add(new Option(label, v, false, v === value));
+    return s;
+  }
+
+  function renderBasics() {
+    const page = document.getElementById("tab-basic");
+    if (!page || !cfg) return;
+    page.textContent = "";
+    page.append(el("h3", { text: t("Basics") }), el("p", { class: "muted small", text: t("All you need to play. Everything is already set to what works best on a Mac with a PS5: change something only if you want to.") }));
+
+    // (what 2.0 changed in this player's settings, once, with the way back)
+    const before = cfg.barqawi_before || {};
+    if (Object.keys(before).length) {
+      const names = { cards_in_place: t("Mission cards: now in the game's own place (they were a copy beside it)") };
+      const list = el("ul", { class: "bq-changes" });
+      for (const k of Object.keys(before)) list.append(el("li", { text: names[k] || k }));
+      page.append(el("div", { class: "bq-card bq-note" },
+        el("b", { text: t("We set your settings to the best ones.") }), list,
+        el("div", { class: "row" },
+          el("button", { class: "btn", type: "button", text: t("Keep them"), onclick: () => { cfg.barqawi_before = {}; save(false); renderBasics(); } }),
+          el("button", { class: "link", type: "button", text: t("Put my old settings back"), onclick: () => { Object.assign(cfg, before); cfg.barqawi_before = {}; save(); syncOld(); renderBasics(); } }))));
+    }
+
+    // the translator, and the dialect when it can write one
+    const engines = (typeof ENGINES !== "undefined" ? ENGINES : []).filter((e) => !e.apple || ["installed", "supported"].includes(typeof appleStatus !== "undefined" ? appleStatus : ""));
+    page.append(field(t("Translator"), t("Claude and ChatGPT understand who is speaking and write a dialect (they need a key, about a dollar a game). Apple's is free and works offline."),
+      select(engines.map((e) => [e.id, t(e.name)]), cfg.engine, (v) => { cfg.engine = v; save(false); if (typeof renderEngines === "function") renderEngines(); renderBasics(); }), null));
+    if (LLM.includes(cfg.engine) && !(cfg[`${cfg.engine}_key`] || "").trim()) {
+      page.append(el("div", { class: "bq-card bq-warn" }, el("span", { text: t("This translator needs its key before it can translate.") }), " ",
+        el("button", { class: "link", type: "button", text: t("Enter the key"), onclick: () => openTab("translator") })));
+    }
+    if (LLM.includes(cfg.engine) && cfg.target_lang === "ar") {
+      const dialects = [["msa", t("Standard Arabic")], ["saudi", t("Saudi")], ["gulf", t("Gulf")], ["egyptian", t("Egyptian")], ["levantine", t("Levantine")]];
+      page.append(field(t("Dialect"), t("Lines already translated are shown as they are and made again in the new dialect in the background."),
+        select(dialects, cfg.dialect || "msa", (v) => { cfg.dialect = v; save(false); }), null));
+    }
+
+    // the subtitles' size
+    const sub = subtitles();
+    if (sub) {
+      const val = el("span", { class: "val", text: `${Math.round((sub.font_scale || 1) * 100)}%` });
+      const range = el("input", { type: "range", min: "0.7", max: "1.6", step: "0.05", value: String(sub.font_scale || 1),
+        oninput: (e) => { sub.font_scale = +e.target.value; val.textContent = `${Math.round(sub.font_scale * 100)}%`; save(); } });
+      page.append(field(t("Subtitle size"), t("100% is the size of the game's own subtitles."), el("div", { class: "bq-range" }, range, val),
+        () => { sub.font_scale = BEST.subtitle_scale; save(); renderBasics(); }));
+    }
+
+    // cards and buttons; the phone's bubbles
+    page.append(field(t("Mission cards and buttons"), t("In the game's place: the Arabic instead of the English. Beside it: a translated copy, the English still readable."),
+      select([["inplace", t("In the game's own place")], ["copy", t("A copy beside the game's")]], cfg.cards_in_place ? "inplace" : "copy", (v) => { cfg.cards_in_place = v === "inplace"; save(false); syncOld(); }),
+      () => { cfg.cards_in_place = BEST.cards_in_place; save(false); syncOld(); renderBasics(); }));
+    page.append(field(t("Phone messages"), t("The translated messages beside the game's phone."),
+      select([["glass", t("Dark glass, white words")], ["phone", t("The game's colours")]], cfg.phone_look === "phone" ? "phone" : "glass", (v) => { cfg.phone_look = v; save(false); syncOld(); }),
+      () => { cfg.phone_look = BEST.phone_look; save(false); syncOld(); renderBasics(); }));
+
+    // streaming to Twitch
+    const stream = el("input", { type: "checkbox", onchange: (e) => { if (typeof setStreamMode === "function") setStreamMode(e.target.checked); } });
+    stream.checked = cfg.stream_mode === true;
+    page.append(field(t("I'm streaming (Twitch)"), t("Turns off what costs frames and puts the translation on a solid box that survives the stream's compression."),
+      el("label", { class: "check" }, stream, " ", el("span", { text: t("Stream mode") })), null));
+
+    page.append(el("p", { class: "muted small bq-more", text: t("Everything else is under Advanced, on the side.") }));
+  }
+  // (the same settings' older controls, on their own pages, follow)
+  function syncOld() {
+    const cp = document.getElementById("cards-place"), pl = document.getElementById("phone-look");
+    if (cp) cp.value = cfg.cards_in_place ? "inplace" : "copy";
+    if (pl) pl.value = cfg.phone_look === "phone" ? "phone" : "glass";
+  }
+
+  // ---------------------------------------------------------------- start playing
+  async function startPlaying(btn) {
+    btn.disabled = true;
+    try {
+      const sel = document.getElementById("window_title");
+      const ps = await call("ps5_status");
+      const linked = ps && ps.console;
+      const value = typeof ps5Value !== "undefined" ? ps5Value : null;
+      if (!linked || !value) {
+        // (no PS5 linked yet: its page, where the link is made)
+        setMode("setup");
+        openTab("source");
+        return;
+      }
+      if (sel && sel.value !== value) {
+        sel.value = value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      call("ps5_wake");
+      setMode("play");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- the status lights
+  const WHY = {
+    no_ps5: T("No PS5 is linked yet."), network: T("The Mac's network could be better for the stream."), soft_decoder: T("The picture is decoded by the processor, not the graphics chip: it may stutter."),
+    stream_ok: T("The stream is fine."), not_reading: T("Nothing is being read yet."), read_slow: T("Reading the text is slow on this Mac right now."), read_stalls: T("The reading stopped a few times."),
+    read_ok: T("The text is read quickly."), apple_pack: T("Apple's Arabic isn't downloaded: the weak offline translator is translating."), translate_slow: T("The translator answers slowly."),
+    translator_ok: T("The translator answers quickly."), memory_high: T("Barqawi is using a lot of memory."), system_ok: T("The Mac is fine."), no_memory_figure: T("The memory can't be read."),
+  };
+  const NAMES = { stream: T("Stream"), read: T("Reading"), translator: T("Translator"), system: T("Mac") };
+  const FIX = {
+    link_ps5: [T("Link a PS5"), () => { setMode("setup"); openTab("source"); }],
+    network: [T("See the advice"), () => { setMode("setup"); openTab("source"); }],
+    perf_light: [T("Open performance settings"), () => { setMode("setup"); openTab("profile"); }],
+    apple_get: [T("Download Arabic for Apple translation"), () => call("open_translation_settings")],
+    translator: [T("Choose another translator"), () => { setMode("setup"); openTab("basic"); }],
+    restart: [T("How to fix: quit Barqawi and open it again"), null],
+  };
+  let lights = [];
+  function drawLights() {
+    const bar = document.getElementById("bq-lights");
+    if (!bar) return;
+    bar.textContent = "";
+    for (const l of lights) {
+      bar.append(el("span", { class: `bq-light bq-${l.level}`, title: `${t(NAMES[l.id] || l.id)}: ${t(WHY[l.why] || l.why)}` }, el("i"), el("span", { text: t(NAMES[l.id] || l.id) })));
+    }
+    const worst = lights.some((l) => l.level === "bad") ? "bad" : lights.some((l) => l.level === "warn") ? "warn" : "ok";
+    bar.dataset.worst = worst;
+    if (!document.getElementById("bq-status-pop").hidden) drawStatusPop();
+  }
+  function drawStatusPop() {
+    const pop = document.getElementById("bq-status-pop");
+    pop.textContent = "";
+    pop.append(el("h4", { text: t("What's going on") }));
+    for (const l of lights) {
+      const fix = l.fix && FIX[l.fix];
+      const row = el("div", { class: `bq-row bq-${l.level}` }, el("i"),
+        el("div", {}, el("b", { text: t(NAMES[l.id] || l.id) }), el("div", { class: "small", text: t(WHY[l.why] || l.why) }),
+          l.detail ? el("div", { class: "muted small", dir: "auto", text: l.detail }) : null,
+          fix ? (fix[1] ? el("button", { class: "btn", type: "button", text: t(fix[0]), onclick: () => { pop.hidden = true; fix[1](); } }) : el("div", { class: "small", text: t(fix[0]) })) : null));
+      pop.append(row);
+    }
+  }
+  async function pollLights() {
+    const b = await call("status_board");
+    if (Array.isArray(b)) { lights = b; drawLights(); }
+  }
+
+  // ---------------------------------------------------------------- why wasn't it translated?
+  const AREA = { subtitles: T("Subtitles"), notes: T("Instructions"), instructions: T("Instructions"), help: T("Help"), objective: T("Objective") };
+  function whyText(line) {
+    const last = line.steps[line.steps.length - 1] || {};
+    if (line.state === "shown") {
+      const a = line.steps.find((s) => s.step === "answered") || {};
+      return [t("Translated and shown"), a.why === "memory" ? t("from the memory, at once") : t("by {engine} in {ms} ms", { engine: a.why || "?", ms: a.ms || 0 })];
+    }
+    if (line.state === "answered") return [t("Translated, waiting its turn to show"), ""];
+    if (line.state === "waiting") return [line.ago_ms > 1500 ? t("Still at the translator: it is slow to answer") : t("At the translator"), ""];
+    const why = String(last.why || "");
+    if (why === "replaced") return [t("Not translated: the text changed before the translation was ready"), t("Usually a line read in pieces while it was still appearing. Its full line is translated instead.")];
+    if (why === "gone") return [t("Not shown: the text left the screen before its translation came"), t("The translation is kept, so it shows at once the next time.")];
+    if (why.startsWith("failed")) return [t("The translator failed on this line"), why.replace(/^failed:\s*/, "")];
+    return [t("Not shown"), why];
+  }
+  async function drawWhy() {
+    const pop = document.getElementById("bq-why-pop");
+    const lines = (await call("line_trace", { secs: 30 })) || [];
+    const checks = (await call("area_debug")) || {};
+    pop.textContent = "";
+    pop.append(el("h4", { text: t("Why wasn't it translated?") }), el("p", { class: "muted small", text: t("Every line the app read in the last 30 seconds, and what became of it.") }));
+    // (text on screen now that the reader left out, with the reason, when the check mode is on)
+    for (const [id, a] of Object.entries(checks)) {
+      if (!a || !a.drop || !a.read) continue;
+      const reason = typeof DROP_WHY !== "undefined" && DROP_WHY[a.drop] ? t(DROP_WHY[a.drop]) : a.drop;
+      pop.append(el("div", { class: "bq-line bq-bad" }, el("div", { class: "bq-en", dir: "ltr", text: String(a.read).slice(0, 140) }), el("b", { text: t("Read but left out: {reason}", { reason }) }), el("div", { class: "muted small", text: t(AREA[id] || id) })));
+    }
+    if (!lines.length) pop.append(el("p", { class: "bq-empty", text: t("Nothing was read in the last 30 seconds. If English is on screen now, the app did not see it as text to translate: check that its area is on, under Advanced › Read areas.") }));
+    for (const l of lines.slice(0, 40)) {
+      const [head, more] = whyText(l);
+      const level = l.state === "shown" ? "ok" : l.state === "dropped" && String((l.steps[l.steps.length - 1] || {}).why).startsWith("failed") ? "bad" : l.state === "dropped" ? "warn" : "off";
+      pop.append(el("div", { class: `bq-line bq-${level}` },
+        el("div", { class: "bq-en", dir: "ltr", text: l.en }),
+        el("b", { text: head }), more ? el("div", { class: "small", dir: "auto", text: more }) : null,
+        el("div", { class: "muted small", text: `${t(AREA[l.area] || l.area)} · ${t("{s} s ago", { s: Math.round(l.ago_ms / 1000) })}` })));
+    }
+  }
+
+  // ---------------------------------------------------------------- putting it in the window
+  function popover(id, anchor, draw) {
+    const pop = el("div", { id, class: "bq-pop", hidden: true });
+    document.body.append(pop);
+    let timer = null;
+    anchor.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = pop.hidden;
+      document.querySelectorAll(".bq-pop").forEach((p) => { p.hidden = true; });
+      clearInterval(timer);
+      if (!open) return;
+      pop.hidden = false;
+      const r = anchor.getBoundingClientRect();
+      // (under its button, or over it when the button is low in the window)
+      const below = innerHeight - r.bottom > 360 || r.top < innerHeight / 2;
+      pop.style.top = below ? `${r.bottom + 8}px` : "auto";
+      pop.style.bottom = below ? "auto" : `${innerHeight - r.top + 8}px`;
+      pop.style.maxHeight = `${Math.max(200, (below ? innerHeight - r.bottom : r.top) - 24)}px`;
+      pop.style.left = `${Math.max(8, Math.min(innerWidth - 446, r.left + r.width / 2 - 215))}px`;
+      draw();
+      timer = setInterval(() => (pop.hidden ? clearInterval(timer) : draw()), 1500);
+    });
+    pop.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("click", () => { pop.hidden = true; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.hidden = true; });
+    return pop;
+  }
+
+  function build() {
+    // the Basics page, first in the rail; the rest under "Advanced"
+    const rail = document.querySelector("nav.rail");
+    const aside = document.querySelector("aside");
+    if (rail && aside && !document.getElementById("tab-basic")) {
+      const b = el("button", { "data-tab": "basic" });
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>';
+      b.append(el("span", { text: t("Basics") }));
+      b.addEventListener("click", () => openTab("basic"));
+      rail.prepend(b, el("div", { class: "bq-rail-label", text: t("Advanced") }));
+      rail.prepend(b);
+      aside.prepend(el("div", { class: "tab hidden", id: "tab-basic" }));
+      let last = null;
+      try { last = localStorage.getItem("bq-tab"); } catch {}
+      if (!last) openTab("basic");
+      rail.addEventListener("click", () => { try { localStorage.setItem("bq-tab", document.body.dataset.tab || ""); } catch {} });
+    }
+    renderBasics();
+
+    // one button on the empty stage
+    const empty = document.getElementById("empty");
+    if (empty && !document.getElementById("bq-start")) {
+      const start = el("button", { id: "bq-start", class: "bq-start", type: "button" }, el("span", { text: t("Start playing") }));
+      start.addEventListener("click", () => startPlaying(start));
+      empty.append(start, el("div", { class: "muted small", dir: "auto", text: t("Wakes the PS5, shows its picture here and translates.") }));
+    }
+
+    // the lights and the "why?" button, in the header's middle
+    const mid = document.querySelector(".hd-mid");
+    if (mid && !document.getElementById("bq-lights")) {
+      const bar = el("button", { id: "bq-lights", class: "bq-lights", type: "button", title: t("What's going on") });
+      mid.append(bar);
+      popover("bq-status-pop", bar, drawStatusPop);
+      // ("why?" where the translations are listed: beside their heading, and in the Play view's too)
+      const why = el("button", { id: "bq-why", class: "link bq-why", type: "button", text: t("Why wasn't it translated?") });
+      const head = document.querySelector(".log-head");
+      (head || mid).append(why);
+      popover("bq-why-pop", why, drawWhy);
+      // a newer Barqawi (its own releases, asked once): said at the top, with a button to its page
+      call("barqawi_news").then((n) => {
+        if (!n || !n.version) return;
+        document.getElementById("news-text").textContent = t("Barqawi {version} is out.", { version: n.version });
+        document.getElementById("news-open").onclick = () => call("open_barqawi_release", { page: n.page });
+        document.getElementById("news-later").onclick = () => document.getElementById("news-bar").classList.add("hidden");
+        document.getElementById("news-bar").classList.remove("hidden");
+      });
+      pollLights();
+      setInterval(pollLights, 4000);
+    }
+  }
+
+  const wait = setInterval(() => {
+    if (typeof cfg === "undefined" || !cfg) return;
+    clearInterval(wait);
+    try { build(); } catch (e) { console.error("barqawi.js", e); }
+    // (the language changed, or the settings were loaded again: the page in the new words)
+    document.getElementById("ui-lang")?.addEventListener("change", () => setTimeout(() => { try { renderBasics(); drawLights(); } catch {} }, 50));
+  }, 100);
+  window.BARQAWI = { renderBasics, whyText, BEST };
+})();

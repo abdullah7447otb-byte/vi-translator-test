@@ -1,0 +1,52 @@
+/* Barqawi 2.0's own layer (barqawi.js): the Basics page, the start button, the status lights, the "why?" list.
+   Logical properties throughout, so it lies right in Arabic and in a left-to-right language alike. */
+.bq-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bq-field-head label { font-weight: 700; }
+.bq-reset { font-size: 12px; white-space: nowrap; float: none; }
+.bq-field select { width: 100%; }
+.bq-range { display: flex; align-items: center; gap: 10px; }
+.bq-range input { flex: 1; }
+.bq-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px; background: var(--accent-soft); }
+.bq-card .row { display: flex; gap: 12px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.bq-card .link { float: none; }
+.bq-warn { border-color: #e0a100; }
+.bq-changes { margin: 6px 0 2px; padding-inline-start: 18px; font-size: 13px; }
+.bq-more { margin-top: 18px; }
+.bq-rail-label { font-size: 10px; letter-spacing: .04em; color: var(--muted); text-align: center; margin: 10px 0 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.bq-start { margin-top: 18px; padding: 14px 34px; border: 0; border-radius: 999px; background: var(--sunset); color: #fff; font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 8px 28px rgba(255, 79, 154, .35); transition: transform .12s ease, box-shadow .12s ease; }
+.bq-start:hover { transform: translateY(-1px); box-shadow: 0 10px 32px rgba(255, 79, 154, .45); }
+.bq-start:disabled { opacity: .6; cursor: default; }
+.bq-start + .small { margin-top: 10px; }
+/* (the old hint under the title says "pick a window in Source": the button does it) */
+body[data-mode] #empty-msg { display: none; }
+
+.bq-lights { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.bq-lights[data-worst="bad"] { border-color: #ff5d73; }
+.bq-lights[data-worst="warn"] { border-color: #e0a100; }
+.bq-light { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bq-light i, .bq-row > i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.bq-ok i, .bq-row.bq-ok > i { background: #3ddc97; }
+.bq-warn i, .bq-row.bq-warn > i { background: #ffc233; }
+.bq-bad i, .bq-row.bq-bad > i { background: #ff5d73; }
+.bq-why { float: none; white-space: nowrap; margin-inline-start: 12px; font-size: 12px; }
+.bq-lights:hover { background: var(--accent-soft); }
+.hd-mid { gap: 10px; }
+.hd-mid .pill, .hd-mid .bq-lights { flex: none; white-space: nowrap; }
+
+.bq-pop { position: fixed; z-index: 50; width: min(430px, calc(100vw - 16px)); overflow: auto; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0, 0, 0, .45); }
+.bq-pop[hidden] { display: none; }
+.bq-pop h4 { margin: 0 0 8px; font-size: 15px; }
+.bq-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); }
+.bq-row > i { margin-top: 6px; }
+.bq-row .btn { margin-top: 6px; }
+.bq-line { padding: 9px 10px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--muted); }
+.bq-line.bq-ok { border-inline-start-color: #3ddc97; }
+.bq-line.bq-warn { border-inline-start-color: #ffc233; }
+.bq-line.bq-bad { border-inline-start-color: #ff5d73; }
+.bq-en { font-size: 13px; color: var(--muted); margin-bottom: 3px; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; }
+.bq-empty { font-size: 13px; }
+/* (the header is tight: the lights' names drop first, then the "why" button's words stay) */
+@media (max-width: 1500px) { .bq-light span { display: none; } }

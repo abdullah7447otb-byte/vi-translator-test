@@ -56,6 +56,7 @@ jobs:
         run: |
           # (the page add-on's helpers)
           node tools/plus_test.js
+          node tools/ar_mac_check.js
           cargo test --target ${{ matrix.target }}
           # (every text of the window has its Arabic — 4 are names left as they are; after the build, which copies the
           # shared pages and their languages into ui/)
@@ -150,6 +151,17 @@ jobs:
         run: |
           python3 tools/ui_render.py target/universal-apple-darwin/release/vi-translator "$VIT_FRAMES" ui ui-renders ${VIT_SNAP_SERVICE:+--service $VIT_SNAP_SERVICE}
           cat ui-renders/ui-renders.md
+
+      # The app's window itself, in Arabic, in WebKit — the engine that draws it on a Mac (the checks before this
+      # one drive Chrome): every tab, Barqawi's status lights and its "why wasn't it translated?" list opened with the
+      # app's commands mocked; fails on a script error, on Windows wording, or a list off the window. Screenshots
+      # in the ui-renders artifact.
+      - name: Window check in WebKit (macOS)
+        if: matrix.os == 'macos'
+        run: |
+          (cd core && cargo run --release --target ${{ matrix.target }} --example schema_dump > "$RUNNER_TEMP/schema.json")
+          python3 -m playwright install webkit
+          python3 tools/ui_shell_check.py "$RUNNER_TEMP/schema.json" ui-renders/window webkit
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'macos'

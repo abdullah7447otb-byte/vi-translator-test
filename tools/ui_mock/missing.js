@@ -1,8 +1,8 @@
 const fs=require('fs');global.I18N={dicts:{},add(l,d){this.dicts[l]=d}};
 eval(fs.readFileSync('i18n/ar.js','utf8'));
 const ar=I18N.dicts.ar;
-const src=fs.readFileSync('app.js','utf8')+fs.readFileSync('common.js','utf8')+fs.readFileSync('snapshot.js','utf8');
-const re=/\bt\(\s*("(?:[^"\\]|\\.)*"|`[^`$]*`|'(?:[^'\\]|\\.)*')/g;let m;const miss=new Set();
+const src=fs.readFileSync('app.js','utf8')+fs.readFileSync('common.js','utf8')+fs.readFileSync('snapshot.js','utf8')+(fs.existsSync('barqawi.js')?fs.readFileSync('barqawi.js','utf8'):'');
+const re=/\b[tT]\(\s*("(?:[^"\\]|\\.)*"|`[^`$]*`|'(?:[^'\\]|\\.)*')/g;let m;const miss=new Set();
 while((m=re.exec(src))){let s;try{s=m[1][0]==='`'?m[1].slice(1,-1):JSON.parse(m[1][0]==="'"?'"'+m[1].slice(1,-1).replace(/"/g,'\\"')+'"':m[1]);}catch{continue}
  if(!(s in ar)) miss.add(s);}
 // index.html data-i18n

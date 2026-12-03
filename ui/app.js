@@ -1080,14 +1080,6 @@ function showUpdate(u) {
   $("update-bar").classList.remove("hidden");
 }
 listen("update-available", (e) => showUpdate(e.payload));
-// A newer Barqawi (its own releases, asked once at startup): said, with a button to its page. Nothing installs itself.
-invoke("barqawi_news").then((n) => {
-  if (!n || !n.version) return;
-  $("news-text").textContent = t("Barqawi {version} is out.", { version: n.version });
-  $("news-open").onclick = () => invoke("open_barqawi_release", { page: n.page }).catch(() => {});
-  $("news-later").onclick = () => $("news-bar").classList.add("hidden");
-  $("news-bar").classList.remove("hidden");
-}).catch(() => {});
 $("update-later").addEventListener("click", () => $("update-bar").classList.add("hidden"));
 $("update-now").addEventListener("click", async () => {
   $("update-now").disabled = true;
