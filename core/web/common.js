@@ -780,6 +780,16 @@ window.AS = (() => {
       fs *= 0.94;
       list.style.fontSize = `${fs}px`;
     }
+    // (still more than fits at the smallest size: the oldest messages go, said by a mark at the top — before, the
+    // list was cut where the screen ends, the newest message the one out of sight)
+    if (list.scrollHeight > list.clientHeight + 1 && list.children.length > 1) {
+      const more = document.createElement("div");
+      more.className = "vit-older";
+      more.textContent = dir() === "rtl" ? "↑ رسائل أقدم" : "↑ …";
+      Object.assign(more.style, { flex: "none", alignSelf: "center", fontSize: "0.8em", opacity: "0.75", padding: "0.1em 0.7em", borderRadius: "0.7em", background: "rgba(0,0,0,0.28)", color: "#fff", position: "relative", zIndex: "0" });
+      list.insertBefore(more, list.firstChild);
+      for (let i = 0; i < 60 && list.children.length > 2 && list.scrollHeight > list.clientHeight + 1; i++) list.removeChild(list.children[1]);
+    }
     // Each bubble level with its original: its top where the original's is, unless the one before it (the Arabic
     // longer than the English) reaches further down — then just under it.
     if (placed) {

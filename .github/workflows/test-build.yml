@@ -165,6 +165,8 @@ jobs:
           python3 tools/settings_covered.py "$RUNNER_TEMP/schema.json"
           # (a translation over the game's own text stays inside that text's box: the instruction by the minimap)
           python3 tools/fit_over_test.py webkit
+          # (the phone's chat with more messages than its screen holds: whole bubbles, the newest there, a mark for the older)
+          python3 tools/phone_fit_test.py webkit
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.os == 'macos'

@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 c24e92d19061279774c2e2b559f5e7e581925b74a0013d6e159446ff03becc76): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 810581909c8bc777602d29e94c8dfa43f4a674962b75811844b04999c85229cd): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -996,6 +996,25 @@ window.AS = function () {
       fs *= 0.94;
       list.style.fontSize = "".concat(fs, "px");
     }
+    if (list.scrollHeight > list.clientHeight + 1 && list.children.length > 1) {
+      var more = document.createElement("div");
+      more.className = "vit-older";
+      more.textContent = dir() === "rtl" ? "↑ رسائل أقدم" : "↑ …";
+      Object.assign(more.style, {
+        flex: "none",
+        alignSelf: "center",
+        fontSize: "0.8em",
+        opacity: "0.75",
+        padding: "0.1em 0.7em",
+        borderRadius: "0.7em",
+        background: "rgba(0,0,0,0.28)",
+        color: "#fff",
+        position: "relative",
+        zIndex: "0"
+      });
+      list.insertBefore(more, list.firstChild);
+      for (var _i5 = 0; _i5 < 60 && list.children.length > 2 && list.scrollHeight > list.clientHeight + 1; _i5++) list.removeChild(list.children[1]);
+    }
     if (placed) {
       var gapPx = 0.4 * fs;
       var bottom = 0;
@@ -1007,8 +1026,8 @@ window.AS = function () {
       });
     }
     var NS = "http://www.w3.org/2000/svg";
-    for (var _i5 = 0, _tailed = tailed; _i5 < _tailed.length; _i5++) {
-      var _tailed$_i = _slicedToArray(_tailed[_i5], 2),
+    for (var _i6 = 0, _tailed = tailed; _i6 < _tailed.length; _i6++) {
+      var _tailed$_i = _slicedToArray(_tailed[_i6], 2),
         d = _tailed$_i[0],
         _tailed$_i$ = _slicedToArray(_tailed$_i[1], 2),
         colour = _tailed$_i$[0],
@@ -1198,8 +1217,8 @@ window.AS = function () {
       });
       var med = shifts.length ? shifts[Math.floor(shifts.length / 2)] : 0;
       if (Math.abs(med) > 0.015 * qh) {
-        for (var _i6 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i6 < _Object$keys2.length; _i6++) {
-          var k = _Object$keys2[_i6];
+        for (var _i7 = 0, _Object$keys2 = Object.keys(PHONE_BOX); _i7 < _Object$keys2.length; _i7++) {
+          var k = _Object$keys2[_i7];
           if (k.startsWith(chatId + "|")) delete PHONE_BOX[k];
         }
         PHONE_PIECE[chatId] = [];
@@ -2080,7 +2099,7 @@ window.AS = function () {
           if (fits(d, size)) continue;
           var lo = fs * 0.4,
             hi = size;
-          for (var _i7 = 0; _i7 < 9; _i7++) {
+          for (var _i8 = 0; _i8 < 9; _i8++) {
             var mid = (lo + hi) / 2;
             if (fits(d, mid)) lo = mid;else hi = mid;
           }
@@ -2144,12 +2163,12 @@ window.AS = function () {
       return "".concat(id, "|").concat(nth[id]);
     };
     var _loop6 = function _loop6() {
-      var kind = _arr3[_i8];
+      var kind = _arr3[_i9];
       (L[kind] || []).forEach(function (it, i) {
         if (it.rect) it.rect = steady(sk(kind, it, i), it.rect);
       });
     };
-    for (var _i8 = 0, _arr3 = ["labels", "menu", "cards"]; _i8 < _arr3.length; _i8++) {
+    for (var _i9 = 0, _arr3 = ["labels", "menu", "cards"]; _i9 < _arr3.length; _i9++) {
       _loop6();
     }
     (L.buttons || []).forEach(function (b, i) {
@@ -2809,7 +2828,7 @@ window.AS = function () {
         return item;
       };
       var _loop7 = function _loop7() {
-        var row = _rows[_i9];
+        var row = _rows[_i0];
         var covers = row.list.map(function (b) {
           return paint(b.cover, b.bg, b.text_rect.h * H, !b.icon_rect, b.patch);
         });
@@ -2883,7 +2902,7 @@ window.AS = function () {
           _iterator31.f();
         }
       };
-      for (var _i9 = 0, _rows = rows; _i9 < _rows.length; _i9++) {
+      for (var _i0 = 0, _rows = rows; _i0 < _rows.length; _i0++) {
         if (_loop7()) continue;
       }
     }
@@ -3408,8 +3427,8 @@ window.AS = function () {
       cx: R.cx,
       maxW: R.maxW
     }, P, 0);
-    for (var _i0 = 0, _els = els; _i0 < _els.length; _i0++) {
-      var _els$_i = _slicedToArray(_els[_i0], 3),
+    for (var _i1 = 0, _els = els; _i1 < _els.length; _i1++) {
+      var _els$_i = _slicedToArray(_els[_i1], 3),
         _slot = _els$_i[0],
         _el = _els$_i[1],
         live = _els$_i[2];
@@ -3605,8 +3624,8 @@ window.AS = function () {
     if (INPLACE.raf) return;
     INPLACE.raf = requestAnimationFrame(function () {
       INPLACE.raf = 0;
-      for (var _i1 = 0, _arr4 = _toConsumableArray(INPLACE.layers); _i1 < _arr4.length; _i1++) {
-        var L = _arr4[_i1];
+      for (var _i10 = 0, _arr4 = _toConsumableArray(INPLACE.layers); _i10 < _arr4.length; _i10++) {
+        var L = _arr4[_i10];
         if (!L.el.isConnected) INPLACE.layers.delete(L);else placeLayer(L);
       }
     });
@@ -3729,8 +3748,8 @@ window.AS = function () {
         return d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1;
       };
       var fit = function fit() {
-        for (var _i10 = 0, _boxes = boxes; _i10 < _boxes.length; _i10++) {
-          var d = _boxes[_i10];
+        for (var _i11 = 0, _boxes = boxes; _i11 < _boxes.length; _i11++) {
+          var d = _boxes[_i11];
           d.style.fontSize = "";
           d.style.padding = "".concat(0.012 * INPLACE_W, "px ").concat(0.025 * INPLACE_W, "px");
         }
@@ -3741,8 +3760,8 @@ window.AS = function () {
         }
         fs = Math.max(fs, base * 0.75);
         el.style.fontSize = "".concat(fs, "px");
-        for (var _i11 = 0, _boxes2 = boxes; _i11 < _boxes2.length; _i11++) {
-          var _d6 = _boxes2[_i11];
+        for (var _i12 = 0, _boxes2 = boxes; _i12 < _boxes2.length; _i12++) {
+          var _d6 = _boxes2[_i12];
           var own = fs;
           while (!fits(_d6) && own > base * 0.4) {
             own *= 0.93;
@@ -3767,8 +3786,8 @@ window.AS = function () {
         H: H
       };
     }
-    for (var _i12 = 0, _arr5 = _toConsumableArray(INPLACE.layers); _i12 < _arr5.length; _i12++) {
-      var o = _arr5[_i12];
+    for (var _i13 = 0, _arr5 = _toConsumableArray(INPLACE.layers); _i13 < _arr5.length; _i13++) {
+      var o = _arr5[_i13];
       if (o.el === el || !o.el.isConnected) INPLACE.layers.delete(o);
     }
     var L = {
