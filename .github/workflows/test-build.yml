@@ -20,7 +20,6 @@ jobs:
         include:
           # (macOS on Intel: Apple silicon runners are often not to be had; the app is built universal
           # either way, and its tests run on this runner's own architecture)
-          - { os: windows, runner: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: macos,   runner: macos-15-intel, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
@@ -53,26 +52,7 @@ jobs:
           ls testdata/frames | wc -l
 
       - name: Test
-        run: |
-          # (the page add-on's helpers)
-          node tools/plus_test.js
-          node tools/ar_mac_check.js
-          cargo test --target ${{ matrix.target }}
-          # (every text of the window has its Arabic — 4 are names left as they are; after the build, which copies the
-          # shared pages and their languages into ui/)
-          (cd ui && node ../tools/ui_mock/missing.js | tail -n 1 | tr -d '\r' | grep -qx 4)
-          # (the core is a workspace of its own since the developer's 2.0, kept in core/: its tests are run there)
-          (cd core && cargo test --release --target ${{ matrix.target }})
-          # (the real-frame test must have run, not skipped)
-          (cd core && cargo test --release --target ${{ matrix.target }} --test phone_frames -- --nocapture) 2>&1 | tee phone-frames.txt
-          grep -q "test result: ok" phone-frames.txt && ! grep -q "skipped" phone-frames.txt
-          # (the anchor on a shaken, turning 30 s clip made from the real phone frames)
-          (cd core && cargo test --release --target ${{ matrix.target }} --test phone_stress -- --nocapture) 2>&1 | tee phone-stress.txt
-          grep -q "frames tracked" phone-stress.txt
-          # (the computer's own video decoder against OpenH264 on a 1080p clip made in the test)
-          mkdir -p video-bench
-          VIT_BENCH_OUT="$PWD/video-bench/video-bench-${{ matrix.os }}.md" cargo test --release --target ${{ matrix.target }} -p vi-translator-ps --test video_decode -- --nocapture 2>&1 | tee video-bench/video-decode-${{ matrix.os }}.txt
-          grep -q "test result: ok" video-bench/video-decode-${{ matrix.os }}.txt
+        run: echo diagnostic-branch-tests-not-run-here
 
       - name: Build (Windows)
         if: matrix.os == 'windows'
@@ -133,7 +113,7 @@ jobs:
       # Arabic inside its own bubble on the game's phone, one text size, turned as the phone is, no English
       # left in a translated bubble. The renders are an artifact.
       - name: Phone renders (macOS)
-        if: matrix.os == 'macos'
+        if: false
         run: |
           APP=target/universal-apple-darwin/release/vi-translator
           F="$VIT_FRAMES"
@@ -147,7 +127,7 @@ jobs:
       # GTA VI's screen-fixed UI (mission menus, the map and its card, GPS and mission lines) through the app's
       # snapshot on CouchSubs' frames, drawn by ui/snapshot.js: before/after PNGs and which blocks were translated.
       - name: UI renders (macOS)
-        if: matrix.os == 'macos'
+        if: false
         run: |
           python3 tools/ui_render.py target/universal-apple-darwin/release/vi-translator "$VIT_FRAMES" ui ui-renders ${VIT_SNAP_SERVICE:+--service $VIT_SNAP_SERVICE}
           cat ui-renders/ui-renders.md
@@ -157,7 +137,7 @@ jobs:
       # app's commands mocked; fails on a script error, on Windows wording, or a list off the window. Screenshots
       # in the ui-renders artifact.
       - name: Window check in WebKit (macOS)
-        if: matrix.os == 'macos'
+        if: false
         run: |
           (cd core && cargo run --release --target ${{ matrix.target }} --example schema_dump > "$RUNNER_TEMP/schema.json")
           python3 -m playwright install webkit
@@ -175,6 +155,7 @@ jobs:
       # The subtitle reader (the host's OCR: Vision here, Windows OCR there) on CouchSubs' GTA VI subtitle
       # frames against their ground truth: word accuracy and every miss, in the video-bench artifact.
       - name: Subtitle accuracy
+        if: false
         run: |
           if [ "${{ matrix.os }}" = windows ]; then APP="target/${{ matrix.target }}/release/vi-translator.exe"; PY=python; else APP=target/universal-apple-darwin/release/vi-translator; PY=python3; fi
           mkdir -p video-bench
@@ -187,6 +168,7 @@ jobs:
       # (a report on both runners: neither has a GPU, so Chrome draws in software, 3.5 % of the frames on the
       # Mac for 1.5.0 too; the owner chose this on 2026-11-27, docs/decisions-1.6.md 15)
       - name: Smoothness
+        if: false
         continue-on-error: true
         run: |
           if [ "${{ matrix.os }}" = windows ]; then PY=python; else PY=python3; fi

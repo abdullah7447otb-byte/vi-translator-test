@@ -187,7 +187,10 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
     while started.elapsed() < end {
         pass += 1;
         let (mut busy, mut steps) = (Duration::ZERO, 0u32);
+        // (each picture's own reading time and its slowest step this pass: which picture it is that slows, when one does)
+        let mut per: Vec<(f64, f64, u32)> = Vec::new();
         for f in &frames {
+            let (mut own, mut worst, mut n) = (0.0f64, 0.0f64, 0u32);
             let held = Instant::now();
             while held.elapsed() < Duration::from_secs(4) {
                 seq += 1;
@@ -196,6 +199,10 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
                 let wait = reader.step(engine::Input::Frame(&fr, &ocr));
                 busy += t.elapsed();
                 steps += 1;
+                let ms = t.elapsed().as_secs_f64() * 1000.0;
+                own += ms;
+                worst = worst.max(ms);
+                n += 1;
                 // (what the windows would get: counted, not kept)
                 let mut got = sink.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 events += got.len();
@@ -203,11 +210,15 @@ pub fn soak(minutes: f64, out: &str, files: &[String]) -> anyhow::Result<bool> {
                 drop(got);
                 std::thread::sleep(wait.clamp(Duration::from_millis(16), Duration::from_millis(120)));
             }
+            per.push((own, worst, n));
         }
         let mb = rss_kb().map(|k| k as f64 / 1024.0).unwrap_or(0.0);
         let m = started.elapsed().as_secs_f64() / 60.0;
         vi_translator_core::vlog!("[soak] pass {pass}: {m:.1} min, {mb:.0} MB, reading {:.0} ms in {steps} steps", busy.as_secs_f64() * 1000.0);
         rows.push((pass, m, mb, busy.as_secs_f64() * 1000.0, steps));
+        if pass % 3 == 1 {
+            vi_translator_core::vlog!("[soak] pass {pass} by picture (ms read / slowest step / steps): {}", per.iter().map(|(o, w, n)| format!("{o:.0}/{w:.0}/{n}")).collect::<Vec<_>>().join("  "));
+        }
     }
     drop(reader);
     let _ = std::fs::remove_dir_all(&tmp);
