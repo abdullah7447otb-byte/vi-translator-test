@@ -3325,6 +3325,16 @@ function yuvInit() {
   // desynchronized: the canvas goes to the screen without waiting for the rest of the page
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, desynchronized: true, preserveDrawingBuffer: false });
   if (!gl) return false;
+  // (the graphics context taken away — the Mac woke, another app took the card — and given back: everything made in
+  // it is gone, so it is all made again at the next frame. Without this the picture stayed black until a restart)
+  if (!canvas.dataset.lossWatched) {
+    canvas.dataset.lossWatched = "1";
+    canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+    canvas.addEventListener("webglcontextrestored", () => {
+      Object.assign(YUV, { gl: null, prog: null, tex: null, w: 0, h: 0, u: {} });
+      Object.assign(I420, { prog: null, tex: [], w: 0, h: 0, u: {} });
+    });
+  }
   const sh = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -3649,7 +3659,15 @@ async function pullPreview(url, run) {
     if (run !== pullRun) { drawing = false; if (wake) { const w = wake; wake = null; w(); } return; }
     const f = queue.shift();
     if (f) {
-      const ok = f.i420 ? i420Draw(f.data, f.w, f.h, f.bt709, f.full, f.stretch) : yuvDraw(f.data, f.w, f.h, f.bt709, f.full);
+      // (a frame that can't be drawn — the graphics context lost for a moment, a size the card refuses — is passed
+      // over: thrown out of here, the error left `drawing` set with nothing asked of the next refresh, and the
+      // picture stood still for good while frames went on arriving)
+      let ok = false;
+      try {
+        ok = f.i420 ? i420Draw(f.data, f.w, f.h, f.bt709, f.full, f.stretch) : yuvDraw(f.data, f.w, f.h, f.bt709, f.full);
+      } catch (e) {
+        if (!drawOne.told) { drawOne.told = true; console.error("picture frame not drawn", e); }
+      }
       if (ok) {
         frameShown();
         // (the phone's Arabic moves with this picture: AS.picturePainted)
