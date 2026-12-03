@@ -47,7 +47,7 @@ impl Engine {
     pub fn read_lines(&self, bgra: &[u8], w: u32, h: u32) -> Result<Vec<TextLine>> {
         let grey: Vec<u8> = bgra.chunks_exact(4).map(|p| p[0]).collect();
         autoreleasepool(|_| unsafe {
-            let Some(results) = observe(&grey, w, h)? else { return Ok(Vec::new()) };
+            let Some(results) = observe(&grey, w, h, &self.names)? else { return Ok(Vec::new()) };
             // (normalised points, origin at the bottom left)
             let px = |p: objc2_core_foundation::CGPoint| [p.x * w as f64, (1.0 - p.y) * h as f64];
             let mid = |a: [f64; 2], b: [f64; 2]| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
