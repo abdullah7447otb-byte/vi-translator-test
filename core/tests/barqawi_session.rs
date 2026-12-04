@@ -612,3 +612,37 @@ fn a_session_of_instructions() {
     let second = faults(&run(opts()));
     assert!(second.is_empty(), "twice: first {first:?}, then {second:?}");
 }
+
+/// An instruction that follows another with one word of it changed, before the first counts as gone: its own
+/// line, translated — it was taken for the first for all its stay, the first one's Arabic over it.
+#[test]
+fn an_instruction_with_one_word_changed_is_translated() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for gap in [0u64, 120, 250, 400] {
+        let tr = fake_translator(300, 0, 0);
+        let (ctx, sink, _tmp) = context(tr.port, &format!("scratch{gap}"));
+        let cfg = ctx.cfg.lock().unwrap().clone();
+        let area = cfg.areas.iter().find(|a| a.id == "instructions").unwrap().clone();
+        let (fw, fh) = (1920u32, 1080u32);
+        let mut reader = engine::start(ctx.clone());
+        let start = Instant::now();
+        let feed = |reader: &mut engine::Reader, line: &str, ms: u64| {
+            let from = Instant::now();
+            while from.elapsed() < Duration::from_millis(ms) {
+                let mut reads = HashMap::new();
+                if !line.is_empty() { reads.insert("instructions".to_string(), area_read(&area, fw, fh, line, None, true)); }
+                let w = reader.step(Input::Areas { w: fw, h: fh, reads });
+                std::thread::sleep(w.clamp(Duration::from_millis(8), Duration::from_millis(50)));
+            }
+        };
+        feed(&mut reader, "Meet the crew near the hotel and wait there.", 3000);
+        feed(&mut reader, "", gap);
+        let b_on = start.elapsed().as_millis();
+        feed(&mut reader, "Meet the crew near the garage and wait there.", 5000);
+        feed(&mut reader, "", 1000);
+        let ev = sink.0.lock().unwrap();
+        let at = ev.iter().find(|(_, n, v)| n == "translation" && v["en"].as_str().is_some_and(|e| e.contains("garage")) && v["segments"].as_array().is_some_and(|a| !a.is_empty())).map(|(t, _, _)| t.duration_since(start).as_millis());
+        println!("gap {gap} ms: the second line on at {b_on} ms, its Arabic at {at:?}");
+        assert!(at.is_some_and(|t| t < b_on + 1500), "gap {gap} ms: the line with one word changed was not translated ({at:?})");
+    }
+}

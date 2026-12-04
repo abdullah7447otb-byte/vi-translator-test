@@ -368,6 +368,9 @@ struct AreaState {
     candidate_since: Option<Instant>,
     /// the area's last three readings, newest last (see `near_swap_ok`)
     recent_reads: std::collections::VecDeque<String>,
+    /// a reading taken for a misreading of the line up, and since when it has been read with nothing else between
+    /// (see `closer_to_up`): one that holds is a line of its own
+    fold: Option<(String, Instant)>,
     current: String,
     last_seen: Option<Instant>,
     /// translation-job seq of the English line now on screen (0 = none)
@@ -496,7 +499,7 @@ pub fn learn_ok(line: &str, reads: u32, held: Duration) -> bool {
 /// Whether the line up is read now: the same text, or (a block of stacked lines) one of its lines at least.
 fn line_still_up(text: &str, lines_now: &[String], current: &str, current_lines: &[String]) -> bool {
     same_text(text, lines_now, current, current_lines)
-        || (!lines_now.is_empty() && current_lines.iter().any(|c| !c.is_empty() && lines_now.iter().any(|l| l == c || ocr::similar(l, c))))
+        || (!lines_now.is_empty() && current_lines.iter().any(|c| !c.is_empty() && lines_now.iter().any(|l| l == c || (ocr::similar(l, c) && !other_word(l, c)))))
 }
 
 /// Two readings that are one line read two ways: not alike enough to pass for the same text (`ocr::similar`),
@@ -687,10 +690,29 @@ fn same_text(a: &str, la: &[String], b: &str, lb: &[String]) -> bool {
     if !la.is_empty() && !lb.is_empty() {
         // (a line too short to be kept as text — a wrapped tail, "do?", "it." — is empty on both sides:
         // the same; told unlike itself, a block with one never settled, and its translation never came)
-        la.len() == lb.len() && la.iter().zip(lb).all(|(x, y)| x == y || ocr::similar(x, y))
+        la.len() == lb.len() && la.iter().zip(lb).all(|(x, y)| x == y || (ocr::similar(x, y) && !other_word(x, y)))
     } else {
-        ocr::similar(a, b)
+        ocr::similar(a, b) && !other_word(a, b)
     }
+}
+
+/// Two lines alike as a whole (`ocr::similar`: a long line with one word of it changed is 85 % the same letters)
+/// that differ by a whole word — the same number of words, one of them another word altogether, not a letter or
+/// two of it read wrong: "Meet the crew near the hotel…" and "…near the garage…". Not one line read two ways: the
+/// second, coming within the time the first takes to count as gone, was taken for the first for all its stay —
+/// the hotel's Arabic over it, never translated. It is a near reading (`near_reading`): the line up is left for
+/// it once it holds.
+fn other_word(a: &str, b: &str) -> bool {
+    let words = |t: &str| t.split_whitespace().map(|w| w.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>()).filter(|w| !w.is_empty()).collect::<Vec<_>>();
+    let (wa, wb) = (words(a), words(b));
+    wa.len() == wb.len()
+        && wa.iter().zip(&wb).any(|(x, y)| {
+            let n = x.chars().count().max(y.chars().count());
+            x != y && n >= 4 && {
+                let d = edit_distance(x, y);
+                d >= 3 && d * 2 > n
+            }
+        })
 }
 
 /// `reading` is `line` with a word or two missing (the OCR missing a faint word): the same speaker,
@@ -2958,6 +2980,7 @@ impl Reader {
                     // went on. A block that only gained or lost a line still has the others: still up.)
                     if line_still_up(&text, &lines_now, &st.current, &st.current_lines) {
                         st.current_seen = Some(now);
+                        st.fold = None;
                         read_in_area(&area.id, true);
                     } else if st.current_seq != 0 {
                         read_in_area(&area.id, false);
@@ -3093,7 +3116,18 @@ impl Reader {
                                 let (c, o) = (norm(&st.candidate), norm(&other));
                                 c != o && edit_distance(&c, &norm(&st.current)) <= edit_distance(&c, &o) + 2
                             });
-                        if closer_to_up || ar(&st.candidate).is_some_and(|a| Some(a) == ar(&st.current)) {
+                        // (a misreading comes and goes between right readings; the same other reading with nothing else
+                        // between for as long as `NEAR_HOLD` is the next line, a word of it changed — "Meet the crew
+                        // near the garage" 250 ms after "…near the hotel": it stayed taken for the line up for all its
+                        // stay, the hotel's Arabic over it, never translated)
+                        let same_arabic = ar(&st.candidate).is_some_and(|a| Some(a) == ar(&st.current));
+                        if closer_to_up && !same_arabic {
+                            if st.fold.as_ref().is_none_or(|(t, _)| *t != st.candidate) {
+                                st.fold = Some((st.candidate.clone(), now));
+                            }
+                        }
+                        let holds = st.fold.as_ref().is_some_and(|(t, since)| *t == st.candidate && now.saturating_duration_since(*since) >= NEAR_HOLD);
+                        if same_arabic || (closer_to_up && !holds) {
                             drop(m);
                             st.candidate = st.current.clone();
                             st.candidate_lines = st.current_lines.clone();
@@ -4719,6 +4753,18 @@ mod stale_line_tests {
         std::thread::sleep(Duration::from_millis(3));
         read_in_area("t-area", true);
         assert!(!other_in_place("t-area"));
+    }
+
+    #[test]
+    fn a_line_with_another_word_is_not_the_line_up_read_again() {
+        let (a, b) = ("Meet the crew near the hotel and wait there.", "Meet the crew near the garage and wait there.");
+        assert!(ocr::similar(a, b), "alike as a whole: what took the second for the first");
+        assert!(other_word(a, b) && !same_text(a, &[], b, &[]) && !line_still_up(b, &[], a, &[]));
+        assert!(near_reading(b, a), "left for it once it holds");
+        // (a letter or two of a word read wrong is still the line)
+        let (up, wrong) = ("Get in a vehicle and drive to the marina.", "Get in a vehigle and drive to the marina.");
+        assert!(!other_word(up, wrong) && same_text(up, &[], wrong, &[]));
+        assert!(!other_word("Jason: We're done here, okay?", "Jason: We're dane here, okay?"));
     }
 
     #[test]

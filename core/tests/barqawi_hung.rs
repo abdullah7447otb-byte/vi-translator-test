@@ -258,6 +258,7 @@ fn a_line_still_up_is_asked_again_after_three_failures() {
         let t = ev.iter().find(|(_, name, v)| name == "translation" && v["error"].is_null() && v["en"].as_str().is_some_and(|e| e.contains("BLANK")) && v["segments"].as_array().is_some_and(|s| !s.is_empty())).map(|(t, _, _)| t.duration_since(from));
         println!("answered with nothing twice: its Arabic {:?} after it came up", t);
         assert!(t.is_some_and(|t| t <= Duration::from_millis(3000)), "four seconds up, answered with nothing twice, and no Arabic");
+        assert!(BLANK.load(std::sync::atomic::Ordering::Relaxed) >= 3, "the translator was not asked three times: {}", BLANK.load(std::sync::atomic::Ordering::Relaxed));
     }
     // (a line that is always refused is asked for while it is up, and no more once it has gone)
     feed(&mut reader, "", 1200);

@@ -886,6 +886,11 @@ impl Translator {
         if is_llm(&cfg.engine) && dropped_mark(line, &segs.iter().filter(|s| !is_icon(s)).map(|s| s.0.as_str()).collect::<String>()) {
             bail!("the translator left out a term it was given, asked again");
         }
+        // (an answer with nothing in it for a line that has words — a service's hiccup, a model's refusal — is a
+        // failure, not a translation: kept here for the session, every asking again got the same nothing at once)
+        if segs.iter().all(|s| s.0.trim().is_empty()) && line.chars().filter(|c| c.is_alphabetic()).count() >= 2 {
+            bail!("the translator answered with nothing");
+        }
         // (not the offline model's answer in Apple's place: Apple is asked again the next time)
         if !self.fell_back {
             self.cache.insert(key, segs.clone());
