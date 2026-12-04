@@ -2982,7 +2982,9 @@ impl Reader {
                         st.current_seen = Some(now);
                         st.fold = None;
                         read_in_area(&area.id, true);
-                    } else if st.current_seq != 0 {
+                    } else {
+                        // (also with no line up: the last one gone, the next being read and not yet taken as a line —
+                        // the gone one's Arabic, asked again and coming just then, went up over the next one's English)
                         read_in_area(&area.id, false);
                     }
                     if !line_still_up(&text, &lines_now, &st.current, &st.current_lines) && st.current_seq != 0 && !st.current_ended && st.current_seen.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(clear_ms)) {
