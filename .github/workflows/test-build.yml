@@ -23,7 +23,7 @@ jobs:
           - { os: windows, runner: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: macos,   runner: macos-15-intel, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 210
     defaults:
       run:
         shell: bash
