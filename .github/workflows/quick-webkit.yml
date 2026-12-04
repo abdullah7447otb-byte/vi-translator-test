@@ -1,0 +1,23 @@
+# Temporary: the session tests alone, four times, for a quick answer on a Mac runner.
+name: Quick session checks
+on:
+  push:
+    branches: ["test-webkit-*"]
+permissions:
+  contents: read
+jobs:
+  sessions:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd core
+          cargo test --release --test barqawi_session --no-run
+          for i in 1 2 3 4 5 6; do
+            cargo test --release --test barqawi_session -- --nocapture > "$RUNNER_TEMP/s$i.txt" 2>&1 && echo "ROUND $i ok" || echo "ROUND $i FAILED"
+            grep -E "first run|twice|NEVER translated while on screen: [1-9]|^   #[0-9]+ on |ANOTHER line|test result" "$RUNNER_TEMP/s$i.txt" || true
+          done
+          ! grep -l "test result: FAILED" "$RUNNER_TEMP"/s*.txt
