@@ -224,6 +224,14 @@ return [...new Set(bad)]})()"""
     told = [e for e in errs[before:] if "picture frame not drawn" in e[1]]
     errs[before:] = [e for e in errs[before:] if "picture frame not drawn" not in e[1] and "made up" not in e[1] and "WebGL" not in e[1] and "CONTEXT_LOST" not in e[1]]
     print("  the picture loop:", loop)
+    # the picture's own buttons in Play: not there over the game's corner until the pointer moves over the picture
+    tools = pg.evaluate("""(async()=>{const mode=document.body.dataset.mode;document.body.dataset.mode='play';document.body.classList.remove('bq-tools-on');
+      const b=document.getElementById('fullscreen'),vp=document.getElementById('viewport');if(!b||!vp)return 'no buttons';
+      await new Promise(r=>setTimeout(r,250));const before=[getComputedStyle(b).opacity,getComputedStyle(b).pointerEvents];
+      vp.dispatchEvent(new MouseEvent('mousemove',{bubbles:true}));await new Promise(r=>setTimeout(r,250));
+      const after=[getComputedStyle(b).opacity,getComputedStyle(b).pointerEvents];document.body.dataset.mode=mode;return JSON.stringify([before,after])})()""")
+    print("  the picture's buttons:", tools)
+    if tools != '[["0","none"],["0.75","auto"]]': fails.append(f"the picture's buttons over the game's corner: {tools}")
     # the night lift: on for a dark scene, off on one of the game's pages however dark (the pause menu's map went grey)
     night = pg.evaluate("() => typeof nightTarget === 'function' ? [nightTarget(0.1, 0, false), nightTarget(0.1, 1, true), nightTarget(0.3, 1, false), nightTarget(0.2, 0.4, false)] : null")
     print("  the night lift:", night)

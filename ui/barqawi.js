@@ -380,6 +380,21 @@
 
     // "why?" by pressing the game's text on the picture: the read area under the pointer, its lines of the last
     // half minute and what became of each (not while the areas are being placed: there a press moves a box)
+    // the picture's own buttons (bottom right, where the game keeps its button hints: they sat over "EXIT") show
+    // while the pointer moves over the picture, a panel of theirs is open or one of them has the keyboard, and go
+    // two and a half seconds after: a game played with a controller has nothing of the app's over its corner
+    if (vp && !vp.dataset.bqTools) {
+      vp.dataset.bqTools = "1";
+      let gone = 0;
+      const open = () => [...vp.querySelectorAll(".pic-panel, .report-note")].some((p) => !p.hidden) || !!vp.querySelector(".fs-btn:focus-visible");
+      const show = () => {
+        document.body.classList.add("bq-tools-on");
+        clearTimeout(gone);
+        gone = setTimeout(function hide() { if (open()) gone = setTimeout(hide, 1000); else document.body.classList.remove("bq-tools-on"); }, 2500);
+      };
+      vp.addEventListener("mousemove", show);
+      vp.addEventListener("focusin", show);
+    }
     if (vp && !document.getElementById("bq-why-here")) {
       const pop = el("div", { id: "bq-why-here", class: "bq-pop", hidden: true });
       document.body.append(pop);

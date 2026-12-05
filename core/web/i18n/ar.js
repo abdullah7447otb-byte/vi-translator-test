@@ -873,6 +873,7 @@ I18N.add("ar", {
   "Waking {name} …": "جارٍ إيقاظ {name} …",
   "Waiting for {name} to get ready …": "بانتظار أن يصبح {name} جاهزًا …",
   "Connecting to {name} …": "جارٍ الاتصال بـ {name} …",
+  "PS5: the stream ended ({why})": "الـ PS5 قطع البث ({why}). اضغط «ابدأ اللعب» مرة ثانية، وتأكد إنه شغّال أو بوضع الراحة وما فيه جهاز ثاني داخل عليه.",
   "Playing on {name} ({n} controller(s))": "جارٍ اللعب على {name} (أيادي التحكم: {n})",
   "The Xbox refused the stream. ({error})": "رفض Xbox البث. ({error})",
   "Microsoft refused the sign-in ({error}).": "رفضت Microsoft تسجيل الدخول ({error}).",

@@ -115,3 +115,10 @@ html.fullscreen .bq-drawer-btn { display: none; }
 @keyframes bq-spin { to { transform: rotate(360deg); } }
 .bq-start { align-self: center; } .bq-start-note { align-self: center; text-align: center; }
 .bq-start { width: max-content; max-width: 100%; }
+
+/* the picture's buttons, in Play: there while the pointer moves over the picture (see barqawi.js), not over the
+   game's own button hints the rest of the time */
+body[data-mode="play"] .fs-btn { opacity: 0; pointer-events: none; }
+body[data-mode="play"].bq-tools-on .fs-btn, body[data-mode="play"] .fs-btn:focus-visible { opacity: .75; pointer-events: auto; }
+body[data-mode="play"].bq-tools-on .fs-btn:hover { opacity: 1; }
+html.fullscreen body[data-mode="play"]:not(.bq-tools-on) .fs-btn:not(:focus-visible) { opacity: 0; pointer-events: none; }
