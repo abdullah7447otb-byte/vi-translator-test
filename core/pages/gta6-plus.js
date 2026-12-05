@@ -573,12 +573,14 @@ function vitPaint(f, r, bg, reach) {
 // are the two halves of one name the game has are that one tab: its box from the first's left to the second's right.
 function vitJoinTabs(labels, word) {
   if (!Array.isArray(labels)) return labels;
+  // (not the Progress page's row, where "JASON" and "LUCIA" are tabs of their own beside "GENERAL")
+  if (labels.some((l) => l && l.en === "GENERAL")) return labels;
   const out = [];
   for (const l of labels) {
     const p = out[out.length - 1];
     const whole = p && p.en === "JASON" && l && l.en === "LUCIA" ? "JASON & LUCIA" : "";
-    // (side by side: the second starts no further from the first's end than a tab is high)
-    if (whole && p.rect && l.rect && l.rect.x - (p.rect.x + p.rect.w) <= Math.max(p.rect.h, l.rect.h)) {
+    // (the two halves of one name: their boxes run into each other — two tabs of a row have room between them)
+    if (whole && p.rect && l.rect && l.rect.x <= p.rect.x + p.rect.w) {
       const x1 = Math.max(p.rect.x + p.rect.w, l.rect.x + l.rect.w);
       out[out.length - 1] = Object.assign({}, p, { en: whole, ar: word(whole), rect: Object.assign({}, p.rect, { w: x1 - p.rect.x }), selected: !!(p.selected || l.selected), fg: p.selected ? p.fg : l.selected ? l.fg : p.fg });
       continue;

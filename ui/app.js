@@ -3221,7 +3221,7 @@ function pictureLevels(Y, w, h) {
     }
     // auto night: eased in over about a second when the picture stays dark, out when it's bright again
     const dt = LEVELS.at ? Math.min(0.2, (now - LEVELS.at) / 1000) : 0;
-    const target = nightTarget(LEVELS.mean, LEVELS.night, !!(screen && screen.layout));
+    const target = nightTarget(LEVELS.mean, LEVELS.night, !!(screen && screen.layout && !screen.layout.beside)); // (not a card beside the play: the night goes on behind it)
     LEVELS.night += Math.sign(target - LEVELS.night) * Math.min(Math.abs(target - LEVELS.night), dt);
   }
   LEVELS.at = now;

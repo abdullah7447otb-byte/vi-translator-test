@@ -88,8 +88,11 @@ console.log(`plus_test: ${replaced.size} replaced functions still defined by gta
   const got = join(two, word);
   const ok = got.length === 2 && got[0].en === "JASON & LUCIA" && got[0].ar === "ar:JASON & LUCIA" && Math.abs(got[0].rect.x - 0.35) < 1e-9 && Math.abs(got[0].rect.w - 0.123) < 1e-9 && got[1].en === "MAP" && got[1].selected;
   // (the Settings row's own "JASON" and "LUCIA" tabs, apart from each other, stay two)
-  const apart = join([{ en: "JASON", ar: "j", rect: r(0.2, 0.05) }, { en: "LUCIA", ar: "l", rect: r(0.5, 0.05) }], word);
-  const sel = join([{ en: "JASON", ar: "j", rect: r(0.35, 0.05), selected: false, fg: "#fff" }, { en: "LUCIA", ar: "l", rect: r(0.4, 0.07), selected: true, fg: "#f9c" }], word);
+  const apart = join([{ en: "JASON", ar: "j", rect: r(0.2, 0.05) }, { en: "LUCIA", ar: "l", rect: r(0.26, 0.05) }], word);
+  // (the Progress page's GENERAL / JASON / LUCIA, even with boxes that touch)
+  const progress = join([{ en: "GENERAL", ar: "g", rect: r(0.1, 0.06) }, { en: "JASON", ar: "j", rect: r(0.2, 0.06) }, { en: "LUCIA", ar: "l", rect: r(0.25, 0.06) }], word);
+  if (progress.length !== 3) { console.error("vitJoinTabs joined the Progress page's tabs:", JSON.stringify(progress)); process.exit(1); }
+  const sel = join([{ en: "JASON", ar: "j", rect: r(0.35, 0.05), selected: false, fg: "#fff" }, { en: "LUCIA", ar: "l", rect: r(0.39, 0.07), selected: true, fg: "#f9c" }], word);
   if (!ok || apart.length !== 2 || sel.length !== 1 || !sel[0].selected || sel[0].fg !== "#f9c" || join(null, word) !== null) { console.error("vitJoinTabs:", JSON.stringify(got), JSON.stringify(apart), JSON.stringify(sel)); process.exit(1); }
   console.log("plus_test: the two halves of JASON & LUCIA are one tab");
 }

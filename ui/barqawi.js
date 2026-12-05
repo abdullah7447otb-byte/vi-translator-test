@@ -386,7 +386,7 @@
     if (vp && !vp.dataset.bqTools) {
       vp.dataset.bqTools = "1";
       let gone = 0;
-      const open = () => [...vp.querySelectorAll(".pic-panel, .report-note")].some((p) => !p.hidden) || !!vp.querySelector(".fs-btn:focus-visible");
+      const open = () => [...vp.querySelectorAll(".pic-panel, .report-note")].some((p) => !p.hidden) || !!vp.querySelector(".fs-btn:focus-visible, .fs-btn:hover"); // (nor from under a pointer resting on one)
       const show = () => {
         document.body.classList.add("bq-tools-on");
         clearTimeout(gone);

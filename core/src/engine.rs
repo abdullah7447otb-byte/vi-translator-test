@@ -82,25 +82,30 @@ pub struct TranslationEvent {
 /// the direction alone, without the distance that changes every second — each new number was a new line,
 /// translated again, its Arabic blinking — and whose line the area's edge cuts ("00 m"). None: not one.
 pub fn satnav_direction(text: &str) -> Option<String> {
-    const STARTS: [&str; 14] = ["turn ", "keep ", "continue", "make a u", "take the ", "take exit", "bear ", "merge", "head ", "exit ", "at the roundabout", "go straight", "arrive", "you have arrived"];
-    let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let low = t.to_lowercase();
-    if t.len() > 48 || !STARTS.iter().any(|s| low.starts_with(s)) {
+    // (one of the satnav's own directions, and nothing else: "Exit the vehicle", "Continue Jason and Lucia's story
+    // to learn more", "Arrive at the docks by 9" start the same way and are notifications)
+    const SAYS: [&str; 20] = [
+        "turn left", "turn right", "turn around", "keep left", "keep right", "bear left", "bear right", "slight left", "slight right", "sharp left", "sharp right", "continue", "continue straight",
+        "go straight", "make a u-turn", "make a u turn", "u-turn", "merge", "merge left", "merge right",
+    ];
+    // (its arrow read as a button icon is no word of it)
+    let mut words: Vec<&str> = text.split_whitespace().filter(|w| !w.starts_with('⟦') && *w != "🎮").collect();
+    if words.is_empty() || words.len() > 6 {
         return None;
     }
-    // (the distance at its end: "83 m", "1.2 km", "300 ft", "0.5 mi" — or what is left of it, its unit cut off)
-    let words: Vec<&str> = t.split(' ').collect();
-    let number = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') && w.chars().any(|c| c.is_ascii_digit());
+    let number = |w: &str| w.chars().any(|c| c.is_ascii_digit()) && w.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
     let unit = |w: &str| matches!(w.to_lowercase().as_str(), "m" | "km" | "ft" | "mi" | "yd" | "yds" | "miles" | "mile" | "feet" | "meters" | "metres");
+    // (the distance at its end: "83 m", "1.2 km", "1,2km", "300 ft" — or the number alone, its unit cut off)
     let n = words.len();
-    let cut = if n >= 3 && number(words[n - 2]) && unit(words[n - 1]) {
-        2
-    } else if n >= 2 && (number(words[n - 1]) || (words[n - 1].len() > 1 && number(&words[n - 1][..words[n - 1].len() - 1]) && unit(&words[n - 1][words[n - 1].len() - 1..]))) {
-        1
-    } else {
-        0
-    };
-    (n - cut >= 2 || low.starts_with("continue") || low.starts_with("merge") || low.starts_with("arrive")).then(|| words[..n - cut].join(" "))
+    let last = words[n - 1];
+    let digits = last.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',').count(); // (ASCII: bytes too)
+    if n >= 3 && number(words[n - 2]) && unit(last) {
+        words.truncate(n - 2);
+    } else if n >= 2 && digits > 0 && (digits == last.len() || unit(&last[digits..])) && number(&last[..digits]) {
+        words.truncate(n - 1);
+    }
+    let said = words.join(" ");
+    SAYS.contains(&said.to_lowercase().as_str()).then_some(said)
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -3182,6 +3187,9 @@ impl Reader {
                         let m = ctx.memory.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                         let reviewed = |l: &str| m.get(l, &[], &[]).is_some_and(|(_, src)| crate::memory::trusted(&src));
                         let ok = reviewed(&st.candidate) || (!iconed.is_empty() && reviewed(&iconed)) || speaker::without_name(&st.candidate).is_some_and(|r| reviewed(r));
+                        // (the satnav's direction is the game's own, in no reviewed list and too short to be learnt
+                        // as a new line — two words: with its distance it was four, and was taken)
+                        let ok = ok || (area.id == "notes" && satnav_direction(&st.candidate).is_some());
                         drop(m);
                         // (a new mission line, not in the reviewed list: taken once it holds and reads as English)
                         let held = st.candidate_since.map_or(Duration::ZERO, |t| now.saturating_duration_since(t));
@@ -4809,10 +4817,13 @@ mod stale_line_tests {
 
     #[test]
     fn the_satnav_direction_is_taken_without_its_distance() {
-        for (read, want) in [("Turn Left 83 m", "Turn Left"), ("Turn Left 00 m", "Turn Left"), ("Turn Right 1.2 km", "Turn Right"), ("Turn Left 126", "Turn Left"), ("Turn Left", "Turn Left"), ("Keep Right 300 ft", "Keep Right"), ("Turn  Left\n97m", "Turn Left"), ("Continue 2 km", "Continue")] {
+        for (read, want) in [("Turn Left 83 m", "Turn Left"), ("Turn Left 00 m", "Turn Left"), ("Turn Right 1.2 km", "Turn Right"), ("Turn Left 126", "Turn Left"), ("Turn Left", "Turn Left"), ("Keep Right 300 ft", "Keep Right"),
+            ("Turn  Left\n97m", "Turn Left"), ("Continue 2 km", "Continue"), ("Turn Left 1,2km", "Turn Left"), ("⟦1⟧ Turn Left 83 m", "Turn Left"), ("Make a U-Turn 40 m", "Make a U-Turn")] {
             assert_eq!(satnav_direction(read).as_deref(), Some(want), "{read}");
         }
-        for not in ["Wanted level gained", "Turn", "You received $200 from the job you did for Cal last night at the marina", "Lucia: Turn left here!!", "83 m"] {
+        // (notifications that start like one, a line that ends in a letter of more than one byte, a bare distance)
+        for not in ["Wanted level gained", "Turn", "You received $200 from the job you did for Cal last night at the marina", "Lucia: Turn left here!!", "83 m", "Exit the vehicle", "Arrive at the docks by 9",
+            "Head to Area 51", "Take the money 500", "Continue Jason and Lucia's story to learn more.", "Turn left here…", "Head to the café", "Keep the 5é", ""] {
             assert_eq!(satnav_direction(not), None, "{not}");
         }
         // (every distance of one direction is one line: not a line translated again each second)
