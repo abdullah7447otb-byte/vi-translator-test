@@ -1607,6 +1607,21 @@ pub fn speaker_lines(c: &Crop, words: &[Word]) -> Vec<(String, f64)> {
 /// ("bjlwg"), six consonants in a row, or a capital in the middle of lowercase ("ulnJiJl").
 /// Acronyms ("LSPD", "FIB") and the usual vowel-less words ("Mr", "hmm", "shh") are fine.
 pub fn looks_like_words(text: &str) -> bool {
+    // (letters of another script are not English words: a reader that knows other alphabets spelt an empty strip
+    // of road, or a map, in kana — every letter of it "accented", so a vowel, so a word — and the line went to the
+    // translator and up on screen. Latin letters, accented ones too, are the only ones that can be the game's)
+    let latin = |c: char| c.is_ascii_alphabetic() || ('\u{00C0}'..='\u{024F}').contains(&c);
+    let (mut ours, mut others) = (0usize, 0usize);
+    for c in text.chars().filter(|c| c.is_alphabetic()) {
+        if latin(c) {
+            ours += 1;
+        } else {
+            others += 1;
+        }
+    }
+    if others > 0 && others >= ours {
+        return false;
+    }
     let fixes = FIXES_EXTRA.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     const NO_VOWEL_OK: [&str; 23] = ["mr", "mrs", "ms", "dr", "st", "jr", "hmm", "hm", "mm", "shh", "sh", "psst", "pst", "brr", "grr", "pfft", "psh", "pssh", "tsk", "hmph", "pff", "mhm", "zzz"];
     let plausible = |w: &str| {
@@ -3232,6 +3247,16 @@ mod ink_place_tests {
                 let i = ((y * w + x) * 4) as usize;
                 img[i..i + 3].copy_from_slice(&[0, 0, 0]);
             }
+        }
+    }
+
+    #[test]
+    fn letters_of_another_script_are_not_words() {
+        for junk in ["テストカタカナ", "カナとかな", "漢字の列", "привет мир", "نص عربي", "テスト A"] {
+            assert!(!looks_like_words(junk), "{junk}");
+        }
+        for fine in ["Get in the car.", "Röckstar café", "Turn Left 83 m", "Lucia: Sí, claro.", "LSPD", "Go to テ the marina and wait."] {
+            assert!(looks_like_words(fine), "{fine}");
         }
     }
 

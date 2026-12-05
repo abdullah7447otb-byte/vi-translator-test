@@ -2230,6 +2230,11 @@ window.AS = (() => {
   const COVER = "translation_cover";
   // (An area placed under the game's own box, GTA VI's help top left, keeps that place: within the
   // box's left and right edges, right under it, growing downward; the box's text stays readable.)
+  // A line that says where its own translation goes (`place`: the satnav's direction above its box, the mini-map
+  // being right under it), where the game's text is known: there, not where the area's lines go.
+  function placeOf(L, ev, tb) {
+    return ev && tb && (ev.place === "above_text" || ev.place === "under_text") && L.placement !== ev.place ? Object.assign({}, L, { placement: ev.place }) : L;
+  }
   function look(area, style, opts, tb) {
     if (!(opts && opts.more && opts.more[COVER] === true) || !tb || area.placement === "under_text") return { placement: area.placement, style, area };
     return {
@@ -2544,7 +2549,7 @@ window.AS = (() => {
     // (the game's text and box where they were when read again a few pixels off: see `steady`)
     const tb = P.noBoxes ? null : steady(a.id + "|text", src.text_box);
     const gbox = P.noBoxes ? null : steady(a.id + "|game", src.game_box);
-    const L = look(a, styleOf(a, baseStyle), opts, tb);
+    const L = placeOf(look(a, styleOf(a, baseStyle), opts, tb), has ? ev : null, tb);
     const parts = has && P.ride && !atText(L.placement) ? keptParts(ev) : null;
     if (!parts) delete kept[a.id];
     renderBox(box, has ? ev.segments : [], L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, src.line_h, sizeH, L.placement === "on_text" ? coverMatch(a) : 0),

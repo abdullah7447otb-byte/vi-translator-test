@@ -76,3 +76,20 @@ console.log(`plus_test: ${replaced.size} replaced functions still defined by gta
   if (rows[3].value_icons[0] !== "x") fail("a row of icons was touched");
   console.log("plus_test: a card's figures come from the picture");
 }
+
+// The pause menu's "JASON & LUCIA" read as two tabs is one tab again, its box over both; other rows are left alone.
+{
+  const jfn = /function vitJoinTabs[\s\S]*?\n}\r?\n/.exec(src);
+  if (!jfn) throw new Error("vitJoinTabs not found in gta6-plus.js");
+  const join = new Function(jfn[0] + "; return vitJoinTabs;")();
+  const word = (en) => "ar:" + en;
+  const r = (x, w) => ({ x, y: 0.02, w, h: 0.05 });
+  const two = [{ en: "JASON", ar: "j", rect: r(0.35, 0.054), selected: false, fg: "#fff" }, { en: "LUCIA", ar: "l", rect: r(0.396, 0.077), selected: false, fg: "#fff" }, { en: "MAP", ar: "m", rect: r(0.46, 0.06), selected: true, fg: "#f9c" }];
+  const got = join(two, word);
+  const ok = got.length === 2 && got[0].en === "JASON & LUCIA" && got[0].ar === "ar:JASON & LUCIA" && Math.abs(got[0].rect.x - 0.35) < 1e-9 && Math.abs(got[0].rect.w - 0.123) < 1e-9 && got[1].en === "MAP" && got[1].selected;
+  // (the Settings row's own "JASON" and "LUCIA" tabs, apart from each other, stay two)
+  const apart = join([{ en: "JASON", ar: "j", rect: r(0.2, 0.05) }, { en: "LUCIA", ar: "l", rect: r(0.5, 0.05) }], word);
+  const sel = join([{ en: "JASON", ar: "j", rect: r(0.35, 0.05), selected: false, fg: "#fff" }, { en: "LUCIA", ar: "l", rect: r(0.4, 0.07), selected: true, fg: "#f9c" }], word);
+  if (!ok || apart.length !== 2 || sel.length !== 1 || !sel[0].selected || sel[0].fg !== "#f9c" || join(null, word) !== null) { console.error("vitJoinTabs:", JSON.stringify(got), JSON.stringify(apart), JSON.stringify(sel)); process.exit(1); }
+  console.log("plus_test: the two halves of JASON & LUCIA are one tab");
+}

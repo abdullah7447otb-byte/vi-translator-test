@@ -33,7 +33,11 @@ body[data-mode] #empty-msg { display: none; }
 .bq-why { float: none; white-space: nowrap; margin-inline-start: 12px; font-size: var(--fs-xs); }
 .bq-lights:hover { background: var(--accent-soft); }
 .hd-mid { gap: 10px; }
-.hd-mid .pill, .hd-mid .bq-lights { flex: none; white-space: nowrap; }
+/* (the status line gives way, cut with "…": at its full width — a long stream status — it ran out of the middle and
+   under the quick switches and the lights) */
+.hd-mid { overflow: hidden; }
+.hd-mid .pill { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-mid .bq-lights { flex: none; white-space: nowrap; }
 
 .bq-pop { position: fixed; z-index: 50; width: min(430px, calc(100vw - 16px)); overflow: auto; background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0, 0, 0, .45); }

@@ -405,7 +405,7 @@
     return out;
   }
   globalThis.readTabs = function (f, area, tabBox, selected, names, minH, own, fades) {
-    const labels = base.apply(this, arguments);
+    const labels = vitJoinTabs(base.apply(this, arguments), ownWord);
     try {
       // (only a row the reader gave as fewer than two tabs: the page is dropped then, its whole body read
       // and thrown away. The Settings and Help rows — boxed tabs side by side, an icon at each end, a tab cut
@@ -568,6 +568,26 @@ function vitPaint(f, r, bg, reach) {
 /** "S1.000 - S2.2OO" -> "$1,000 - $2,200": a figure of money's reading slips put right — one that starts with the
  *  dollar sign, or with an "S" read for it before a figure with its thousands' mark. Words and other figures are left
  *  as they are: a model's name, "S10", is no price. */
+// The pause menu's first tab is one tab, "JASON & LUCIA": read as the two names (the "&" lost, or read as a word of
+// its own), it came out as two tabs, "JASON" and "LUCIA", their boxes over each other. Two tabs side by side that
+// are the two halves of one name the game has are that one tab: its box from the first's left to the second's right.
+function vitJoinTabs(labels, word) {
+  if (!Array.isArray(labels)) return labels;
+  const out = [];
+  for (const l of labels) {
+    const p = out[out.length - 1];
+    const whole = p && p.en === "JASON" && l && l.en === "LUCIA" ? "JASON & LUCIA" : "";
+    // (side by side: the second starts no further from the first's end than a tab is high)
+    if (whole && p.rect && l.rect && l.rect.x - (p.rect.x + p.rect.w) <= Math.max(p.rect.h, l.rect.h)) {
+      const x1 = Math.max(p.rect.x + p.rect.w, l.rect.x + l.rect.w);
+      out[out.length - 1] = Object.assign({}, p, { en: whole, ar: word(whole), rect: Object.assign({}, p.rect, { w: x1 - p.rect.x }), selected: !!(p.selected || l.selected), fg: p.selected ? p.fg : l.selected ? l.fg : p.fg });
+      continue;
+    }
+    out.push(l);
+  }
+  return out;
+}
+
 function vitMoney(t) {
   return String(t).split(/(\s+)/).map((w) => {
     if (!/^[S$][\dOoIl.,]+$/.test(w) || !/\d/.test(w)) return w;

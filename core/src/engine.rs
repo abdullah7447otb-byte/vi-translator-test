@@ -72,6 +72,35 @@ pub struct TranslationEvent {
     /// Which run of slots these are: a new one starts at slot 0 again (the lines before all gone).
     #[serde(skip_serializing_if = "is_zero")]
     pub slot_run: u64,
+    /// Where this line's translation goes when not where its area's do ("above_text"): the satnav's direction
+    /// above its box, the mini-map being right under it. None: the area's own placement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+}
+
+/// The satnav's direction above the mini-map ("Turn Left", and under it "83 m"), read in the notifications' area:
+/// the direction alone, without the distance that changes every second — each new number was a new line,
+/// translated again, its Arabic blinking — and whose line the area's edge cuts ("00 m"). None: not one.
+pub fn satnav_direction(text: &str) -> Option<String> {
+    const STARTS: [&str; 14] = ["turn ", "keep ", "continue", "make a u", "take the ", "take exit", "bear ", "merge", "head ", "exit ", "at the roundabout", "go straight", "arrive", "you have arrived"];
+    let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let low = t.to_lowercase();
+    if t.len() > 48 || !STARTS.iter().any(|s| low.starts_with(s)) {
+        return None;
+    }
+    // (the distance at its end: "83 m", "1.2 km", "300 ft", "0.5 mi" — or what is left of it, its unit cut off)
+    let words: Vec<&str> = t.split(' ').collect();
+    let number = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') && w.chars().any(|c| c.is_ascii_digit());
+    let unit = |w: &str| matches!(w.to_lowercase().as_str(), "m" | "km" | "ft" | "mi" | "yd" | "yds" | "miles" | "mile" | "feet" | "meters" | "metres");
+    let n = words.len();
+    let cut = if n >= 3 && number(words[n - 2]) && unit(words[n - 1]) {
+        2
+    } else if n >= 2 && (number(words[n - 1]) || (words[n - 1].len() > 1 && number(&words[n - 1][..words[n - 1].len() - 1]) && unit(&words[n - 1][words[n - 1].len() - 1..]))) {
+        1
+    } else {
+        0
+    };
+    (n - cut >= 2 || low.starts_with("continue") || low.starts_with("merge") || low.starts_with("arrive")).then(|| words[..n - cut].join(" "))
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -1044,7 +1073,7 @@ fn present_loop(sink: Arc<dyn Sink>, rx: &mpsc::Receiver<PMsg>, live: Arc<Live>)
                     }
                     live.on_screen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&area);
                     live.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&area);
-                    let ev = TranslationEvent { area, en: String::new(), en_segments: Vec::new(), segments: Vec::new(), stats: String::new(), error: None, line_h: 0.0, text_box: None, game_box: None, cached: false, at: 0, slots: Vec::new(), slot_run: 0 };
+                    let ev = TranslationEvent { area, en: String::new(), en_segments: Vec::new(), segments: Vec::new(), stats: String::new(), error: None, line_h: 0.0, text_box: None, game_box: None, cached: false, at: 0, slots: Vec::new(), slot_run: 0, place: None };
                     sink.emit("translation", serde_json::to_value(&ev).unwrap_or_default());
                 }
             }
@@ -2959,6 +2988,12 @@ impl Reader {
                 if !ocr::looks_like_words(&text) {
                     drop_why(&mut st.last_drop, &mut text, "not_words", now);
                 }
+                // (the satnav's direction, read where the notifications are: without its distance)
+                if area.id == "notes" {
+                    if let Some(d) = satnav_direction(&text) {
+                        text = d;
+                    }
+                }
                 // (the check mode: what this area read, what it kept, and why the rest was left out)
                 if c.check_mode {
                     let read = ocr::clean(&words);
@@ -4201,6 +4236,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
             continue;
         }
         let (seq, en_start) = (job.seq, job.en_start);
+        let place = (job.area == "notes" && satnav_direction(&job.en).is_some()).then(|| "above_text".to_string());
         let ev = match result {
             Ok(segments) => TranslationEvent {
                 area: job.area,
@@ -4220,6 +4256,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 at: unix_ms(en_start),
                 slots: Vec::new(),
                 slot_run: 0,
+                place,
             },
             Err(e) => TranslationEvent {
                 area: job.area,
@@ -4235,6 +4272,7 @@ fn translate_loop(ctx: Context, latest: Arc<Mutex<HashMap<String, u64>>>, jobs: 
                 at: unix_ms(en_start),
                 slots: Vec::new(),
                 slot_run: 0,
+                place: None,
             },
         };
         if ev.area == SCREEN_REASON && ev.error.is_none() {
@@ -4767,6 +4805,18 @@ mod stale_line_tests {
         let (up, wrong) = ("Get in a vehicle and drive to the marina.", "Get in a vehigle and drive to the marina.");
         assert!(!other_word(up, wrong) && same_text(up, &[], wrong, &[]));
         assert!(!other_word("Jason: We're done here, okay?", "Jason: We're dane here, okay?"));
+    }
+
+    #[test]
+    fn the_satnav_direction_is_taken_without_its_distance() {
+        for (read, want) in [("Turn Left 83 m", "Turn Left"), ("Turn Left 00 m", "Turn Left"), ("Turn Right 1.2 km", "Turn Right"), ("Turn Left 126", "Turn Left"), ("Turn Left", "Turn Left"), ("Keep Right 300 ft", "Keep Right"), ("Turn  Left\n97m", "Turn Left"), ("Continue 2 km", "Continue")] {
+            assert_eq!(satnav_direction(read).as_deref(), Some(want), "{read}");
+        }
+        for not in ["Wanted level gained", "Turn", "You received $200 from the job you did for Cal last night at the marina", "Lucia: Turn left here!!", "83 m"] {
+            assert_eq!(satnav_direction(not), None, "{not}");
+        }
+        // (every distance of one direction is one line: not a line translated again each second)
+        assert_eq!(satnav_direction("Turn Left 177 m"), satnav_direction("Turn Left 179 m"));
     }
 
     #[test]
@@ -5589,7 +5639,7 @@ mod line_slot_tests {
         let mut k = LineSlots::default();
         let ev = |en: Segments, ar: Segments| TranslationEvent {
             area: "subtitles".into(), en: String::new(), en_segments: en, segments: ar, stats: String::new(), error: None,
-            line_h: 0.0, text_box: None, game_box: None, cached: false, at: 0, slots: Vec::new(), slot_run: 0,
+            line_h: 0.0, text_box: None, game_box: None, cached: false, at: 0, slots: Vec::new(), slot_run: 0, place: None,
         };
         let s = |t: &str| (t.to_string(), None);
         let one = ev(vec![s(A)], vec![s("اركبي السيارة")]);

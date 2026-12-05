@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 bda689eea51308f7dfaacb28550469932ee978eb1513382cf3b23c024f641744): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 cfc783cd83f9611a23f6727c14d9ae45a2b957681deb773f8ef7e07c9d8727bf): don't edit by hand
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 var _excluded = ["tail"];
 function _callSpread(a, e, l) { return a.apply(e, l); }
@@ -3081,6 +3081,11 @@ window.AS = function () {
     return placement === "under_text" || placement === "above_text" || placement === "on_text";
   };
   var COVER = "translation_cover";
+  function placeOf(L, ev, tb) {
+    return ev && tb && (ev.place === "above_text" || ev.place === "under_text") && L.placement !== ev.place ? Object.assign({}, L, {
+      placement: ev.place
+    }) : L;
+  }
   function look(area, style, opts, tb) {
     if (!(opts && opts.more && opts.more[COVER] === true) || !tb || area.placement === "under_text") return {
       placement: area.placement,
@@ -3453,7 +3458,7 @@ window.AS = function () {
     }
     var tb = P.noBoxes ? null : steady(a.id + "|text", src.text_box);
     var gbox = P.noBoxes ? null : steady(a.id + "|game", src.game_box);
-    var L = look(a, styleOf(a, baseStyle), opts, tb);
+    var L = placeOf(look(a, styleOf(a, baseStyle), opts, tb), has ? ev : null, tb);
     var parts = has && P.ride && !atText(L.placement) ? keptParts(ev) : null;
     if (!parts) delete kept[a.id];
     renderBox(box, has ? ev.segments : [], L.style, k, a.font_scale, L.placement, L.area, matchedPx(a, src.line_h, sizeH, L.placement === "on_text" ? coverMatch(a) : 0), {

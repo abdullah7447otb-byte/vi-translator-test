@@ -3173,6 +3173,12 @@ const PICTURE_GLSL = `
 // the last seconds, with a margin either way so it doesn't flip), the mean brightness (for auto night),
 // and the change from the frame before (motion, for the sharpening).
 const LEVELS = { double: true, lows: [], mean: 0.5, motion: 0, prev: null, night: 0, at: 0 };
+// Where the night lift is headed: on for a picture that stays dark, off for a bright one, as it is in between — and
+// off on one of the game's own pages (the pause menu, its map): a dark page is not a night scene, and its shadows
+// lifted turned the map's navy to a grey haze over the whole page.
+function nightTarget(mean, night, pageUp) {
+  return pageUp ? 0 : mean < 0.16 ? 1 : mean > 0.24 ? 0 : night;
+}
 const DOUBLE = { black: 16 + (16 * 219) / 255, white: 16 + (235 * 219) / 255, cMul: (255 / 219) * (255 / 224) };
 const SINGLE = { black: 16, white: 235, cMul: 255 / 224 };
 function pictureLevels(Y, w, h) {
@@ -3215,7 +3221,7 @@ function pictureLevels(Y, w, h) {
     }
     // auto night: eased in over about a second when the picture stays dark, out when it's bright again
     const dt = LEVELS.at ? Math.min(0.2, (now - LEVELS.at) / 1000) : 0;
-    const target = LEVELS.mean < 0.16 ? 1 : LEVELS.mean > 0.24 ? 0 : LEVELS.night;
+    const target = nightTarget(LEVELS.mean, LEVELS.night, !!(screen && screen.layout));
     LEVELS.night += Math.sign(target - LEVELS.night) * Math.min(Math.abs(target - LEVELS.night), dt);
   }
   LEVELS.at = now;

@@ -224,6 +224,10 @@ return [...new Set(bad)]})()"""
     told = [e for e in errs[before:] if "picture frame not drawn" in e[1]]
     errs[before:] = [e for e in errs[before:] if "picture frame not drawn" not in e[1] and "made up" not in e[1] and "WebGL" not in e[1] and "CONTEXT_LOST" not in e[1]]
     print("  the picture loop:", loop)
+    # the night lift: on for a dark scene, off on one of the game's pages however dark (the pause menu's map went grey)
+    night = pg.evaluate("() => typeof nightTarget === 'function' ? [nightTarget(0.1, 0, false), nightTarget(0.1, 1, true), nightTarget(0.3, 1, false), nightTarget(0.2, 0.4, false)] : null")
+    print("  the night lift:", night)
+    if night != [1, 0, 0, 0.4]: fails.append(f"the night lift on a game page: {night}")
     if loop[0] < 3 or loop[1] > 1000: fails.append(f"a frame that could not be drawn: the picture was not back within a second: {loop}")
     if not told: fails.append("a frame that could not be drawn was passed over without a word in the log")
     # ("not given back here": this machine's browser never restored it in four seconds — nothing to judge, said in the log)
@@ -233,6 +237,22 @@ return [...new Set(bad)]})()"""
     if small: fails.append(f"text under 12 px: {small}")
     unnamed = pg.evaluate("""[...document.querySelectorAll('button')].filter(e=>e.offsetParent&&!(e.innerText.trim()||e.title||e.getAttribute('aria-label'))).map(e=>e.id||e.className).slice(0,8)""")
     if unnamed: fails.append(f"buttons without a name: {unnamed}")
+    # the header with a long status line (a stream's: who plays, frames, lost, late) in a window of the player's width:
+    # nothing of it over anything else — the status ran under the quick switches and the lights
+    vp = pg.viewport_size
+    pg.set_viewport_size({"width": 1393, "height": 878})
+    over = pg.evaluate("""() => { const pill = document.querySelector('.hd-mid .pill'); if (!pill) return ['no status line in the header'];
+      const was = pill.innerHTML; pill.textContent = 'Playing on PS5-042 (1 controller(s)) · 61 fps · lost on the network: 0 · too late to decode: 0 (last 10 s) · lighter: reading 30 a second';
+      const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; };
+      const parts = [...document.querySelectorAll('header .hd-start > *, header .hd-mid > *, header .hd-end > *')].filter(shown);
+      const out = [];
+      for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { const a = parts[i].getBoundingClientRect(), b = parts[j].getBoundingClientRect();
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push((parts[i].id || parts[i].className) + ' over ' + (parts[j].id || parts[j].className)); }
+      const h = document.querySelector('header').getBoundingClientRect(); for (const e of parts) { const r = e.getBoundingClientRect(); if (r.left < h.left - 1 || r.right > h.right + 1) out.push((e.id || e.className) + ' out of the header'); }
+      pill.innerHTML = was; return out; }""")
+    print("  the header with a long status:", over or "nothing over anything")
+    if over: fails.append(f"the header's parts over each other: {over}")
+    pg.set_viewport_size(vp)
     seen["header"] = pg.evaluate("document.querySelector('header').innerText + ' ' + [...document.querySelectorAll('.update-bar:not(.hidden)')].map(e=>e.innerText).join(' ')")
     b.close()
 
